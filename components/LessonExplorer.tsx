@@ -12,6 +12,7 @@ import {
 } from '@/lib/types';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { VocabTable } from '@/components/VocabTable';
+import { PracticeArena } from '@/components/PracticeArena';
 import { useAuth } from '@/components/AuthProvider';
 
 interface LessonExplorerProps {
@@ -378,6 +379,8 @@ export function LessonExplorer({
                   </Link>
                 </div>
               )}
+
+              <PracticeArena key={activeLesson.id} vocabList={activeVocab} compact />
 
               <div className="flex items-center justify-between gap-4 rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] p-4">
                 <div>

@@ -11,6 +11,7 @@ import {
 } from '@/lib/types';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { VocabTable } from '@/components/VocabTable';
+import { PracticeArena } from '@/components/PracticeArena';
 
 export const dynamic = 'force-dynamic';
 
@@ -152,9 +153,10 @@ export default async function LessonDetailPage({ params }: LessonPageProps) {
           <MarkdownRenderer content={lesson.content_markdown} />
         </article>
 
-        {/* Right Column: Sticky Vocabulary Table & Study Materials Link */}
+        {/* Right Column: Sticky Vocabulary Table, Interactive Practice & Study Materials Link */}
         <aside className="split-view-sticky space-y-5">
           <VocabTable vocabList={vocabList} />
+          <PracticeArena vocabList={vocabList} />
 
           <div className="flex flex-col gap-3 rounded-xl border border-[#E5E0D8] bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>

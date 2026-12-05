@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Volume2, Eye, EyeOff } from 'lucide-react';
 import { sanitizeMediaUrl, type VocabItem } from '@/lib/types';
+import { playVocabAudio } from '@/lib/vocabAudio';
 
 interface VocabTableProps {
   vocabList: VocabItem[];
@@ -25,63 +26,14 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
     };
   }, []);
 
-  const speakWithSynthesis = (text: string, idx: number) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) {
-      setPlayingIdx(null);
-      return;
-    }
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'zh-CN';
-    utterance.rate = 0.85;
-    utterance.onend = () => setPlayingIdx((curr) => (curr === idx ? null : curr));
-    utterance.onerror = () => setPlayingIdx((curr) => (curr === idx ? null : curr));
-    setPlayingIdx(idx);
-    window.speechSynthesis.speak(utterance);
-  };
-
-  const playTtsEndpoint = (text: string, idx: number) => {
-    if (!text.trim()) {
-      setPlayingIdx(null);
-      return;
-    }
-    const ttsAudio = new Audio(`/api/tts?text=${encodeURIComponent(text)}`);
-    audioRef.current = ttsAudio;
-    setPlayingIdx(idx);
-    ttsAudio.onended = () => {
-      setPlayingIdx((curr) => (curr === idx ? null : curr));
-    };
-    ttsAudio.onerror = () => {
-      speakWithSynthesis(text, idx);
-    };
-    void ttsAudio.play().catch(() => {
-      speakWithSynthesis(text, idx);
-    });
-  };
-
   const handlePlayVocab = (item: VocabItem, idx: number) => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-
-    const safeAudioUrl = sanitizeMediaUrl(item.audio_url);
-    if (safeAudioUrl) {
-      const audio = new Audio(safeAudioUrl);
-      audioRef.current = audio;
-      setPlayingIdx(idx);
-      audio.onended = () => {
-        setPlayingIdx((curr) => (curr === idx ? null : curr));
-      };
-      audio.onerror = () => {
-        playTtsEndpoint(item.hanzi, idx);
-      };
-      void audio.play().catch(() => {
-        playTtsEndpoint(item.hanzi, idx);
-      });
-      return;
-    }
-
-    playTtsEndpoint(item.hanzi, idx);
+    playVocabAudio({
+      hanzi: item.hanzi,
+      audioUrl: item.audio_url,
+      audioRef,
+      onStart: () => setPlayingIdx(idx),
+      onEnd: () => setPlayingIdx((curr) => (curr === idx ? null : curr)),
+    });
   };
 
   if (vocabList.length === 0) {
