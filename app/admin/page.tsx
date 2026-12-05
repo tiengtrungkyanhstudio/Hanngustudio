@@ -52,6 +52,7 @@ export default function AdminPage() {
   const [isPublished, setIsPublished] = useState(true);
   const [vocabList, setVocabList] = useState<VocabItem[]>([createEmptyVocabRow()]);
   const [bulkVocabText, setBulkVocabText] = useState('');
+  const [rawJsonInput, setRawJsonInput] = useState('');
   const [savingLesson, setSavingLesson] = useState(false);
   const [uploadingMediaKey, setUploadingMediaKey] = useState<string | null>(null);
   const [lessonNotice, setLessonNotice] = useState<{
@@ -313,21 +314,25 @@ export default function AdminPage() {
     lessonFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const applyJsonTextToForm = (rawText: string, sourceLabel: string): boolean => {
     setLessonNotice(null);
+    const trimmed = rawText.trim();
+    if (!trimmed) {
+      setLessonNotice({
+        type: 'error',
+        text: 'Vui lòng chọn tệp hoặc dán nội dung JSON trước khi nạp.',
+      });
+      return false;
+    }
 
     try {
-      const rawText = await file.text();
-      const parsed = JSON.parse(rawText) as Record<string, unknown>;
+      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         setLessonNotice({
           type: 'error',
-          text: 'File JSON không đúng cấu trúc đối tượng bài học.',
+          text: 'Dữ liệu JSON không đúng cấu trúc đối tượng bài học.',
         });
-        return;
+        return false;
       }
 
       const importedTitle = typeof parsed.title === 'string' ? parsed.title.trim() : '';
@@ -372,13 +377,30 @@ export default function AdminPage() {
 
       setLessonNotice({
         type: 'success',
-        text: `Đã nhập dữ liệu từ "${file.name}" (${importedVocab.length} từ vựng). Kiểm tra lại nội dung, gắn thêm ảnh/tiếng nếu cần rồi bấm Xuất bản.`,
+        text: `Đã nạp dữ liệu từ ${sourceLabel} (${importedVocab.length} từ vựng). Kiểm tra lại nội dung, gắn thêm ảnh/tiếng nếu cần rồi bấm Xuất bản.`,
       });
+      return true;
     } catch {
       setLessonNotice({
         type: 'error',
-        text: 'Không thể đọc file JSON. Vui lòng kiểm tra cú pháp JSON hợp lệ.',
+        text: 'Không thể đọc JSON. Vui lòng kiểm tra cú pháp JSON hợp lệ.',
       });
+      return false;
+    }
+  };
+
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const rawText = await file.text();
+    applyJsonTextToForm(rawText, `"${file.name}"`);
+  };
+
+  const handleImportPastedJson = () => {
+    const ok = applyJsonTextToForm(rawJsonInput, 'mã JSON đã dán');
+    if (ok) {
+      setRawJsonInput('');
     }
   };
 
@@ -629,7 +651,7 @@ export default function AdminPage() {
               <input
                 ref={jsonInputRef}
                 type="file"
-                accept=".json,application/json"
+                accept=".json,.txt,application/json,text/plain"
                 onChange={handleImportJsonFile}
                 className="hidden"
               />
@@ -655,6 +677,37 @@ export default function AdminPage() {
                   <span>Hủy sửa</span>
                 </button>
               )}
+            </div>
+          </div>
+
+          {/* Direct JSON Paste Box (ideal for iOS/iPhone clipboard) */}
+          <div className="mt-4 rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] p-3.5">
+            <label
+              htmlFor="raw-json-paste"
+              className="block text-xs font-semibold text-[#1C1917]"
+            >
+              Dán mã JSON trực tiếp
+            </label>
+            <p className="mt-0.5 text-[11px] text-[#57534E]">
+              Dán trực tiếp đoạn mã JSON bài học từ bộ nhớ tạm (không cần lưu ra tệp) rồi bấm nạp.
+            </p>
+            <textarea
+              id="raw-json-paste"
+              rows={3}
+              value={rawJsonInput}
+              onChange={(e) => setRawJsonInput(e.target.value)}
+              placeholder='{"title": "Bài 1...", "hsk_level": 1, "summary": "...", "content": "...", "vocabulary": [...]}'
+              className="mt-2 w-full rounded-lg border border-[#E5E0D8] bg-white p-2.5 font-mono text-xs text-[#1C1917]"
+            />
+            <div className="mt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={handleImportPastedJson}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3F1EC] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileJson className="h-3.5 w-3.5 text-[#B91C1C]" />
+                <span>Nạp dữ liệu vào form</span>
+              </button>
             </div>
           </div>
 
