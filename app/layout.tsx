@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     template: '%s | Hán Ngữ Studio',
   },
   description:
-    'Học tiếng Trung bài bản từ HSK 1 đến HSK 6 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3 dành cho học viên.',
+    'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3 dành cho học viên.',
   openGraph: {
     type: 'website',
     locale: 'vi_VN',
@@ -53,13 +53,13 @@ export const metadata: Metadata = {
     siteName: 'Hán Ngữ Studio',
     title: 'Hán Ngữ Studio – Học Tiếng Trung Chuẩn HSK & Tài Liệu',
     description:
-      'Học tiếng Trung bài bản từ HSK 1 đến HSK 6 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
+      'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Hán Ngữ Studio – Học Tiếng Trung Chuẩn HSK & Tài Liệu',
     description:
-      'Học tiếng Trung bài bản từ HSK 1 đến HSK 6 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
+      'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
   },
 };
 

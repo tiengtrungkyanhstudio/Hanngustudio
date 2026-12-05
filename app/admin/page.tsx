@@ -6,7 +6,9 @@ import { Plus, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
+  HSK_LEVELS,
   formatHskLabel,
+  formatHskOptionLabel,
   slugifyVietnamese,
   type Lesson,
   type StudyDocument,
@@ -386,9 +388,9 @@ export default function AdminPage() {
                   onChange={(e) => setHskLevel(Number(e.target.value))}
                   className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3 text-sm text-[#1C1917]"
                 >
-                  {[1, 2, 3, 4, 5, 6].map((lvl) => (
+                  {HSK_LEVELS.map((lvl) => (
                     <option key={lvl} value={lvl}>
-                      HSK {lvl}
+                      {formatHskOptionLabel(lvl)}
                     </option>
                   ))}
                 </select>
@@ -573,9 +575,9 @@ export default function AdminPage() {
                     onChange={(e) => setDocHskLevel(Number(e.target.value))}
                     className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3 text-sm text-[#1C1917]"
                   >
-                    {[1, 2, 3, 4, 5, 6].map((lvl) => (
+                    {HSK_LEVELS.map((lvl) => (
                       <option key={lvl} value={lvl}>
-                        HSK {lvl}
+                        {formatHskOptionLabel(lvl)}
                       </option>
                     ))}
                   </select>

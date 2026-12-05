@@ -6,7 +6,9 @@ import { Download, FileAudio, FileText, Lock, Play } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
+  HSK_LEVELS,
   formatHskLabel,
+  formatHskOptionLabel,
   normalizeHskLevel,
   type StudyDocument,
 } from '@/lib/types';
@@ -177,10 +179,10 @@ export default function DocumentsPage() {
             }
             className="min-h-[40px] rounded-lg border border-[#E5E0D8] bg-white px-3 text-xs font-semibold text-[#1C1917]"
           >
-            <option value="all">Tất cả HSK</option>
-            {[1, 2, 3, 4, 5, 6].map((lvl) => (
+            <option value="all">Tất cả HSK (1–9)</option>
+            {HSK_LEVELS.map((lvl) => (
               <option key={lvl} value={lvl}>
-                HSK {lvl}
+                {formatHskOptionLabel(lvl)}
               </option>
             ))}
           </select>

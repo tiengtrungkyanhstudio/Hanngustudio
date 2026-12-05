@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, BookOpen, FileAudio, Search } from 'lucide-react';
 import {
+  HSK_LEVELS,
   formatHskLabel,
   normalizeHskLevel,
   normalizeVocabList,
@@ -18,8 +19,6 @@ interface LessonExplorerProps {
   supabaseConfigured: boolean;
   loadError: string | null;
 }
-
-const HSK_LEVELS = [1, 2, 3, 4, 5, 6];
 
 export function LessonExplorer({
   initialLessons,
@@ -88,14 +87,14 @@ export function LessonExplorer({
         <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7">
           <div>
             <p className="text-xs font-medium tracking-wide text-[#57534E]">
-              Chương trình Hán ngữ tiêu chuẩn HSK 1 – HSK 6
+              Chương trình Hán ngữ tiêu chuẩn HSK 3.0 (Cấp 1 – Cấp 9)
             </p>
             <h1 className="font-display mt-3 text-balance text-3xl font-bold tracking-tight text-[#1C1917] sm:text-4xl">
               Học tiếng Trung bài bản với bài giảng chuẩn mực và từ vựng Hán tự
             </h1>
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#57534E]">
-              Khám phá giáo trình phân cấp theo từng cấp độ HSK, luyện đọc chữ Hán kèm Pinyin
-              và truy cập kho tài liệu PDF, MP3 dành riêng cho học viên.
+              Khám phá giáo trình phân cấp theo 9 cấp độ chuẩn HSK 3.0, luyện đọc chữ Hán kèm
+              Pinyin và truy cập kho tài liệu PDF, MP3 dành riêng cho học viên.
             </p>
           </div>
 
@@ -129,7 +128,7 @@ export function LessonExplorer({
           ) : (
             <div className="flex h-full min-h-[220px] flex-col items-center justify-center p-6 text-center">
               <span className="font-hanzi text-5xl font-semibold text-[#1C1917]">汉语</span>
-              <span className="mt-2 text-xs text-[#57534E]">Lộ trình HSK 1 – 6</span>
+              <span className="mt-2 text-xs text-[#57534E]">Lộ trình HSK 3.0 (Cấp 1 – 9)</span>
             </div>
           )}
         </div>
@@ -171,7 +170,7 @@ export function LessonExplorer({
               Bài học đã xuất bản
             </h2>
             <p className="mt-0.5 text-xs text-[#57534E]">
-              Hiển thị {filteredLessons.length} trên tổng số {initialLessons.length} bài học công khai
+              Hiển thị {filteredLessons.length} trên tổng số {initialLessons.length} bài học công khai · Cấp 7–9 thuộc nhóm Cao cấp
             </p>
           </div>
 
@@ -188,16 +187,16 @@ export function LessonExplorer({
           </div>
         </div>
 
-        {/* HSK Level Segmented Filter */}
+        {/* HSK 3.0 Level Segmented Filter (Cấp 1 – 9) */}
         <div
           role="group"
-          aria-label="Lọc theo cấp độ HSK"
-          className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-[#E5E0D8] bg-[#F3F1EC] p-1.5"
+          aria-label="Lọc theo cấp độ HSK 3.0 từ Cấp 1 đến Cấp 9"
+          className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E5E0D8] bg-[#F3F1EC] p-1.5"
         >
           <button
             type="button"
             onClick={() => setSelectedHsk('all')}
-            className={`min-h-[40px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               selectedHsk === 'all'
                 ? 'bg-white text-[#1C1917] shadow-xs'
                 : 'text-[#57534E] hover:text-[#1C1917]'
@@ -210,19 +209,32 @@ export function LessonExplorer({
             const count = levelCounts.get(lvl) ?? 0;
             const active = selectedHsk === lvl;
             return (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => setSelectedHsk(lvl)}
-                className={`min-h-[40px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-[#B91C1C] text-white shadow-xs'
-                    : 'text-[#57534E] hover:bg-white/60 hover:text-[#1C1917]'
-                }`}
-              >
-                HSK {lvl}{' '}
-                <span className="font-mono-tabular opacity-80">({count})</span>
-              </button>
+              <React.Fragment key={lvl}>
+                {lvl === 7 && (
+                  <span
+                    aria-hidden="true"
+                    className="mx-1 hidden h-5 w-px bg-[#E5E0D8] sm:inline-block"
+                  />
+                )}
+                {lvl === 7 && (
+                  <span className="px-1.5 text-[11px] font-medium text-[#57534E] whitespace-nowrap shrink-0">
+                    Cao cấp:
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedHsk(lvl)}
+                  title={lvl >= 7 ? `HSK ${lvl} (Cao cấp)` : `HSK ${lvl}`}
+                  className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[#B91C1C] text-white shadow-xs'
+                      : 'text-[#57534E] hover:bg-white/60 hover:text-[#1C1917]'
+                  }`}
+                >
+                  HSK {lvl}{' '}
+                  <span className="font-mono-tabular opacity-80">({count})</span>
+                </button>
+              </React.Fragment>
             );
           })}
         </div>

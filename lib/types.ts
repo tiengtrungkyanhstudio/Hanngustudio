@@ -45,9 +45,15 @@ export function normalizeHskLevel(level: number | string | null | undefined): nu
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+export const HSK_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
 export function formatHskLabel(level: number | string | null | undefined): string {
   const num = normalizeHskLevel(level);
   return num ? `HSK ${num}` : 'Tổng hợp';
+}
+
+export function formatHskOptionLabel(level: number): string {
+  return level >= 7 ? `HSK ${level} (Cao cấp)` : `HSK ${level}`;
 }
 
 export function normalizeVocabList(raw: unknown): VocabItem[] {
