@@ -1,0 +1,104 @@
+export interface VocabItem {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+export interface Lesson {
+  id: string;
+  slug: string;
+  title: string;
+  hsk_level: number | string;
+  summary: string | null;
+  content_markdown: string | null;
+  vocab_list: VocabItem[] | null;
+  is_published: boolean;
+}
+
+export type UserRole = 'student' | 'admin';
+
+export interface Profile {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  role: UserRole;
+}
+
+export interface StudyDocument {
+  id: string;
+  title: string;
+  description: string | null;
+  hsk_level: number | string | null;
+  file_path: string;
+  file_type: string;
+  requires_login: boolean;
+}
+
+export function normalizeHskLevel(level: number | string | null | undefined): number | null {
+  if (level === null || level === undefined) return null;
+  if (typeof level === 'number' && Number.isFinite(level)) {
+    return level;
+  }
+  const match = String(level).match(/\d+/);
+  if (!match) return null;
+  const parsed = Number.parseInt(match[0], 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function formatHskLabel(level: number | string | null | undefined): string {
+  const num = normalizeHskLevel(level);
+  return num ? `HSK ${num}` : 'Tổng hợp';
+}
+
+export function normalizeVocabList(raw: unknown): VocabItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .map((item) => ({
+      hanzi: typeof item.hanzi === 'string' ? item.hanzi.trim() : '',
+      pinyin: typeof item.pinyin === 'string' ? item.pinyin.trim() : '',
+      meaning: typeof item.meaning === 'string' ? item.meaning.trim() : '',
+    }))
+    .filter((item) => item.hanzi.length > 0 || item.pinyin.length > 0 || item.meaning.length > 0);
+}
+
+export function slugifyVietnamese(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function getSiteUrl(): string {
+  const candidates = [
+    process.env.NEXT_PUBLIC_SITE_URL,
+    process.env.APP_URL,
+  ];
+
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (!trimmed) continue;
+    const withProtocol = /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : trimmed.includes('.') && !/\s/.test(trimmed)
+      ? `https://${trimmed}`
+      : '';
+    if (!withProtocol) continue;
+    try {
+      const parsed = new URL(withProtocol);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.origin;
+      }
+    } catch {
+      // Ignore malformed candidate and try next fallback
+    }
+  }
+
+  return 'http://localhost:3000';
+}

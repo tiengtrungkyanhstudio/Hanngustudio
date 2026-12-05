@@ -1,0 +1,133 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Volume2, Eye, EyeOff } from 'lucide-react';
+import type { VocabItem } from '@/lib/types';
+
+interface VocabTableProps {
+  vocabList: VocabItem[];
+  compact?: boolean;
+}
+
+export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
+  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hideMeaning, setHideMeaning] = useState(false);
+
+  const speakHanzi = (text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'zh-CN';
+    utterance.rate = 0.85;
+    window.speechSynthesis.speak(utterance);
+  };
+
+  if (vocabList.length === 0) {
+    return (
+      <div className="rounded-xl border border-[#E5E0D8] bg-white p-6 text-sm text-[#57534E]">
+        Bài học này chưa có danh sách từ vựng.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border border-[#E5E0D8] bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E0D8] px-4 py-3 sm:px-5">
+        <div>
+          <h2 className="font-display text-base font-semibold text-[#1C1917]">
+            Bảng từ vựng ({vocabList.length})
+          </h2>
+          <p className="text-xs text-[#57534E]">
+            Bấm biểu tượng loa để nghe phát âm tiếng phổ thông
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setHidePinyin((prev) => !prev)}
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              hidePinyin
+                ? 'border-[#B91C1C] bg-[#B91C1C] text-white'
+                : 'border-[#E5E0D8] bg-[#FAF9F6] text-[#1C1917] hover:bg-[#F3F1EC]'
+            }`}
+          >
+            {hidePinyin ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            <span>{hidePinyin ? 'Hiện Pinyin' : 'Ẩn Pinyin'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHideMeaning((prev) => !prev)}
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              hideMeaning
+                ? 'border-[#B91C1C] bg-[#B91C1C] text-white'
+                : 'border-[#E5E0D8] bg-[#FAF9F6] text-[#1C1917] hover:bg-[#F3F1EC]'
+            }`}
+          >
+            {hideMeaning ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            <span>{hideMeaning ? 'Hiện nghĩa' : 'Ẩn nghĩa'}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-[#E5E0D8] bg-[#FAF9F6] text-xs font-semibold text-[#57534E]">
+              <th className="w-10 px-3 py-2.5 text-center">#</th>
+              <th className="px-3 py-2.5">Chữ Hán</th>
+              <th className="px-3 py-2.5">Pinyin</th>
+              <th className="px-3 py-2.5">Nghĩa tiếng Việt</th>
+              <th className="w-12 px-3 py-2.5 text-right">Nghe</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E5E0D8] text-sm">
+            {vocabList.map((item, idx) => (
+              <tr
+                key={`${item.hanzi}-${idx}`}
+                className="transition-colors hover:bg-[#FAF9F6]"
+              >
+                <td className="px-3 py-3 text-center font-mono-tabular text-xs text-[#57534E]">
+                  {idx + 1}
+                </td>
+                <td
+                  className={`font-hanzi px-3 py-3 font-semibold text-[#1C1917] ${
+                    compact ? 'text-lg' : 'text-xl'
+                  }`}
+                >
+                  {item.hanzi}
+                </td>
+                <td className="px-3 py-3 font-medium text-[#991B1B]">
+                  {hidePinyin ? (
+                    <span className="select-none text-xs text-[#57534E]/60">•••••</span>
+                  ) : (
+                    item.pinyin
+                  )}
+                </td>
+                <td className="px-3 py-3 text-[#1C1917]/90">
+                  {hideMeaning ? (
+                    <span className="select-none text-xs text-[#57534E]/60">•••••</span>
+                  ) : (
+                    item.meaning
+                  )}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <button
+                    type="button"
+                    onClick={() => speakHanzi(item.hanzi)}
+                    aria-label={`Nghe phát âm ${item.hanzi}`}
+                    title={`Nghe ${item.hanzi}`}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-[#F3F1EC] hover:text-[#B91C1C] cursor-pointer"
+                  >
+                    <Volume2 className="h-4 w-4" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

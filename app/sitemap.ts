@@ -1,0 +1,50 @@
+import type { MetadataRoute } from 'next';
+import { createServerSupabaseClient } from '@/lib/supabase';
+import { getSiteUrl } from '@/lib/types';
+
+export const dynamic = 'force-dynamic';
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const siteUrl = getSiteUrl();
+  const now = new Date();
+
+  const routes: MetadataRoute.Sitemap = [
+    {
+      url: siteUrl,
+      lastModified: now,
+      changeFrequency: 'daily',
+      priority: 1,
+    },
+    {
+      url: `${siteUrl}/tai-lieu`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.7,
+    },
+  ];
+
+  const supabase = createServerSupabaseClient();
+  if (!supabase) {
+    return routes;
+  }
+
+  const { data, error } = await supabase
+    .from('lessons')
+    .select('slug')
+    .eq('is_published', true);
+
+  if (!error && Array.isArray(data)) {
+    for (const item of data) {
+      if (typeof item.slug === 'string' && item.slug.trim()) {
+        routes.push({
+          url: `${siteUrl}/bai-hoc/${encodeURIComponent(item.slug.trim())}`,
+          lastModified: now,
+          changeFrequency: 'weekly',
+          priority: 0.9,
+        });
+      }
+    }
+  }
+
+  return routes;
+}

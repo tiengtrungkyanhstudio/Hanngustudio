@@ -1,0 +1,180 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ArrowLeft, FileAudio } from 'lucide-react';
+import { createServerSupabaseClient } from '@/lib/supabase';
+import {
+  formatHskLabel,
+  getSiteUrl,
+  normalizeVocabList,
+  type Lesson,
+} from '@/lib/types';
+import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { VocabTable } from '@/components/VocabTable';
+
+export const dynamic = 'force-dynamic';
+
+interface LessonPageProps {
+  params: Promise<{ slug: string }>;
+}
+
+async function getPublishedLessonBySlug(slug: string): Promise<Lesson | null> {
+  const supabase = createServerSupabaseClient();
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from('lessons')
+    .select('id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published')
+    .eq('slug', slug)
+    .eq('is_published', true)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return data as Lesson;
+}
+
+export async function generateMetadata({ params }: LessonPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const lesson = await getPublishedLessonBySlug(slug);
+  const siteUrl = getSiteUrl();
+
+  if (!lesson) {
+    return {
+      title: 'Không tìm thấy bài học',
+      description: 'Bài học tiếng Trung bạn đang tìm kiếm hiện không khả dụng.',
+    };
+  }
+
+  const hskLabel = formatHskLabel(lesson.hsk_level);
+  const vocabCount = normalizeVocabList(lesson.vocab_list).length;
+  const pageTitle = `${lesson.title} (${hskLabel})`;
+  const description =
+    lesson.summary?.trim() ||
+    `Học bài giảng ${lesson.title} trình độ ${hskLabel} với ${vocabCount} từ vựng chữ Hán kèm Pinyin và giải nghĩa tiếng Việt.`;
+  const canonicalUrl = `${siteUrl}/bai-hoc/${lesson.slug}`;
+
+  return {
+    title: pageTitle,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      type: 'article',
+      locale: 'vi_VN',
+      url: canonicalUrl,
+      siteName: 'Hán Ngữ Studio',
+      title: pageTitle,
+      description,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: pageTitle,
+      description,
+    },
+  };
+}
+
+export default async function LessonDetailPage({ params }: LessonPageProps) {
+  const { slug } = await params;
+  const lesson = await getPublishedLessonBySlug(slug);
+
+  if (!lesson) {
+    notFound();
+  }
+
+  const vocabList = normalizeVocabList(lesson.vocab_list);
+  const hskLabel = formatHskLabel(lesson.hsk_level);
+  const siteUrl = getSiteUrl();
+  const canonicalUrl = `${siteUrl}/bai-hoc/${lesson.slug}`;
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'LearningResource',
+    name: lesson.title,
+    description: lesson.summary || `Bài giảng tiếng Trung ${hskLabel}`,
+    educationalLevel: hskLabel,
+    inLanguage: ['vi', 'zh-CN'],
+    url: canonicalUrl,
+    isAccessibleForFree: true,
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+
+      {/* Breadcrumb */}
+      <nav aria-label="Đường dẫn bài học" className="mb-5 flex flex-wrap items-center gap-2 text-xs text-[#57534E]">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 font-medium text-[#1C1917] hover:text-[#B91C1C]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Danh sách bài học</span>
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span>{hskLabel}</span>
+        <span aria-hidden="true">/</span>
+        <span className="truncate font-medium text-[#1C1917]">{lesson.title}</span>
+      </nav>
+
+      {/* Lesson Header */}
+      <header className="mb-6 rounded-2xl border border-[#E5E0D8] bg-white p-6 sm:p-8">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#57534E]">
+          <span className="font-semibold text-[#B91C1C]">{hskLabel}</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono-tabular">{vocabList.length} từ vựng</span>
+          <span aria-hidden="true">·</span>
+          <span>Bài giảng công khai</span>
+        </div>
+
+        <h1 className="font-display mt-2 text-balance text-2xl font-bold tracking-tight text-[#1C1917] sm:text-4xl">
+          {lesson.title}
+        </h1>
+
+        {lesson.summary && (
+          <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-[#57534E]">
+            {lesson.summary}
+          </p>
+        )}
+      </header>
+
+      {/* Responsive 1-Column Portrait / 2-Column Split View on Landscape & 7.6" Foldable */}
+      <div className="split-view-grid">
+        {/* Left Column: Markdown Lecture Content */}
+        <article className="rounded-2xl border border-[#E5E0D8] bg-white p-6 sm:p-8">
+          <h2 className="font-display mb-4 border-b border-[#E5E0D8] pb-3 text-lg font-semibold text-[#1C1917]">
+            Nội dung bài giảng
+          </h2>
+          <MarkdownRenderer content={lesson.content_markdown} />
+        </article>
+
+        {/* Right Column: Sticky Vocabulary Table & Study Materials Link */}
+        <aside className="split-view-sticky space-y-5">
+          <VocabTable vocabList={vocabList} />
+
+          <div className="flex flex-col gap-3 rounded-xl border border-[#E5E0D8] bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-[#1C1917]">
+                Luyện nghe MP3 & Giáo trình PDF
+              </p>
+              <p className="mt-0.5 text-xs text-[#57534E]">
+                Đăng nhập tài khoản học viên để tải tài liệu bổ trợ từ kho lưu trữ.
+              </p>
+            </div>
+            <Link
+              href="/tai-lieu"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#B91C1C] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#991B1B] whitespace-nowrap shrink-0"
+            >
+              <FileAudio className="h-4 w-4" />
+              <span>Mở kho tài liệu</span>
+            </Link>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
