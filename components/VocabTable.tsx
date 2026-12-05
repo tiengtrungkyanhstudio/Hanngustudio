@@ -22,18 +22,14 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
         audioRef.current.pause();
         audioRef.current = null;
       }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
     };
   }, []);
 
   const speakWithSynthesis = (text: string, idx: number) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) {
       setPlayingIdx(null);
       return;
     }
-    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'zh-CN';
     utterance.rate = 0.85;
@@ -43,13 +39,29 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
     window.speechSynthesis.speak(utterance);
   };
 
+  const playTtsEndpoint = (text: string, idx: number) => {
+    if (!text.trim()) {
+      setPlayingIdx(null);
+      return;
+    }
+    const ttsAudio = new Audio(`/api/tts?text=${encodeURIComponent(text)}`);
+    audioRef.current = ttsAudio;
+    setPlayingIdx(idx);
+    ttsAudio.onended = () => {
+      setPlayingIdx((curr) => (curr === idx ? null : curr));
+    };
+    ttsAudio.onerror = () => {
+      speakWithSynthesis(text, idx);
+    };
+    void ttsAudio.play().catch(() => {
+      speakWithSynthesis(text, idx);
+    });
+  };
+
   const handlePlayVocab = (item: VocabItem, idx: number) => {
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
-    }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
     }
 
     const safeAudioUrl = sanitizeMediaUrl(item.audio_url);
@@ -61,15 +73,15 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
         setPlayingIdx((curr) => (curr === idx ? null : curr));
       };
       audio.onerror = () => {
-        speakWithSynthesis(item.hanzi, idx);
+        playTtsEndpoint(item.hanzi, idx);
       };
       void audio.play().catch(() => {
-        speakWithSynthesis(item.hanzi, idx);
+        playTtsEndpoint(item.hanzi, idx);
       });
       return;
     }
 
-    speakWithSynthesis(item.hanzi, idx);
+    playTtsEndpoint(item.hanzi, idx);
   };
 
   if (vocabList.length === 0) {
