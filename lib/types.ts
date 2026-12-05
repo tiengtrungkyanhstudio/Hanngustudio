@@ -2,6 +2,8 @@ export interface VocabItem {
   hanzi: string;
   pinyin: string;
   meaning: string;
+  image_url?: string;
+  audio_url?: string;
 }
 
 export interface Lesson {
@@ -56,15 +58,41 @@ export function formatHskOptionLabel(level: number): string {
   return level >= 7 ? `HSK ${level} (Cao cấp)` : `HSK ${level}`;
 }
 
+export function sanitizeMediaUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 export function normalizeVocabList(raw: unknown): VocabItem[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
-    .map((item) => ({
-      hanzi: typeof item.hanzi === 'string' ? item.hanzi.trim() : '',
-      pinyin: typeof item.pinyin === 'string' ? item.pinyin.trim() : '',
-      meaning: typeof item.meaning === 'string' ? item.meaning.trim() : '',
-    }))
+    .map((item) => {
+      const hanziRaw = typeof item.hanzi === 'string' ? item.hanzi : typeof item.word === 'string' ? item.word : '';
+      const image_url = sanitizeMediaUrl(item.image_url);
+      const audio_url = sanitizeMediaUrl(item.audio_url);
+      const entry: VocabItem = {
+        hanzi: hanziRaw.trim(),
+        pinyin: typeof item.pinyin === 'string' ? item.pinyin.trim() : '',
+        meaning: typeof item.meaning === 'string' ? item.meaning.trim() : '',
+      };
+      if (image_url) entry.image_url = image_url;
+      if (audio_url) entry.audio_url = audio_url;
+      return entry;
+    })
     .filter((item) => item.hanzi.length > 0 || item.pinyin.length > 0 || item.meaning.length > 0);
 }
 
