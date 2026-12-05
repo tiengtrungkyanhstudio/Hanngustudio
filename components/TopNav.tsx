@@ -47,6 +47,9 @@ export function TopNav() {
           <Link href="/tai-lieu" className={navLinkClass(pathname.startsWith('/tai-lieu'))}>
             Tài liệu
           </Link>
+          <Link href="/thi-thu" className={navLinkClass(pathname.startsWith('/thi-thu'))}>
+            Thi thử
+          </Link>
           {isAdmin && (
             <Link href="/admin" className={navLinkClass(pathname.startsWith('/admin'))}>
               Quản trị
@@ -113,6 +116,13 @@ export function TopNav() {
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[#1C1917] hover:bg-[#F3F1EC]"
             >
               Kho tài liệu PDF & MP3
+            </Link>
+            <Link
+              href="/thi-thu"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[#1C1917] hover:bg-[#F3F1EC]"
+            >
+              Thi thử HSK 3.0
             </Link>
             {isAdmin && (
               <Link
