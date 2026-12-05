@@ -5,8 +5,10 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  HelpCircle,
   RotateCcw,
   Shuffle,
+  Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
@@ -18,18 +20,48 @@ interface PracticeArenaProps {
   compact?: boolean;
 }
 
-type PracticeTab = 'flashcard' | 'quiz' | 'match';
+type PracticeMode = 'flashcard' | 'mixed';
 
-interface QuizQuestion {
+interface ListeningChoiceStep {
+  kind: 'A';
+  id: string;
   item: VocabItem;
+  options: VocabItem[];
+  showImages: boolean;
+}
+
+interface DictationTypeStep {
+  kind: 'B';
+  id: string;
+  item: VocabItem;
+}
+
+interface ReadingChoiceStep {
+  kind: 'C';
+  id: string;
+  item: VocabItem;
+  askTarget: 'pinyin' | 'meaning';
   options: string[];
   correctAnswer: string;
 }
 
-interface MatchCard {
+interface MatchPairCard {
   pairId: number;
   item: VocabItem;
 }
+
+interface QuickMatchStep {
+  kind: 'D';
+  id: string;
+  leftCards: MatchPairCard[];
+  rightCards: MatchPairCard[];
+}
+
+type MixedExerciseStep =
+  | ListeningChoiceStep
+  | DictationTypeStep
+  | ReadingChoiceStep
+  | QuickMatchStep;
 
 function shuffleArray<T>(items: readonly T[]): T[] {
   const copy = [...items];
@@ -40,89 +72,197 @@ function shuffleArray<T>(items: readonly T[]): T[] {
   return copy;
 }
 
-function buildQuizQuestions(vocabList: VocabItem[], shouldShuffle: boolean): QuizQuestion[] {
-  const ordered = shouldShuffle ? shuffleArray(vocabList) : [...vocabList];
-  const allMeanings = Array.from(
-    new Set(vocabList.map((v) => v.meaning.trim()).filter(Boolean))
-  );
+function buildMixedExercises(
+  vocabList: VocabItem[],
+  shouldShuffle: boolean
+): MixedExerciseStep[] {
+  if (vocabList.length === 0) return [];
 
-  return ordered.map((item) => {
-    const correctAnswer = item.meaning.trim() || item.pinyin || item.hanzi;
-    const distractors = allMeanings.filter((m) => m !== correctAnswer);
-    const chosenDistractors = (shouldShuffle ? shuffleArray(distractors) : distractors).slice(
-      0,
-      3
+  const shuffled = shouldShuffle ? shuffleArray(vocabList) : [...vocabList];
+  const steps: MixedExerciseStep[] = [];
+
+  // Allocate up to 5 words to Quick Match (Dạng D) when enough words exist,
+  // or reuse up to 5 words when the lesson has <= 5 words so all 4 types appear.
+  let singleWordPool: VocabItem[] = shuffled;
+  let matchPool: VocabItem[] = [];
+
+  if (shuffled.length >= 8) {
+    matchPool = shuffled.slice(0, 5);
+    singleWordPool = shuffled.slice(5);
+  } else if (shuffled.length >= 2) {
+    matchPool = shuffled.slice(0, Math.min(5, shuffled.length));
+    singleWordPool = shuffled;
+  }
+
+  const singleTypes: Array<'A' | 'B' | 'C'> = ['A', 'B', 'C'];
+
+  singleWordPool.forEach((item, idx) => {
+    const chosenKind: 'A' | 'B' | 'C' = shouldShuffle
+      ? singleTypes[
+          idx < 3
+            ? idx
+            : Math.floor(Math.random() * singleTypes.length)
+        ]
+      : singleTypes[idx % 3];
+
+    if (chosenKind === 'A') {
+      const others = (shouldShuffle ? shuffleArray(vocabList) : vocabList).filter(
+        (v) => v.hanzi !== item.hanzi || v.meaning !== item.meaning
+      );
+      const uniqueOthers: VocabItem[] = [];
+      const seenMeanings = new Set<string>([item.meaning.trim()]);
+      for (const candidate of others) {
+        const key = candidate.meaning.trim();
+        if (key && !seenMeanings.has(key)) {
+          seenMeanings.add(key);
+          uniqueOthers.push(candidate);
+        }
+        if (uniqueOthers.length >= 3) break;
+      }
+      const rawOptions = [item, ...uniqueOthers];
+      const options = shouldShuffle ? shuffleArray(rawOptions) : rawOptions;
+      const showImages =
+        options.length >= 2 &&
+        options.every((opt) => Boolean(sanitizeMediaUrl(opt.image_url)));
+
+      steps.push({
+        kind: 'A',
+        id: `step-A-${idx}-${item.hanzi}`,
+        item,
+        options,
+        showImages,
+      });
+      return;
+    }
+
+    if (chosenKind === 'B') {
+      steps.push({
+        kind: 'B',
+        id: `step-B-${idx}-${item.hanzi}`,
+        item,
+      });
+      return;
+    }
+
+    // Dạng C: Reading Comprehension (Pinyin or Vietnamese meaning)
+    const canAskPinyin = Boolean(item.pinyin.trim());
+    const askTarget: 'pinyin' | 'meaning' =
+      canAskPinyin && (shouldShuffle ? Math.random() < 0.5 : idx % 2 === 0)
+        ? 'pinyin'
+        : 'meaning';
+
+    const correctAnswer =
+      askTarget === 'pinyin'
+        ? item.pinyin.trim() || item.meaning.trim()
+        : item.meaning.trim() || item.pinyin.trim();
+
+    const poolValues = Array.from(
+      new Set(
+        vocabList
+          .map((v) => (askTarget === 'pinyin' ? v.pinyin.trim() : v.meaning.trim()))
+          .filter((val) => val && val !== correctAnswer)
+      )
     );
-    const rawOptions = [correctAnswer, ...chosenDistractors];
+    const distractors = (shouldShuffle ? shuffleArray(poolValues) : poolValues).slice(0, 3);
+    const rawOptions = [correctAnswer, ...distractors];
     const options = shouldShuffle ? shuffleArray(rawOptions) : rawOptions;
-    return { item, options, correctAnswer };
+
+    steps.push({
+      kind: 'C',
+      id: `step-C-${idx}-${item.hanzi}`,
+      item,
+      askTarget,
+      options,
+      correctAnswer,
+    });
   });
+
+  if (matchPool.length >= 2) {
+    const pairs: MatchPairCard[] = matchPool.map((item, idx) => ({
+      pairId: idx,
+      item,
+    }));
+    steps.push({
+      kind: 'D',
+      id: `step-D-${pairs.length}`,
+      leftCards: shouldShuffle ? shuffleArray(pairs) : pairs,
+      rightCards: shouldShuffle ? shuffleArray(pairs) : [...pairs].reverse(),
+    });
+  }
+
+  return shouldShuffle ? shuffleArray(steps) : steps;
 }
 
-function buildMatchRound(vocabList: VocabItem[], shouldShuffle: boolean) {
-  const pool = shouldShuffle ? shuffleArray(vocabList) : [...vocabList];
-  const roundItems = pool.slice(0, Math.min(6, pool.length));
-  const pairs: MatchCard[] = roundItems.map((item, idx) => ({
-    pairId: idx,
-    item,
-  }));
-  return {
-    leftCards: shouldShuffle ? shuffleArray(pairs) : pairs,
-    rightCards: shouldShuffle ? shuffleArray(pairs) : [...pairs].reverse(),
-  };
-}
+const STEP_TYPE_LABEL: Record<MixedExerciseStep['kind'], string> = {
+  A: 'Dạng A · Nghe hiểu',
+  B: 'Dạng B · Nghe & Gõ chữ Hán',
+  C: 'Dạng C · Đọc hiểu trắc nghiệm',
+  D: 'Dạng D · Nối từ nhanh',
+};
 
 export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps) {
-  const [activeTab, setActiveTab] = useState<PracticeTab>('flashcard');
+  const [activeMode, setActiveMode] = useState<PracticeMode>('flashcard');
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const quizTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const matchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Flashcard state
+  // Mode 1: Flashcard state
   const [cards, setCards] = useState<VocabItem[]>(() => [...vocabList]);
   const [cardIndex, setCardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [speakingCard, setSpeakingCard] = useState(false);
   const [failedFlashImg, setFailedFlashImg] = useState<Record<number, boolean>>({});
 
-  // Quiz state
-  const [questions, setQuestions] = useState<QuizQuestion[]>(() =>
-    buildQuizQuestions(vocabList, false)
+  // Mode 2: Mixed Randomized Exercises state
+  const [exercises, setExercises] = useState<MixedExerciseStep[]>(() =>
+    buildMixedExercises(vocabList, false)
   );
-  const [quizIndex, setQuizIndex] = useState(0);
-  const [quizScore, setQuizScore] = useState(0);
-  const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [quizFinished, setQuizFinished] = useState(false);
-  const [failedQuizImg, setFailedQuizImg] = useState<Record<number, boolean>>({});
+  const [stepIndex, setStepIndex] = useState(0);
+  const [score, setScore] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const [speakingStep, setSpeakingStep] = useState(false);
 
-  // Match state
-  const [matchRound, setMatchRound] = useState(() => buildMatchRound(vocabList, false));
+  // Per-step interaction state
+  const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
+  const [stepResult, setStepResult] = useState<'correct' | 'wrong' | null>(null);
+  const [typedHanzi, setTypedHanzi] = useState('');
+  const [showPinyinHint, setShowPinyinHint] = useState(false);
+  const [failedStepImg, setFailedStepImg] = useState<Record<string, boolean>>({});
+
+  // Dạng D Quick Match state
   const [selectedLeftId, setSelectedLeftId] = useState<number | null>(null);
   const [selectedRightId, setSelectedRightId] = useState<number | null>(null);
   const [matchedIds, setMatchedIds] = useState<number[]>([]);
   const [mismatchPair, setMismatchPair] = useState<{ left: number; right: number } | null>(
     null
   );
+  const [matchMistakes, setMatchMistakes] = useState(0);
 
-  // Cleanly initialize randomized quiz & match rounds on client after hydration
+  const resetStepInteraction = () => {
+    if (matchTimerRef.current) clearTimeout(matchTimerRef.current);
+    setSelectedChoice(null);
+    setStepResult(null);
+    setTypedHanzi('');
+    setShowPinyinHint(false);
+    setSelectedLeftId(null);
+    setSelectedRightId(null);
+    setMatchedIds([]);
+    setMismatchPair(null);
+    setMatchMistakes(0);
+  };
+
+  // Initialize shuffled cards & mixed exercises cleanly on client after hydration
   useEffect(() => {
     setCards([...vocabList]);
     setCardIndex(0);
     setIsFlipped(false);
     setFailedFlashImg({});
 
-    setQuestions(buildQuizQuestions(vocabList, true));
-    setQuizIndex(0);
-    setQuizScore(0);
-    setSelectedOption(null);
-    setQuizFinished(false);
-    setFailedQuizImg({});
-
-    setMatchRound(buildMatchRound(vocabList, true));
-    setSelectedLeftId(null);
-    setSelectedRightId(null);
-    setMatchedIds([]);
-    setMismatchPair(null);
+    setExercises(buildMixedExercises(vocabList, true));
+    setStepIndex(0);
+    setScore(0);
+    setFinished(false);
+    setFailedStepImg({});
+    resetStepInteraction();
   }, [vocabList]);
 
   useEffect(() => {
@@ -131,7 +271,6 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
         audioRef.current.pause();
         audioRef.current = null;
       }
-      if (quizTimerRef.current) clearTimeout(quizTimerRef.current);
       if (matchTimerRef.current) clearTimeout(matchTimerRef.current);
     };
   }, []);
@@ -151,59 +290,96 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
     setFailedFlashImg({});
   };
 
-  const handleRestartQuiz = () => {
-    if (quizTimerRef.current) clearTimeout(quizTimerRef.current);
-    setQuestions(buildQuizQuestions(vocabList, true));
-    setQuizIndex(0);
-    setQuizScore(0);
-    setSelectedOption(null);
-    setQuizFinished(false);
-    setFailedQuizImg({});
+  const handleCreateNewMixedSet = () => {
+    setExercises(buildMixedExercises(vocabList, true));
+    setStepIndex(0);
+    setScore(0);
+    setFinished(false);
+    setFailedStepImg({});
+    resetStepInteraction();
   };
 
-  const handleSelectQuizOption = (option: string) => {
-    if (selectedOption !== null || quizFinished) return;
-    const currentQ = questions[quizIndex];
-    if (!currentQ) return;
-
-    setSelectedOption(option);
-    if (option === currentQ.correctAnswer) {
-      setQuizScore((prev) => prev + 1);
+  const handleNextExerciseStep = () => {
+    resetStepInteraction();
+    if (stepIndex + 1 >= exercises.length) {
+      setFinished(true);
+    } else {
+      setStepIndex((prev) => prev + 1);
     }
+  };
+
+  const currentCard = cards[cardIndex] ?? cards[0];
+  const currentCardImg = currentCard ? sanitizeMediaUrl(currentCard.image_url) : undefined;
+  const currentStep = exercises[stepIndex];
+
+  const handleSelectOptionA = (step: ListeningChoiceStep, chosenOpt: VocabItem) => {
+    if (stepResult !== null) return;
+    const isCorrect =
+      chosenOpt.hanzi === step.item.hanzi && chosenOpt.meaning === step.item.meaning;
+    setSelectedChoice(chosenOpt.meaning);
+    setStepResult(isCorrect ? 'correct' : 'wrong');
+    if (isCorrect) setScore((prev) => prev + 1);
 
     playVocabAudio({
-      hanzi: currentQ.item.hanzi,
-      audioUrl: currentQ.item.audio_url,
+      hanzi: step.item.hanzi,
+      audioUrl: step.item.audio_url,
       audioRef,
+      onStart: () => setSpeakingStep(true),
+      onEnd: () => setSpeakingStep(false),
     });
-
-    quizTimerRef.current = setTimeout(() => {
-      if (quizIndex + 1 >= questions.length) {
-        setQuizFinished(true);
-      } else {
-        setQuizIndex((prev) => prev + 1);
-        setSelectedOption(null);
-      }
-    }, 1100);
   };
 
-  const handleNewMatchRound = () => {
-    if (matchTimerRef.current) clearTimeout(matchTimerRef.current);
-    setMatchRound(buildMatchRound(vocabList, true));
-    setSelectedLeftId(null);
-    setSelectedRightId(null);
-    setMatchedIds([]);
-    setMismatchPair(null);
+  const handleSubmitTypeB = (e: React.FormEvent, step: DictationTypeStep) => {
+    e.preventDefault();
+    if (stepResult !== null) return;
+    const normalizedInput = typedHanzi.replace(/\s+/g, '').trim();
+    const normalizedTarget = step.item.hanzi.replace(/\s+/g, '').trim();
+    if (!normalizedInput) return;
+
+    const isCorrect = normalizedInput === normalizedTarget;
+    setStepResult(isCorrect ? 'correct' : 'wrong');
+    if (isCorrect) setScore((prev) => prev + 1);
+
+    playVocabAudio({
+      hanzi: step.item.hanzi,
+      audioUrl: step.item.audio_url,
+      audioRef,
+      onStart: () => setSpeakingStep(true),
+      onEnd: () => setSpeakingStep(false),
+    });
   };
 
-  const evaluateMatchPair = (leftId: number, rightId: number) => {
+  const handleSelectOptionC = (step: ReadingChoiceStep, chosenOpt: string) => {
+    if (stepResult !== null) return;
+    const isCorrect = chosenOpt === step.correctAnswer;
+    setSelectedChoice(chosenOpt);
+    setStepResult(isCorrect ? 'correct' : 'wrong');
+    if (isCorrect) setScore((prev) => prev + 1);
+
+    playVocabAudio({
+      hanzi: step.item.hanzi,
+      audioUrl: step.item.audio_url,
+      audioRef,
+      onStart: () => setSpeakingStep(true),
+      onEnd: () => setSpeakingStep(false),
+    });
+  };
+
+  const evaluateMatchPair = (step: QuickMatchStep, leftId: number, rightId: number) => {
     if (leftId === rightId) {
-      setMatchedIds((prev) => (prev.includes(leftId) ? prev : [...prev, leftId]));
+      const nextMatched = matchedIds.includes(leftId) ? matchedIds : [...matchedIds, leftId];
+      setMatchedIds(nextMatched);
       setSelectedLeftId(null);
       setSelectedRightId(null);
+
+      if (nextMatched.length === step.leftCards.length && stepResult === null) {
+        setStepResult('correct');
+        setScore((prev) => prev + 1);
+      }
       return;
     }
 
+    setMatchMistakes((prev) => prev + 1);
     setMismatchPair({ left: leftId, right: rightId });
     matchTimerRef.current = setTimeout(() => {
       setMismatchPair(null);
@@ -212,52 +388,43 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
     }, 500);
   };
 
-  const handleSelectLeftMatch = (pairId: number) => {
-    if (mismatchPair || matchedIds.includes(pairId)) return;
+  const handleSelectLeftD = (step: QuickMatchStep, pairId: number) => {
+    if (mismatchPair || matchedIds.includes(pairId) || stepResult !== null) return;
     if (selectedLeftId === pairId) {
       setSelectedLeftId(null);
       return;
     }
     setSelectedLeftId(pairId);
     if (selectedRightId !== null) {
-      evaluateMatchPair(pairId, selectedRightId);
+      evaluateMatchPair(step, pairId, selectedRightId);
     }
   };
 
-  const handleSelectRightMatch = (pairId: number) => {
-    if (mismatchPair || matchedIds.includes(pairId)) return;
+  const handleSelectRightD = (step: QuickMatchStep, pairId: number) => {
+    if (mismatchPair || matchedIds.includes(pairId) || stepResult !== null) return;
     if (selectedRightId === pairId) {
       setSelectedRightId(null);
       return;
     }
     setSelectedRightId(pairId);
     if (selectedLeftId !== null) {
-      evaluateMatchPair(selectedLeftId, pairId);
+      evaluateMatchPair(step, selectedLeftId, pairId);
     }
   };
 
-  const currentCard = cards[cardIndex] ?? cards[0];
-  const currentCardImg = currentCard ? sanitizeMediaUrl(currentCard.image_url) : undefined;
-  const currentQuestion = questions[quizIndex] ?? questions[0];
-  const currentQuestionImg = currentQuestion
-    ? sanitizeMediaUrl(currentQuestion.item.image_url)
-    : undefined;
-  const allMatched =
-    matchRound.leftCards.length > 0 && matchedIds.length === matchRound.leftCards.length;
-
   return (
     <section
-      aria-label="Luyện tập tương tác"
+      aria-label="Bài tập tương tác ngẫu nhiên"
       className="rounded-xl border border-[#E5E0D8] bg-white"
     >
-      {/* Header & 3 Practice Mode Tabs */}
+      {/* Header & 2 Main Modes */}
       <div className="flex flex-col gap-3 border-b border-[#E5E0D8] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
           <h2 className="font-display text-base font-semibold text-[#1C1917]">
-            Luyện tập tương tác
+            Bài tập tương tác ngẫu nhiên
           </h2>
           <p className="text-xs text-[#57534E]">
-            Ôn nhớ {vocabList.length} từ vựng với Flashcard, Trắc nghiệm và Nối từ
+            Luyện tập {vocabList.length} từ vựng với Flashcard và Bài tập tổng hợp biến hóa mỗi lượt
           </p>
         </div>
 
@@ -266,39 +433,40 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
           aria-label="Chế độ luyện tập"
           className="flex items-center gap-1 rounded-lg border border-[#E5E0D8] bg-[#F3F1EC] p-1"
         >
-          {(
-            [
-              { id: 'flashcard', label: 'Flashcard' },
-              { id: 'quiz', label: 'Trắc nghiệm' },
-              { id: 'match', label: 'Nối từ' },
-            ] as const
-          ).map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[36px] rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-[#B91C1C] text-white shadow-xs'
-                    : 'text-[#57534E] hover:bg-white/60 hover:text-[#1C1917]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeMode === 'flashcard'}
+            onClick={() => setActiveMode('flashcard')}
+            className={`min-h-[38px] rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeMode === 'flashcard'
+                ? 'bg-[#B91C1C] text-white shadow-xs'
+                : 'text-[#57534E] hover:bg-white/60 hover:text-[#1C1917]'
+            }`}
+          >
+            Flashcard
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeMode === 'mixed'}
+            onClick={() => setActiveMode('mixed')}
+            className={`min-h-[38px] rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeMode === 'mixed'
+                ? 'bg-[#B91C1C] text-white shadow-xs'
+                : 'text-[#57534E] hover:bg-white/60 hover:text-[#1C1917]'
+            }`}
+          >
+            Làm bài tập tổng hợp
+          </button>
         </div>
       </div>
 
       <div className={compact ? 'p-4' : 'p-5 sm:p-6'}>
-        {/* TAB 1: FLASHCARD */}
-        {activeTab === 'flashcard' && currentCard && (
+        {/* MODE 1: FLASHCARD */}
+        {activeMode === 'flashcard' && currentCard && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3 text-xs text-[#57534E]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
               <span className="font-mono-tabular font-semibold text-[#1C1917]">
                 Thẻ {cardIndex + 1} / {cards.length}
               </span>
@@ -308,11 +476,10 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3F1EC] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Shuffle className="h-3.5 w-3.5 text-[#B91C1C]" />
-                <span>Trộn ngẫu nhiên & Học lại</span>
+                <span>Đảo thứ tự ngẫu nhiên</span>
               </button>
             </div>
 
-            {/* Progress Bar */}
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F3F1EC]">
               <div
                 className="h-full rounded-full bg-[#B91C1C] transition-all duration-200"
@@ -320,7 +487,6 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
               />
             </div>
 
-            {/* 3D Flip Card */}
             <div className="perspective-1000">
               <div
                 role="button"
@@ -407,7 +573,6 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
               </div>
             </div>
 
-            {/* Prev / Next Navigation */}
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
@@ -438,270 +603,549 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
           </div>
         )}
 
-        {/* TAB 2: TRẮC NGHIỆM */}
-        {activeTab === 'quiz' && (
+        {/* MODE 2: MIXED RANDOMIZED EXERCISES (Dạng A, B, C, D) */}
+        {activeMode === 'mixed' && (
           <div>
-            {quizFinished ? (
+            {finished ? (
               <div className="rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-6 text-center">
-                <p className="text-xs font-semibold text-[#0F766E]">Hoàn thành bài kiểm tra</p>
+                <p className="text-xs font-semibold text-[#0F766E]">
+                  Hoàn thành bài tập tổng hợp
+                </p>
                 <p className="font-display font-mono-tabular mt-2 text-4xl font-bold text-[#1C1917]">
-                  {quizScore} / {questions.length}
+                  {score} / {exercises.length}
                 </p>
                 <p className="mt-2 text-sm text-[#57534E]">
-                  {quizScore === questions.length
-                    ? 'Xuất sắc! Bạn đã trả lời đúng toàn bộ từ vựng trong bài.'
-                    : 'Hãy tiếp tục luyện tập lại với bộ đề xáo trộn mới để ghi nhớ sâu hơn.'}
+                  {score === exercises.length
+                    ? 'Xuất sắc! Bạn đã hoàn thành chính xác tất cả các dạng bài tập trong lượt này.'
+                    : 'Bấm tạo bài tập mới để hệ thống tiếp tục xáo trộn và biến hóa bộ câu hỏi khác.'}
                 </p>
                 <button
                   type="button"
-                  onClick={handleRestartQuiz}
+                  onClick={handleCreateNewMixedSet}
                   className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#B91C1C] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#991B1B] cursor-pointer"
                 >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>Làm lại (Đề mới ngẫu nhiên)</span>
+                  <Sparkles className="h-4 w-4" />
+                  <span>Tạo bài tập mới (Ngẫu nhiên)</span>
                 </button>
               </div>
             ) : (
-              currentQuestion && (
+              currentStep && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3 text-xs text-[#57534E]">
-                    <span className="font-mono-tabular font-semibold text-[#1C1917]">
-                      Câu {quizIndex + 1} / {questions.length}
-                    </span>
-                    <span className="font-mono-tabular">
-                      Điểm hiện tại: <strong className="text-[#1C1917]">{quizScore}</strong>
-                    </span>
-                  </div>
+                  {/* Top Progress & Shuffle New Set Button */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono-tabular font-semibold text-[#1C1917]">
+                        Bài {stepIndex + 1} / {exercises.length}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-medium text-[#B91C1C]">
+                        {STEP_TYPE_LABEL[currentStep.kind]}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-tabular">
+                        Điểm: <strong className="text-[#1C1917]">{score}</strong>
+                      </span>
+                    </div>
 
-                  <div className="flex flex-col items-center rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-5 text-center">
-                    {currentQuestionImg && !failedQuizImg[quizIndex] && (
-                      <img
-                        src={currentQuestionImg}
-                        alt={`Minh họa ${currentQuestion.item.hanzi}`}
-                        referrerPolicy="no-referrer"
-                        onError={() =>
-                          setFailedQuizImg((prev) => ({ ...prev, [quizIndex]: true }))
-                        }
-                        className="mb-3 h-20 w-20 rounded-xl border border-[#E5E0D8] object-cover"
-                      />
-                    )}
-                    <p
-                      className={`font-hanzi font-semibold text-[#1C1917] ${
-                        compact ? 'text-4xl' : 'text-5xl'
-                      }`}
-                    >
-                      {currentQuestion.item.hanzi}
-                    </p>
                     <button
                       type="button"
-                      onClick={() =>
-                        playVocabAudio({
-                          hanzi: currentQuestion.item.hanzi,
-                          audioUrl: currentQuestion.item.audio_url,
-                          audioRef,
-                        })
-                      }
-                      aria-label={`Nghe phát âm ${currentQuestion.item.hanzi}`}
-                      className="mt-3 inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F3F1EC] cursor-pointer"
+                      onClick={handleCreateNewMixedSet}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3F1EC] whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Volume2 className="h-4 w-4 text-[#B91C1C]" />
-                      <span>Nghe phát âm</span>
+                      <RotateCcw className="h-3.5 w-3.5 text-[#B91C1C]" />
+                      <span>Tạo bài tập mới (Ngẫu nhiên)</span>
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {currentQuestion.options.map((opt, idx) => {
-                      const isAnswered = selectedOption !== null;
-                      const isCorrectOpt = opt === currentQuestion.correctAnswer;
-                      const isSelectedOpt = opt === selectedOption;
-
-                      let btnStyle =
-                        'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40 hover:bg-[#FAF9F6]';
-                      if (isAnswered) {
-                        if (isCorrectOpt) {
-                          btnStyle = 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]';
-                        } else if (isSelectedOpt) {
-                          btnStyle = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
-                        } else {
-                          btnStyle = 'border-[#E5E0D8] bg-white text-[#57534E] opacity-60';
-                        }
-                      }
-
-                      return (
-                        <button
-                          key={`${opt}-${idx}`}
-                          type="button"
-                          disabled={isAnswered}
-                          onClick={() => handleSelectQuizOption(opt)}
-                          className={`flex min-h-[48px] items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${btnStyle}`}
-                        >
-                          <span>
-                            <span className="mr-2 font-mono-tabular text-xs font-semibold opacity-70">
-                              {String.fromCharCode(65 + idx)}.
-                            </span>
-                            {opt}
-                          </span>
-                          {isAnswered && isCorrectOpt && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold shrink-0">
-                              <Check className="h-4 w-4" />
-                              Đúng
-                            </span>
-                          )}
-                          {isAnswered && isSelectedOpt && !isCorrectOpt && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold shrink-0">
-                              <X className="h-4 w-4" />
-                              Sai
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F3F1EC]">
+                    <div
+                      className="h-full rounded-full bg-[#B91C1C] transition-all duration-200"
+                      style={{
+                        width: `${((stepIndex + 1) / Math.max(1, exercises.length)) * 100}%`,
+                      }}
+                    />
                   </div>
+
+                  {/* DẠNG A: NGHE HIỂU (Ẩn chữ Hán, nút loa lớn + 4 nghĩa hoặc ảnh) */}
+                  {currentStep.kind === 'A' && (
+                    <div className="space-y-4">
+                      <div className="flex flex-col items-center rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-6 text-center">
+                        <p className="text-xs font-medium text-[#57534E]">
+                          Nghe phát âm tiếng Trung và chọn đáp án đúng
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            playVocabAudio({
+                              hanzi: currentStep.item.hanzi,
+                              audioUrl: currentStep.item.audio_url,
+                              audioRef,
+                              onStart: () => setSpeakingStep(true),
+                              onEnd: () => setSpeakingStep(false),
+                            })
+                          }
+                          aria-label="Nghe câu hỏi phát âm"
+                          className={`mt-4 inline-flex min-h-[56px] items-center gap-2.5 rounded-xl px-6 py-3 text-sm font-semibold transition-colors cursor-pointer ${
+                            speakingStep
+                              ? 'bg-[#B91C1C] text-white'
+                              : 'bg-[#1C1917] text-white hover:bg-[#1C1917]/90'
+                          }`}
+                        >
+                          <Volume2 className="h-5 w-5" />
+                          <span>Nghe phát âm tiếng Trung</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        {currentStep.options.map((opt, idx) => {
+                          const isAnswered = stepResult !== null;
+                          const isCorrectOpt =
+                            opt.hanzi === currentStep.item.hanzi &&
+                            opt.meaning === currentStep.item.meaning;
+                          const isSelectedOpt = selectedChoice === opt.meaning;
+                          const optImg = currentStep.showImages
+                            ? sanitizeMediaUrl(opt.image_url)
+                            : undefined;
+
+                          let btnStyle =
+                            'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40 hover:bg-[#FAF9F6]';
+                          if (isAnswered) {
+                            if (isCorrectOpt) {
+                              btnStyle = 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]';
+                            } else if (isSelectedOpt) {
+                              btnStyle = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
+                            } else {
+                              btnStyle = 'border-[#E5E0D8] bg-white text-[#57534E] opacity-60';
+                            }
+                          }
+
+                          return (
+                            <button
+                              key={`${opt.hanzi}-${idx}`}
+                              type="button"
+                              disabled={isAnswered}
+                              onClick={() => handleSelectOptionA(currentStep, opt)}
+                              className={`flex min-h-[52px] items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${btnStyle}`}
+                            >
+                              <div className="flex items-center gap-3">
+                                {optImg && (
+                                  <img
+                                    src={optImg}
+                                    alt={opt.meaning}
+                                    referrerPolicy="no-referrer"
+                                    className="h-11 w-11 rounded-lg border border-[#E5E0D8] object-cover shrink-0"
+                                  />
+                                )}
+                                <span>
+                                  <span className="mr-1.5 font-mono-tabular text-xs font-semibold opacity-70">
+                                    {String.fromCharCode(65 + idx)}.
+                                  </span>
+                                  {opt.meaning || opt.pinyin}
+                                </span>
+                              </div>
+                              {isAnswered && isCorrectOpt && (
+                                <Check className="h-4 w-4 shrink-0" />
+                              )}
+                              {isAnswered && isSelectedOpt && !isCorrectOpt && (
+                                <X className="h-4 w-4 shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {stepResult && (
+                        <div
+                          role="status"
+                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 text-xs ${
+                            stepResult === 'correct'
+                              ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
+                              : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
+                          }`}
+                        >
+                          <div>
+                            <strong className="font-semibold">
+                              {stepResult === 'correct' ? 'Chính xác!' : 'Chưa đúng.'}
+                            </strong>{' '}
+                            Đáp án chuẩn:{' '}
+                            <span className="font-hanzi text-sm font-semibold">
+                              {currentStep.item.hanzi}
+                            </span>{' '}
+                            ({currentStep.item.pinyin}) – {currentStep.item.meaning}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleNextExerciseStep}
+                            className="min-h-[38px] rounded-lg bg-[#1C1917] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1C1917]/90 cursor-pointer"
+                          >
+                            {stepIndex + 1 >= exercises.length
+                              ? 'Xem tổng kết'
+                              : 'Câu tiếp theo →'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* DẠNG B: NGHE & GÕ CHỮ HÁN */}
+                  {currentStep.kind === 'B' && (
+                    <div className="space-y-4">
+                      <div className="rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-5 text-center">
+                        <p className="text-xs font-medium text-[#57534E]">
+                          Nghe phát âm, xem nghĩa tiếng Việt và gõ lại chữ Hán
+                        </p>
+                        <p className="mt-2 text-lg font-semibold text-[#1C1917]">
+                          {currentStep.item.meaning}
+                        </p>
+
+                        <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              playVocabAudio({
+                                hanzi: currentStep.item.hanzi,
+                                audioUrl: currentStep.item.audio_url,
+                                audioRef,
+                                onStart: () => setSpeakingStep(true),
+                                onEnd: () => setSpeakingStep(false),
+                              })
+                            }
+                            className={`inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                              speakingStep
+                                ? 'bg-[#B91C1C] text-white'
+                                : 'bg-[#1C1917] text-white hover:bg-[#1C1917]/90'
+                            }`}
+                          >
+                            <Volume2 className="h-4 w-4" />
+                            <span>Nghe phát âm</span>
+                          </button>
+
+                          {currentStep.item.pinyin && (
+                            <button
+                              type="button"
+                              onClick={() => setShowPinyinHint((prev) => !prev)}
+                              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F3F1EC] cursor-pointer"
+                            >
+                              <HelpCircle className="h-3.5 w-3.5 text-[#B91C1C]" />
+                              <span>
+                                {showPinyinHint
+                                  ? `Pinyin: ${currentStep.item.pinyin}`
+                                  : 'Gợi ý Pinyin'}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <form
+                        onSubmit={(e) => handleSubmitTypeB(e, currentStep)}
+                        className="flex flex-col gap-2.5 sm:flex-row"
+                      >
+                        <input
+                          type="text"
+                          value={typedHanzi}
+                          disabled={stepResult !== null}
+                          onChange={(e) => setTypedHanzi(e.target.value)}
+                          placeholder="Gõ chữ Hán vào đây (ví dụ: 你好)..."
+                          aria-label="Nhập chữ Hán"
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          className="min-h-[48px] flex-1 rounded-xl border border-[#E5E0D8] bg-white px-4 font-hanzi text-lg text-[#1C1917] disabled:bg-[#FAF9F6]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={stepResult !== null || !typedHanzi.trim()}
+                          className="min-h-[48px] rounded-xl bg-[#B91C1C] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#991B1B] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Kiểm tra
+                        </button>
+                      </form>
+
+                      {stepResult && (
+                        <div
+                          role="status"
+                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 text-xs ${
+                            stepResult === 'correct'
+                              ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
+                              : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
+                          }`}
+                        >
+                          <div>
+                            <strong className="font-semibold">
+                              {stepResult === 'correct' ? 'Chính xác!' : 'Chưa đúng.'}
+                            </strong>{' '}
+                            Đáp án chuẩn:{' '}
+                            <span className="font-hanzi text-base font-semibold">
+                              {currentStep.item.hanzi}
+                            </span>{' '}
+                            ({currentStep.item.pinyin})
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleNextExerciseStep}
+                            className="min-h-[38px] rounded-lg bg-[#1C1917] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1C1917]/90 cursor-pointer"
+                          >
+                            {stepIndex + 1 >= exercises.length
+                              ? 'Xem tổng kết'
+                              : 'Câu tiếp theo →'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* DẠNG C: ĐỌC HIỂU TRẮC NGHIỆM (Hiện Chữ Hán + Ảnh -> chọn Pinyin hoặc Nghĩa) */}
+                  {currentStep.kind === 'C' && (
+                    <div className="space-y-4">
+                      <div className="flex flex-col items-center rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-5 text-center">
+                        <p className="text-xs font-medium text-[#57534E]">
+                          {currentStep.askTarget === 'pinyin'
+                            ? 'Đọc chữ Hán và chọn Pinyin đúng'
+                            : 'Đọc chữ Hán và chọn nghĩa tiếng Việt đúng'}
+                        </p>
+
+                        {sanitizeMediaUrl(currentStep.item.image_url) &&
+                          !failedStepImg[currentStep.id] && (
+                            <img
+                              src={sanitizeMediaUrl(currentStep.item.image_url)}
+                              alt={`Minh họa ${currentStep.item.hanzi}`}
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setFailedStepImg((prev) => ({
+                                  ...prev,
+                                  [currentStep.id]: true,
+                                }))
+                              }
+                              className="mt-3 h-20 w-20 rounded-xl border border-[#E5E0D8] object-cover"
+                            />
+                          )}
+
+                        <p
+                          className={`font-hanzi mt-2 font-semibold text-[#1C1917] ${
+                            compact ? 'text-4xl' : 'text-5xl'
+                          }`}
+                        >
+                          {currentStep.item.hanzi}
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        {currentStep.options.map((opt, idx) => {
+                          const isAnswered = stepResult !== null;
+                          const isCorrectOpt = opt === currentStep.correctAnswer;
+                          const isSelectedOpt = selectedChoice === opt;
+
+                          let btnStyle =
+                            'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40 hover:bg-[#FAF9F6]';
+                          if (isAnswered) {
+                            if (isCorrectOpt) {
+                              btnStyle = 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]';
+                            } else if (isSelectedOpt) {
+                              btnStyle = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
+                            } else {
+                              btnStyle = 'border-[#E5E0D8] bg-white text-[#57534E] opacity-60';
+                            }
+                          }
+
+                          return (
+                            <button
+                              key={`${opt}-${idx}`}
+                              type="button"
+                              disabled={isAnswered}
+                              onClick={() => handleSelectOptionC(currentStep, opt)}
+                              className={`flex min-h-[48px] items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${btnStyle}`}
+                            >
+                              <span>
+                                <span className="mr-2 font-mono-tabular text-xs font-semibold opacity-70">
+                                  {String.fromCharCode(65 + idx)}.
+                                </span>
+                                {opt}
+                              </span>
+                              {isAnswered && isCorrectOpt && (
+                                <Check className="h-4 w-4 shrink-0" />
+                              )}
+                              {isAnswered && isSelectedOpt && !isCorrectOpt && (
+                                <X className="h-4 w-4 shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {stepResult && (
+                        <div
+                          role="status"
+                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 text-xs ${
+                            stepResult === 'correct'
+                              ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
+                              : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
+                          }`}
+                        >
+                          <div>
+                            <strong className="font-semibold">
+                              {stepResult === 'correct' ? 'Chính xác!' : 'Chưa đúng.'}
+                            </strong>{' '}
+                            Đáp án chuẩn:{' '}
+                            <span className="font-hanzi text-sm font-semibold">
+                              {currentStep.item.hanzi}
+                            </span>{' '}
+                            ({currentStep.item.pinyin}) – {currentStep.item.meaning}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleNextExerciseStep}
+                            className="min-h-[38px] rounded-lg bg-[#1C1917] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1C1917]/90 cursor-pointer"
+                          >
+                            {stepIndex + 1 >= exercises.length
+                              ? 'Xem tổng kết'
+                              : 'Câu tiếp theo →'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* DẠNG D: NỐI TỪ NHANH (5 cặp Chữ Hán có loa & Nghĩa tiếng Việt) */}
+                  {currentStep.kind === 'D' && (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
+                        <span>
+                          Ghép {currentStep.leftCards.length} cặp Chữ Hán và Nghĩa tiếng Việt tương
+                          ứng
+                        </span>
+                        <span className="font-mono-tabular">
+                          Đã nối:{' '}
+                          <strong className="text-[#1C1917]">
+                            {matchedIds.length} / {currentStep.leftCards.length}
+                          </strong>
+                          {matchMistakes > 0 ? ` · Nhầm: ${matchMistakes}` : ''}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                        <div className="space-y-2.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
+                            Chữ Hán
+                          </p>
+                          {currentStep.leftCards.map((card) => {
+                            const isMatched = matchedIds.includes(card.pairId);
+                            const isError = mismatchPair?.left === card.pairId;
+                            const isSelected = selectedLeftId === card.pairId;
+
+                            let style =
+                              'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40';
+                            if (isMatched) {
+                              style =
+                                'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] cursor-default';
+                            } else if (isError) {
+                              style = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
+                            } else if (isSelected) {
+                              style =
+                                'border-[#B91C1C] bg-[#FAF9F6] ring-1 ring-[#B91C1C]/30';
+                            }
+
+                            return (
+                              <div
+                                key={`left-${card.pairId}`}
+                                role="button"
+                                tabIndex={isMatched ? -1 : 0}
+                                aria-disabled={isMatched}
+                                onClick={() => handleSelectLeftD(currentStep, card.pairId)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    handleSelectLeftD(currentStep, card.pairId);
+                                  }
+                                }}
+                                className={`flex min-h-[52px] items-center justify-between gap-2 rounded-xl border px-3 py-2 transition-colors select-none cursor-pointer ${style}`}
+                              >
+                                <span className="font-hanzi text-lg font-semibold sm:text-xl">
+                                  {card.item.hanzi}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    playVocabAudio({
+                                      hanzi: card.item.hanzi,
+                                      audioUrl: card.item.audio_url,
+                                      audioRef,
+                                    });
+                                  }}
+                                  aria-label={`Nghe phát âm ${card.item.hanzi}`}
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#F3F1EC] hover:text-[#B91C1C] shrink-0 cursor-pointer"
+                                >
+                                  <Volume2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="space-y-2.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
+                            Nghĩa tiếng Việt
+                          </p>
+                          {currentStep.rightCards.map((card) => {
+                            const isMatched = matchedIds.includes(card.pairId);
+                            const isError = mismatchPair?.right === card.pairId;
+                            const isSelected = selectedRightId === card.pairId;
+
+                            let style =
+                              'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40';
+                            if (isMatched) {
+                              style =
+                                'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] cursor-default';
+                            } else if (isError) {
+                              style = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
+                            } else if (isSelected) {
+                              style =
+                                'border-[#B91C1C] bg-[#FAF9F6] ring-1 ring-[#B91C1C]/30';
+                            }
+
+                            return (
+                              <button
+                                key={`right-${card.pairId}`}
+                                type="button"
+                                disabled={isMatched}
+                                onClick={() => handleSelectRightD(currentStep, card.pairId)}
+                                className={`flex min-h-[52px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium sm:text-sm transition-colors cursor-pointer ${style}`}
+                              >
+                                <span>{card.item.meaning || card.item.pinyin}</span>
+                                {isMatched && <Check className="h-4 w-4 shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {stepResult === 'correct' && (
+                        <div
+                          role="status"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] p-3.5 text-xs text-[#0F766E]"
+                        >
+                          <div>
+                            <strong className="font-semibold">Hoàn thành nối từ!</strong> Bạn đã
+                            ghép chính xác {currentStep.leftCards.length} cặp từ
+                            {matchMistakes > 0 ? ` (${matchMistakes} lần chọn nhầm)` : ''}.
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleNextExerciseStep}
+                            className="min-h-[38px] rounded-lg bg-[#0F766E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0F766E]/90 cursor-pointer"
+                          >
+                            {stepIndex + 1 >= exercises.length
+                              ? 'Xem tổng kết'
+                              : 'Câu tiếp theo →'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )
             )}
-          </div>
-        )}
-
-        {/* TAB 3: NỐI TỪ */}
-        {activeTab === 'match' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
-              <span className="font-mono-tabular">
-                Đã ghép:{' '}
-                <strong className="text-[#1C1917]">
-                  {matchedIds.length} / {matchRound.leftCards.length}
-                </strong>{' '}
-                cặp
-              </span>
-              <button
-                type="button"
-                onClick={handleNewMatchRound}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3F1EC] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Shuffle className="h-3.5 w-3.5 text-[#B91C1C]" />
-                <span>Chơi ván mới (Ngẫu nhiên)</span>
-              </button>
-            </div>
-
-            {allMatched && (
-              <div
-                role="status"
-                className="flex flex-col items-center justify-between gap-3 rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] p-4 text-center sm:flex-row sm:text-left"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-[#0F766E]">
-                    Chúc mừng! Bạn đã nối chính xác toàn bộ {matchRound.leftCards.length} cặp từ.
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#0F766E]/80">
-                    Bấm chơi ván mới để luyện thêm bộ từ ngẫu nhiên khác trong bài.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleNewMatchRound}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F766E]/90 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Shuffle className="h-3.5 w-3.5" />
-                  <span>Chơi ván mới (Ngẫu nhiên)</span>
-                </button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3 sm:gap-4">
-              {/* Left Column: Hanzi + Speaker */}
-              <div className="space-y-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
-                  Chữ Hán
-                </p>
-                {matchRound.leftCards.map((card) => {
-                  const isMatched = matchedIds.includes(card.pairId);
-                  const isError = mismatchPair?.left === card.pairId;
-                  const isSelected = selectedLeftId === card.pairId;
-
-                  let style =
-                    'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40';
-                  if (isMatched) {
-                    style = 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] cursor-default';
-                  } else if (isError) {
-                    style = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
-                  } else if (isSelected) {
-                    style = 'border-[#B91C1C] bg-[#FAF9F6] ring-1 ring-[#B91C1C]/30';
-                  }
-
-                  return (
-                    <div
-                      key={`left-${card.pairId}`}
-                      role="button"
-                      tabIndex={isMatched ? -1 : 0}
-                      aria-disabled={isMatched}
-                      onClick={() => handleSelectLeftMatch(card.pairId)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleSelectLeftMatch(card.pairId);
-                        }
-                      }}
-                      className={`flex min-h-[52px] items-center justify-between gap-2 rounded-xl border px-3 py-2 transition-colors select-none cursor-pointer ${style}`}
-                    >
-                      <span className="font-hanzi text-lg font-semibold sm:text-xl">
-                        {card.item.hanzi}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playVocabAudio({
-                            hanzi: card.item.hanzi,
-                            audioUrl: card.item.audio_url,
-                            audioRef,
-                          });
-                        }}
-                        aria-label={`Nghe phát âm ${card.item.hanzi}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#F3F1EC] hover:text-[#B91C1C] shrink-0 cursor-pointer"
-                      >
-                        <Volume2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Right Column: Vietnamese Meaning */}
-              <div className="space-y-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
-                  Nghĩa tiếng Việt
-                </p>
-                {matchRound.rightCards.map((card) => {
-                  const isMatched = matchedIds.includes(card.pairId);
-                  const isError = mismatchPair?.right === card.pairId;
-                  const isSelected = selectedRightId === card.pairId;
-
-                  let style =
-                    'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40';
-                  if (isMatched) {
-                    style = 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] cursor-default';
-                  } else if (isError) {
-                    style = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
-                  } else if (isSelected) {
-                    style = 'border-[#B91C1C] bg-[#FAF9F6] ring-1 ring-[#B91C1C]/30';
-                  }
-
-                  return (
-                    <button
-                      key={`right-${card.pairId}`}
-                      type="button"
-                      disabled={isMatched}
-                      onClick={() => handleSelectRightMatch(card.pairId)}
-                      className={`flex min-h-[52px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium sm:text-sm transition-colors cursor-pointer ${style}`}
-                    >
-                      <span>{card.item.meaning || card.item.pinyin}</span>
-                      {isMatched && <Check className="h-4 w-4 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         )}
       </div>
