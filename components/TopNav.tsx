@@ -59,6 +59,9 @@ export function TopNav() {
           <Link href="/" className={navLinkClass(pathname === '/' || pathname.startsWith('/bai-hoc'))}>
             Bài học
           </Link>
+          <Link href="/bai-tap" className={navLinkClass(pathname.startsWith('/bai-tap'))}>
+            Bài Tập
+          </Link>
           <Link href="/tai-lieu" className={navLinkClass(pathname.startsWith('/tai-lieu'))}>
             Tài liệu
           </Link>
@@ -124,6 +127,13 @@ export function TopNav() {
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               Bài học HSK
+            </Link>
+            <Link
+              href="/bai-tap"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+            >
+              Bài Tập tương tác
             </Link>
             <Link
               href="/tai-lieu"
