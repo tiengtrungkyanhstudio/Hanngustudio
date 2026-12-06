@@ -29,12 +29,17 @@
     color: var(--text-ink);
     font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   body {
     min-height: 100vh;
+    min-height: 100dvh;
     background-color: var(--bg-canvas);
     color: var(--text-ink);
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
   }
 }
 
@@ -51,11 +56,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Responsive 1-column portrait -> 2-column Split View on landscape & 7.6" foldable screens */
+/* Header & Announcement Bar default + compact landscape phone sizing */
+.site-topbar-inner {
+  height: 3.5rem;
+}
+
+.site-mobile-drawer {
+  max-height: calc(100dvh - 3.5rem);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Responsive 1-column portrait -> 2-column Split View on landscape & desktop */
 .split-view-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: 1.25rem;
   align-items: start;
 }
 
@@ -66,14 +82,55 @@
 @media (min-width: 720px), (min-width: 600px) and (orientation: landscape) {
   .split-view-grid {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+    gap: 1.5rem;
+  }
+}
+
+/* Sticky right pane only when vertical height is comfortable (desktop/tablet/foldable) */
+@media ((min-width: 720px) and (min-height: 540px)), ((min-width: 600px) and (orientation: landscape) and (min-height: 540px)) {
+  .split-view-grid {
     gap: 2rem;
   }
 
   .split-view-sticky {
     position: sticky;
-    top: 4.75rem;
-    max-height: calc(100vh - 6rem);
+    top: 4.5rem;
+    max-height: calc(100vh - 5.5rem);
+    max-height: calc(100dvh - 5.5rem);
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Compact header & unrestricted smooth page scrolling on rotated landscape phones */
+@media (orientation: landscape) and (max-height: 539px) {
+  .site-header {
+    position: relative;
+  }
+
+  .site-topbar-inner {
+    height: 2.75rem;
+  }
+
+  .site-mobile-drawer {
+    max-height: calc(100dvh - 2.75rem);
+  }
+
+  .site-announcement-inner {
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+    font-size: 0.75rem;
+  }
+
+  .split-view-grid {
+    gap: 1rem;
+  }
+
+  .split-view-sticky {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
   }
 }
 

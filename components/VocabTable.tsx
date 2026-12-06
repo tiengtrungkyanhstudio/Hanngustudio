@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Volume2, Eye, EyeOff } from 'lucide-react';
 import { sanitizeMediaUrl, type VocabItem } from '@/lib/types';
 import { playVocabAudio } from '@/lib/vocabAudio';
+import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 
 interface VocabTableProps {
   vocabList: VocabItem[];
@@ -11,6 +13,7 @@ interface VocabTableProps {
 }
 
 export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
+  const { playbackSpeed } = useSiteSettings();
   const [hidePinyin, setHidePinyin] = useState(false);
   const [hideMeaning, setHideMeaning] = useState(false);
   const [playingIdx, setPlayingIdx] = useState<number | null>(null);
@@ -30,6 +33,7 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
     playVocabAudio({
       hanzi: item.hanzi,
       audioUrl: item.audio_url,
+      rate: playbackSpeed,
       audioRef,
       onStart: () => setPlayingIdx(idx),
       onEnd: () => setPlayingIdx((curr) => (curr === idx ? null : curr)),
@@ -46,42 +50,48 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
 
   return (
     <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-5">
-        <div>
-          <h2 className="font-display text-base font-semibold text-[var(--text-ink)]">
-            Bảng từ vựng ({vocabList.length})
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Bấm biểu tượng loa để nghe phát âm chuẩn tiếng phổ thông
-          </p>
+      <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[var(--text-ink)]">
+              Bảng từ vựng ({vocabList.length})
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Bấm biểu tượng loa để nghe phát âm chuẩn Bắc Kinh (zh-CN)
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHidePinyin((prev) => !prev)}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                hidePinyin
+                  ? 'border-[var(--accent-seal)] bg-[var(--accent-seal)] text-white'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+              }`}
+            >
+              {hidePinyin ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              <span>{hidePinyin ? 'Hiện Pinyin' : 'Ẩn Pinyin'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHideMeaning((prev) => !prev)}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                hideMeaning
+                  ? 'border-[var(--accent-seal)] bg-[var(--accent-seal)] text-white'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+              }`}
+            >
+              {hideMeaning ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              <span>{hideMeaning ? 'Hiện nghĩa' : 'Ẩn nghĩa'}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setHidePinyin((prev) => !prev)}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              hidePinyin
-                ? 'border-[var(--accent-seal)] bg-[var(--accent-seal)] text-white'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
-            }`}
-          >
-            {hidePinyin ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-            <span>{hidePinyin ? 'Hiện Pinyin' : 'Ẩn Pinyin'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setHideMeaning((prev) => !prev)}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              hideMeaning
-                ? 'border-[var(--accent-seal)] bg-[var(--accent-seal)] text-white'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
-            }`}
-          >
-            {hideMeaning ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-            <span>{hideMeaning ? 'Hiện nghĩa' : 'Ẩn nghĩa'}</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)]/60 pt-2.5">
+          <PlaybackSpeedControl compact={compact} />
         </div>
       </div>
 

@@ -64,6 +64,25 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   footer_text: 'Trang web được tạo bởi Trương Đức Kỳ Anh (张德棋英)',
 };
 
+export type PlaybackSpeed = 0.7 | 1.0 | 1.2;
+
+export const PLAYBACK_SPEED_OPTIONS: ReadonlyArray<{
+  value: PlaybackSpeed;
+  shortLabel: string;
+  label: string;
+}> = [
+  { value: 0.7, shortLabel: '0.7x', label: 'Chậm' },
+  { value: 1.0, shortLabel: '1.0x', label: 'Chuẩn' },
+  { value: 1.2, shortLabel: '1.2x', label: 'Nhanh' },
+];
+
+export function normalizePlaybackSpeed(raw: unknown): PlaybackSpeed {
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (num === 0.7) return 0.7;
+  if (num === 1.2) return 1.2;
+  return 1.0;
+}
+
 export function normalizeHskLevel(level: number | string | null | undefined): number | null {
   if (level === null || level === undefined) return null;
   if (typeof level === 'number' && Number.isFinite(level)) {

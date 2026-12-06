@@ -35,12 +35,12 @@ export function TopNav() {
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm transition-colors duration-150">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+    <header className="site-header sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm transition-colors duration-150">
+      <div className="site-topbar-inner mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark + Optional Logo */}
         <Link
           href="/"
-          className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[var(--text-ink)] whitespace-nowrap shrink-0"
+          className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-[var(--text-ink)] whitespace-nowrap shrink-0 sm:text-lg"
         >
           {showLogo && safeLogoUrl && (
             <img
@@ -48,14 +48,14 @@ export function TopNav() {
               alt={`Logo ${settings.site_name}`}
               referrerPolicy="no-referrer"
               onError={() => setFailedLogoUrl(safeLogoUrl)}
-              className="h-7 w-7 rounded-md border border-[var(--border-hairline)] object-cover shrink-0"
+              className="h-6 w-6 rounded-md border border-[var(--border-hairline)] object-cover shrink-0 sm:h-7 sm:w-7"
             />
           )}
-          <span>{settings.site_name}</span>
+          <span className="max-w-[180px] truncate sm:max-w-none">{settings.site_name}</span>
         </Link>
 
         {/* Zone 2: Concise single-line navigation links */}
-        <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-6">
+        <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-5 lg:gap-6">
           <Link href="/" className={navLinkClass(pathname === '/' || pathname.startsWith('/bai-hoc'))}>
             Bài học
           </Link>
@@ -80,14 +80,14 @@ export function TopNav() {
         {/* Zone 3: Single Primary Action */}
         <div className="flex items-center gap-3 shrink-0">
           {!loading && user ? (
-            <div className="hidden md:flex items-center gap-4">
-              <span className="max-w-[160px] truncate text-xs font-medium text-[var(--text-muted)]">
+            <div className="hidden md:flex items-center gap-3 lg:gap-4">
+              <span className="max-w-[140px] truncate text-xs font-medium text-[var(--text-muted)] lg:max-w-[160px]">
                 {profile?.full_name || user.email}
               </span>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[36px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0 cursor-pointer sm:min-h-[40px] sm:px-4 sm:py-2"
               >
                 Đăng xuất
               </button>
@@ -95,19 +95,19 @@ export function TopNav() {
           ) : (
             <Link
               href="/dang-nhap"
-              className="hidden md:inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[var(--accent-seal)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] whitespace-nowrap shrink-0"
+              className="hidden md:inline-flex min-h-[36px] items-center justify-center rounded-lg bg-[var(--accent-seal)] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] whitespace-nowrap shrink-0 sm:min-h-[40px] sm:px-4 sm:py-2"
             >
               Đăng nhập
             </Link>
           )}
 
-          {/* Mobile portrait drawer trigger */}
+          {/* Mobile portrait/narrow-landscape drawer trigger */}
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Đóng menu' : 'Mở menu'}
             aria-expanded={mobileOpen}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-ink)] md:hidden cursor-pointer"
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-ink)] md:hidden cursor-pointer"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -116,7 +116,7 @@ export function TopNav() {
 
       {/* Mobile Menu Drawer */}
       {mobileOpen && (
-        <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-4 md:hidden">
+        <div className="site-mobile-drawer border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 md:hidden">
           <nav aria-label="Menu di động" className="flex flex-col gap-1">
             <Link
               href="/"

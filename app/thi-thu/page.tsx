@@ -22,6 +22,8 @@ import {
   type VocabItem,
 } from '@/lib/types';
 import { playVocabAudio } from '@/lib/vocabAudio';
+import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 
 type ExamStage = 'setup' | 'exam' | 'result';
 type QuestionCountOption = 15 | 30 | 50;
@@ -155,6 +157,7 @@ function buildExamQuestions(pool: VocabItem[], totalCount: QuestionCountOption):
 
 export default function MockExamPage() {
   const configured = isSupabaseConfigured();
+  const { playbackSpeed } = useSiteSettings();
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const [stage, setStage] = useState<ExamStage>('setup');
@@ -381,7 +384,7 @@ export default function MockExamPage() {
             </div>
           )}
 
-          <div className="space-y-6 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
+          <div className="space-y-6 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-8">
             {/* Select HSK Level */}
             <div>
               <label className="block text-sm font-semibold text-[var(--text-ink)]">
@@ -445,6 +448,14 @@ export default function MockExamPage() {
               </div>
             </div>
 
+            {/* Synced Audio Speed Selection */}
+            <div className="border-t border-[var(--border-hairline)] pt-6">
+              <p className="mb-2 text-sm font-semibold text-[var(--text-ink)]">
+                3. Tốc độ đọc phần nghe (giọng Bắc Kinh chuẩn zh-CN)
+              </p>
+              <PlaybackSpeedControl />
+            </div>
+
             <div className="border-t border-[var(--border-hairline)] pt-6">
               <button
                 type="button"
@@ -463,9 +474,9 @@ export default function MockExamPage() {
 
       {/* STAGE 2: ACTIVE EXAM */}
       {stage === 'exam' && currentQuestion && (
-        <div className="space-y-6">
-          {/* Top Exam Status Bar with Countdown Timer */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-3.5">
+        <div className="space-y-5">
+          {/* Top Exam Status Bar with Countdown Timer & Playback Speed */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 sm:px-5 sm:py-3.5">
             <div>
               <p className="text-xs font-medium text-[var(--text-muted)]">
                 Đề thi thử HSK {selectedHsk} · Nguồn {lessonCountFound} bài học ({vocabPool.length} từ)
@@ -475,10 +486,12 @@ export default function MockExamPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <PlaybackSpeedControl compact />
+
               <div
                 aria-live="polite"
-                className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3.5 py-1.5 font-mono-tabular text-sm font-semibold ${
+                className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3 py-1.5 font-mono-tabular text-sm font-semibold ${
                   secondsLeft < 60
                     ? 'border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C] dark:border-[#EF4444] dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)]'
@@ -503,7 +516,7 @@ export default function MockExamPage() {
           {/* Responsive 1-Column Portrait / 2-Column Split View */}
           <div className="split-view-grid">
             {/* Left / Top Question Workspace */}
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
                 <span className="font-mono-tabular text-xs font-semibold text-[var(--accent-seal)]">
                   Câu {currentQuestion.index + 1} / {questions.length}
@@ -515,8 +528,8 @@ export default function MockExamPage() {
 
               {/* PART 1: NGHE HIỂU */}
               {currentQuestion.part === 1 && (
-                <div className="mt-6 space-y-6">
-                  <div className="flex flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
+                <div className="mt-5 space-y-5">
+                  <div className="flex flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5 text-center sm:p-6">
                     <p className="text-xs font-medium text-[var(--text-muted)]">
                       Bấm nút bên dưới để nghe phát âm tiếng Trung (ẩn chữ Hán)
                     </p>
@@ -526,12 +539,13 @@ export default function MockExamPage() {
                         playVocabAudio({
                           hanzi: currentQuestion.item.hanzi,
                           audioUrl: currentQuestion.item.audio_url,
+                          rate: playbackSpeed,
                           audioRef,
                           onStart: () => setSpeakingKey(`q-${currentQuestion.index}`),
                           onEnd: () => setSpeakingKey(null),
                         })
                       }
-                      className={`mt-4 inline-flex min-h-[56px] items-center gap-2.5 rounded-xl px-6 py-3 text-sm font-semibold transition-colors cursor-pointer ${
+                      className={`mt-4 inline-flex min-h-[52px] items-center gap-2.5 rounded-xl px-6 py-3 text-sm font-semibold transition-colors cursor-pointer ${
                         speakingKey === `q-${currentQuestion.index}`
                           ? 'bg-[var(--accent-seal)] text-white'
                           : neutralCtaClass
@@ -574,8 +588,8 @@ export default function MockExamPage() {
 
               {/* PART 2: ĐỌC HIỂU */}
               {currentQuestion.part === 2 && (
-                <div className="mt-6 space-y-6">
-                  <div className="flex flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
+                <div className="mt-5 space-y-5">
+                  <div className="flex flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5 text-center sm:p-6">
                     {currentQuestion.part2Variant === 'meaning' ? (
                       <>
                         <p className="text-xs font-medium text-[var(--text-muted)]">
@@ -589,7 +603,7 @@ export default function MockExamPage() {
                             className="mt-3 h-20 w-20 rounded-xl border border-[var(--border-hairline)] object-cover"
                           />
                         )}
-                        <p className="font-hanzi mt-3 text-5xl font-semibold text-[var(--text-ink)]">
+                        <p className="font-hanzi mt-3 text-4xl font-semibold text-[var(--text-ink)] sm:text-5xl">
                           {currentQuestion.item.hanzi}
                         </p>
                         {currentQuestion.item.pinyin && (
@@ -651,8 +665,8 @@ export default function MockExamPage() {
 
               {/* PART 3: VIẾT / GÕ CHỮ */}
               {currentQuestion.part === 3 && (
-                <div className="mt-6 space-y-6">
-                  <div className="flex flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
+                <div className="mt-5 space-y-5">
+                  <div className="flex flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5 text-center sm:p-6">
                     <p className="text-xs font-medium text-[var(--text-muted)]">
                       Nghe phát âm và nhìn nghĩa tiếng Việt để gõ chữ Hán chính xác
                     </p>
@@ -665,6 +679,7 @@ export default function MockExamPage() {
                         playVocabAudio({
                           hanzi: currentQuestion.item.hanzi,
                           audioUrl: currentQuestion.item.audio_url,
+                          rate: playbackSpeed,
                           audioRef,
                           onStart: () => setSpeakingKey(`q-${currentQuestion.index}`),
                           onEnd: () => setSpeakingKey(null),
@@ -709,7 +724,7 @@ export default function MockExamPage() {
               )}
 
               {/* Question Prev / Next Controls */}
-              <div className="mt-8 flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-5">
+              <div className="mt-6 flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-5">
                 <button
                   type="button"
                   disabled={currentIdx === 0}
@@ -745,7 +760,7 @@ export default function MockExamPage() {
             </div>
 
             {/* Right / Bottom Question Navigator Grid */}
-            <aside className="split-view-sticky space-y-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
+            <aside className="split-view-sticky space-y-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6">
               <div className="border-b border-[var(--border-hairline)] pb-3">
                 <h2 className="font-display text-base font-bold text-[var(--text-ink)]">
                   Bảng câu hỏi ({answeredCount}/{questions.length} đã trả lời)
@@ -891,12 +906,15 @@ export default function MockExamPage() {
                   Xem lại đáp án chuẩn và nghe lại phát âm từng từ để ghi nhớ chính xác
                 </p>
               </div>
-              <Link
-                href="/"
-                className="text-xs font-semibold text-[var(--accent-seal)] hover:underline"
-              >
-                Ôn lại danh sách bài học →
-              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <PlaybackSpeedControl compact />
+                <Link
+                  href="/"
+                  className="text-xs font-semibold text-[var(--accent-seal)] hover:underline whitespace-nowrap"
+                >
+                  Ôn lại danh sách bài học →
+                </Link>
+              </div>
             </div>
 
             {evaluation.wrongQuestions.length === 0 ? (
@@ -954,6 +972,7 @@ export default function MockExamPage() {
                         playVocabAudio({
                           hanzi: question.item.hanzi,
                           audioUrl: question.item.audio_url,
+                          rate: playbackSpeed,
                           audioRef,
                           onStart: () => setSpeakingKey(`rev-${question.index}`),
                           onEnd: () => setSpeakingKey(null),

@@ -20,7 +20,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const ttsUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=zh-CN&q=${encodeURIComponent(
+  // Strictly request Mainland China Putonghua (zh-CN) audio stream
+  const ttsUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=zh-CN&hl=zh-CN&q=${encodeURIComponent(
     text
   )}`;
 
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
         'User-Agent':
           'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
         Accept: 'audio/mpeg, audio/*;q=0.9, */*;q=0.8',
+        'Accept-Language': 'zh-CN,zh;q=0.9',
       },
       cache: 'force-cache',
     });
@@ -49,6 +51,7 @@ export async function GET(request: NextRequest) {
       headers: {
         'Content-Type': 'audio/mpeg',
         'Content-Length': String(audioBuffer.byteLength),
+        'Accept-Ranges': 'bytes',
         'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
         'X-Content-Type-Options': 'nosniff',
       },

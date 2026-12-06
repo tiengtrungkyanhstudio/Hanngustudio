@@ -12,6 +12,8 @@ import { usePathname } from 'next/navigation';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
   DEFAULT_SITE_SETTINGS,
+  normalizePlaybackSpeed,
+  type PlaybackSpeed,
   type SiteSettings,
 } from '@/lib/types';
 import {
@@ -19,6 +21,9 @@ import {
   darkenHexColor,
   normalizeSiteSettings,
 } from '@/lib/siteSettings';
+import { warmUpMandarinVoices } from '@/lib/vocabAudio';
+
+const PLAYBACK_SPEED_STORAGE_KEY = 'han_ngu_playback_speed_v1';
 
 export const SITE_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS public.site_settings (
   id text PRIMARY KEY DEFAULT 'default',
@@ -67,6 +72,8 @@ export interface SaveSiteSettingsResult {
 interface SiteSettingsContextValue {
   settings: SiteSettings;
   hydrated: boolean;
+  playbackSpeed: PlaybackSpeed;
+  setPlaybackSpeed: (speed: PlaybackSpeed) => void;
   saveSettings: (next: SiteSettings) => Promise<SaveSiteSettingsResult>;
   resetSettings: () => Promise<SaveSiteSettingsResult>;
 }
@@ -74,6 +81,8 @@ interface SiteSettingsContextValue {
 const SiteSettingsContext = createContext<SiteSettingsContextValue>({
   settings: DEFAULT_SITE_SETTINGS,
   hydrated: false,
+  playbackSpeed: 1.0,
+  setPlaybackSpeed: () => {},
   saveSettings: async () => ({
     ok: true,
     usedLocalFallback: true,
@@ -109,6 +118,26 @@ function writeLocalSettings(settings: SiteSettings) {
   }
 }
 
+function readLocalPlaybackSpeed(): PlaybackSpeed {
+  if (typeof window === 'undefined') return 1.0;
+  try {
+    const raw = window.localStorage.getItem(PLAYBACK_SPEED_STORAGE_KEY);
+    if (!raw) return 1.0;
+    return normalizePlaybackSpeed(raw);
+  } catch {
+    return 1.0;
+  }
+}
+
+function writeLocalPlaybackSpeed(speed: PlaybackSpeed) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PLAYBACK_SPEED_STORAGE_KEY, String(speed));
+  } catch {
+    // Ignore storage errors in restricted iframe modes
+  }
+}
+
 function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   const code = error.code ?? '';
@@ -135,12 +164,14 @@ export function SiteSettingsProvider({
   const [settings, setSettings] = useState<SiteSettings>(() =>
     normalizeSiteSettings(initialSettings)
   );
+  const [playbackSpeed, setPlaybackSpeedState] = useState<PlaybackSpeed>(1.0);
   const [hydrated, setHydrated] = useState(false);
   const prevBrandNameRef = useRef<string>(initialSettings.site_name);
 
-  // Sync on mount: prefer remote Supabase row if table/row exists, else use localStorage override
   useEffect(() => {
     let active = true;
+    warmUpMandarinVoices();
+    setPlaybackSpeedState(readLocalPlaybackSpeed());
 
     const syncSettings = async () => {
       const local = readLocalSettings();
@@ -181,7 +212,6 @@ export function SiteSettingsProvider({
     };
   }, []);
 
-  // Apply Dark Mode class, Primary Color CSS variables, and Document Title immediately
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', settings.theme_mode === 'dark');
@@ -214,6 +244,12 @@ export function SiteSettingsProvider({
 
     prevBrandNameRef.current = nextName;
   }, [settings.site_name, pathname]);
+
+  const setPlaybackSpeed = useCallback((speed: PlaybackSpeed) => {
+    const normalized = normalizePlaybackSpeed(speed);
+    setPlaybackSpeedState(normalized);
+    writeLocalPlaybackSpeed(normalized);
+  }, []);
 
   const saveSettings = useCallback(
     async (nextInput: SiteSettings): Promise<SaveSiteSettingsResult> => {
@@ -285,6 +321,8 @@ export function SiteSettingsProvider({
       value={{
         settings,
         hydrated,
+        playbackSpeed,
+        setPlaybackSpeed,
         saveSettings,
         resetSettings,
       }}
