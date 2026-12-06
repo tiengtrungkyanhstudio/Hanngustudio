@@ -38,20 +38,20 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
 
   if (vocabList.length === 0) {
     return (
-      <div className="rounded-xl border border-[#E5E0D8] bg-white p-6 text-sm text-[#57534E]">
+      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-sm text-[var(--text-muted)]">
         Bài học này chưa có danh sách từ vựng.
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-[#E5E0D8] bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E0D8] px-4 py-3 sm:px-5">
+    <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-5">
         <div>
-          <h2 className="font-display text-base font-semibold text-[#1C1917]">
+          <h2 className="font-display text-base font-semibold text-[var(--text-ink)]">
             Bảng từ vựng ({vocabList.length})
           </h2>
-          <p className="text-xs text-[#57534E]">
+          <p className="text-xs text-[var(--text-muted)]">
             Bấm biểu tượng loa để nghe phát âm chuẩn tiếng phổ thông
           </p>
         </div>
@@ -62,8 +62,8 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
             onClick={() => setHidePinyin((prev) => !prev)}
             className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               hidePinyin
-                ? 'border-[#B91C1C] bg-[#B91C1C] text-white'
-                : 'border-[#E5E0D8] bg-[#FAF9F6] text-[#1C1917] hover:bg-[#F3F1EC]'
+                ? 'border-[var(--accent-seal)] bg-[var(--accent-seal)] text-white'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
             {hidePinyin ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -75,8 +75,8 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
             onClick={() => setHideMeaning((prev) => !prev)}
             className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               hideMeaning
-                ? 'border-[#B91C1C] bg-[#B91C1C] text-white'
-                : 'border-[#E5E0D8] bg-[#FAF9F6] text-[#1C1917] hover:bg-[#F3F1EC]'
+                ? 'border-[var(--accent-seal)] bg-[var(--accent-seal)] text-white'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
             {hideMeaning ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -88,7 +88,7 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-[#E5E0D8] bg-[#FAF9F6] text-xs font-semibold text-[#57534E]">
+            <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--text-muted)]">
               <th className="w-10 px-3 py-2.5 text-center">#</th>
               <th className="px-3 py-2.5">Chữ Hán</th>
               <th className="px-3 py-2.5">Pinyin</th>
@@ -96,7 +96,7 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
               <th className="w-14 px-3 py-2.5 text-right">Nghe</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E5E0D8] text-sm">
+          <tbody className="divide-y divide-[var(--border-hairline)] text-sm">
             {vocabList.map((item, idx) => {
               const safeImageUrl = sanitizeMediaUrl(item.image_url);
               const showImage = Boolean(safeImageUrl && !failedImages[idx]);
@@ -105,9 +105,9 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
               return (
                 <tr
                   key={`${item.hanzi}-${idx}`}
-                  className="transition-colors hover:bg-[#FAF9F6]"
+                  className="transition-colors hover:bg-[var(--bg-canvas)]"
                 >
-                  <td className="px-3 py-3 text-center font-mono-tabular text-xs text-[#57534E]">
+                  <td className="px-3 py-3 text-center font-mono-tabular text-xs text-[var(--text-muted)]">
                     {idx + 1}
                   </td>
                   <td className="px-3 py-3">
@@ -120,13 +120,13 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
                           onError={() =>
                             setFailedImages((prev) => ({ ...prev, [idx]: true }))
                           }
-                          className={`rounded-lg border border-[#E5E0D8] object-cover shrink-0 ${
+                          className={`rounded-lg border border-[var(--border-hairline)] object-cover shrink-0 ${
                             compact ? 'h-9 w-9' : 'h-11 w-11'
                           }`}
                         />
                       )}
                       <span
-                        className={`font-hanzi font-semibold text-[#1C1917] ${
+                        className={`font-hanzi font-semibold text-[var(--text-ink)] ${
                           compact ? 'text-lg' : 'text-xl'
                         }`}
                       >
@@ -134,16 +134,16 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
                       </span>
                     </div>
                   </td>
-                  <td className="px-3 py-3 font-medium text-[#991B1B]">
+                  <td className="px-3 py-3 font-medium text-[var(--accent-seal)]">
                     {hidePinyin ? (
-                      <span className="select-none text-xs text-[#57534E]/60">•••••</span>
+                      <span className="select-none text-xs text-[var(--text-muted)]/60">•••••</span>
                     ) : (
                       item.pinyin
                     )}
                   </td>
-                  <td className="px-3 py-3 text-[#1C1917]/90">
+                  <td className="px-3 py-3 text-[var(--text-ink)]/90">
                     {hideMeaning ? (
-                      <span className="select-none text-xs text-[#57534E]/60">•••••</span>
+                      <span className="select-none text-xs text-[var(--text-muted)]/60">•••••</span>
                     ) : (
                       item.meaning
                     )}
@@ -160,8 +160,8 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
                       }
                       className={`inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                         isPlaying
-                          ? 'bg-[#B91C1C] text-white'
-                          : 'text-[#57534E] hover:bg-[#F3F1EC] hover:text-[#B91C1C]'
+                          ? 'bg-[var(--accent-seal)] text-white'
+                          : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-seal)]'
                       }`}
                     >
                       <Volume2 className="h-4 w-4" />

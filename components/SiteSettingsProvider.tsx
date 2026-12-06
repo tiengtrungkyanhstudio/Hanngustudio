@@ -1,0 +1,299 @@
+'use client';
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { usePathname } from 'next/navigation';
+import { getBrowserSupabaseClient } from '@/lib/supabase';
+import {
+  DEFAULT_SITE_SETTINGS,
+  type SiteSettings,
+} from '@/lib/types';
+import {
+  SITE_SETTINGS_STORAGE_KEY,
+  darkenHexColor,
+  normalizeSiteSettings,
+} from '@/lib/siteSettings';
+
+export const SITE_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS public.site_settings (
+  id text PRIMARY KEY DEFAULT 'default',
+  site_name text NOT NULL DEFAULT 'Hán Ngữ Studio',
+  logo_url text,
+  banner_url text DEFAULT '/images/chinese-study-desk.jpg',
+  hero_slogan text NOT NULL DEFAULT 'Học tiếng Trung bài bản với bài giảng chuẩn mực và từ vựng Hán tự',
+  announcement_enabled boolean NOT NULL DEFAULT false,
+  announcement_text text NOT NULL DEFAULT '',
+  theme_mode text NOT NULL DEFAULT 'light',
+  primary_color text NOT NULL DEFAULT '#B91C1C',
+  footer_text text NOT NULL DEFAULT 'Trang web được tạo bởi Trương Đức Kỳ Anh (张德棋英)',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can read site settings" ON public.site_settings;
+CREATE POLICY "Public can read site settings"
+  ON public.site_settings FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Admins can manage site settings" ON public.site_settings;
+CREATE POLICY "Admins can manage site settings"
+  ON public.site_settings FOR ALL
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );`;
+
+export interface SaveSiteSettingsResult {
+  ok: boolean;
+  usedLocalFallback: boolean;
+  missingTable: boolean;
+  supabaseError: string | null;
+}
+
+interface SiteSettingsContextValue {
+  settings: SiteSettings;
+  hydrated: boolean;
+  saveSettings: (next: SiteSettings) => Promise<SaveSiteSettingsResult>;
+  resetSettings: () => Promise<SaveSiteSettingsResult>;
+}
+
+const SiteSettingsContext = createContext<SiteSettingsContextValue>({
+  settings: DEFAULT_SITE_SETTINGS,
+  hydrated: false,
+  saveSettings: async () => ({
+    ok: true,
+    usedLocalFallback: true,
+    missingTable: false,
+    supabaseError: null,
+  }),
+  resetSettings: async () => ({
+    ok: true,
+    usedLocalFallback: true,
+    missingTable: false,
+    supabaseError: null,
+  }),
+});
+
+function readLocalSettings(): SiteSettings | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SITE_SETTINGS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return normalizeSiteSettings(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalSettings(settings: SiteSettings) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SITE_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore storage errors in restricted iframe modes
+  }
+}
+
+function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const code = error.code ?? '';
+  const msg = (error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes('could not find the table') ||
+    msg.includes('does not exist') ||
+    msg.includes('schema cache')
+  );
+}
+
+interface SiteSettingsProviderProps {
+  initialSettings: SiteSettings;
+  children: React.ReactNode;
+}
+
+export function SiteSettingsProvider({
+  initialSettings,
+  children,
+}: SiteSettingsProviderProps) {
+  const pathname = usePathname();
+  const [settings, setSettings] = useState<SiteSettings>(() =>
+    normalizeSiteSettings(initialSettings)
+  );
+  const [hydrated, setHydrated] = useState(false);
+  const prevBrandNameRef = useRef<string>(initialSettings.site_name);
+
+  // Sync on mount: prefer remote Supabase row if table/row exists, else use localStorage override
+  useEffect(() => {
+    let active = true;
+
+    const syncSettings = async () => {
+      const local = readLocalSettings();
+      const supabase = getBrowserSupabaseClient();
+
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('site_settings')
+            .select('*')
+            .limit(1)
+            .maybeSingle();
+
+          if (!active) return;
+
+          if (!error && data) {
+            const remote = normalizeSiteSettings(data);
+            setSettings(remote);
+            writeLocalSettings(remote);
+            setHydrated(true);
+            return;
+          }
+        } catch {
+          // Fall through to localStorage fallback
+        }
+      }
+
+      if (!active) return;
+      if (local) {
+        setSettings(local);
+      }
+      setHydrated(true);
+    };
+
+    void syncSettings();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Apply Dark Mode class, Primary Color CSS variables, and Document Title immediately
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', settings.theme_mode === 'dark');
+    root.style.setProperty('--accent-seal', settings.primary_color);
+    root.style.setProperty(
+      '--accent-seal-hover',
+      darkenHexColor(settings.primary_color, 0.16)
+    );
+  }, [settings.theme_mode, settings.primary_color]);
+
+  useEffect(() => {
+    const prevName = prevBrandNameRef.current || DEFAULT_SITE_SETTINGS.site_name;
+    const nextName = settings.site_name || DEFAULT_SITE_SETTINGS.site_name;
+    const currentTitle = document.title;
+
+    if (currentTitle) {
+      if (prevName !== nextName && currentTitle.includes(prevName)) {
+        document.title = currentTitle.split(prevName).join(nextName);
+      } else if (
+        nextName !== DEFAULT_SITE_SETTINGS.site_name &&
+        currentTitle.includes(DEFAULT_SITE_SETTINGS.site_name)
+      ) {
+        document.title = currentTitle
+          .split(DEFAULT_SITE_SETTINGS.site_name)
+          .join(nextName);
+      } else if (pathname === '/' && !currentTitle.includes(nextName)) {
+        document.title = `${nextName} – Học Tiếng Trung Chuẩn HSK & Tài Liệu`;
+      }
+    }
+
+    prevBrandNameRef.current = nextName;
+  }, [settings.site_name, pathname]);
+
+  const saveSettings = useCallback(
+    async (nextInput: SiteSettings): Promise<SaveSiteSettingsResult> => {
+      const normalized = normalizeSiteSettings(nextInput);
+      setSettings(normalized);
+      writeLocalSettings(normalized);
+
+      const supabase = getBrowserSupabaseClient();
+      if (!supabase) {
+        return {
+          ok: true,
+          usedLocalFallback: true,
+          missingTable: false,
+          supabaseError: 'Chưa cấu hình kết nối Supabase.',
+        };
+      }
+
+      try {
+        const payload = {
+          id: normalized.id || 'default',
+          site_name: normalized.site_name,
+          logo_url: normalized.logo_url,
+          banner_url: normalized.banner_url,
+          hero_slogan: normalized.hero_slogan,
+          announcement_enabled: normalized.announcement_enabled,
+          announcement_text: normalized.announcement_text,
+          theme_mode: normalized.theme_mode,
+          primary_color: normalized.primary_color,
+          footer_text: normalized.footer_text,
+        };
+
+        const { error } = await supabase
+          .from('site_settings')
+          .upsert(payload, { onConflict: 'id' });
+
+        if (error) {
+          return {
+            ok: true,
+            usedLocalFallback: true,
+            missingTable: isMissingTableError(error),
+            supabaseError: error.message,
+          };
+        }
+
+        return {
+          ok: true,
+          usedLocalFallback: false,
+          missingTable: false,
+          supabaseError: null,
+        };
+      } catch (err) {
+        return {
+          ok: true,
+          usedLocalFallback: true,
+          missingTable: false,
+          supabaseError: err instanceof Error ? err.message : 'Lỗi kết nối Supabase.',
+        };
+      }
+    },
+    []
+  );
+
+  const resetSettings = useCallback(async () => {
+    return saveSettings({ ...DEFAULT_SITE_SETTINGS });
+  }, [saveSettings]);
+
+  return (
+    <SiteSettingsContext.Provider
+      value={{
+        settings,
+        hydrated,
+        saveSettings,
+        resetSettings,
+      }}
+    >
+      {children}
+    </SiteSettingsContext.Provider>
+  );
+}
+
+export function useSiteSettings() {
+  return useContext(SiteSettingsContext);
+}

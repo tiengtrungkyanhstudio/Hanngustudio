@@ -1,0 +1,85 @@
+import { createServerSupabaseClient } from '@/lib/supabase';
+import {
+  DEFAULT_SITE_SETTINGS,
+  sanitizeMediaUrl,
+  type SiteSettings,
+} from '@/lib/types';
+
+export const SITE_SETTINGS_STORAGE_KEY = 'han_ngu_site_settings_v1';
+
+export function sanitizeHexColor(raw: unknown): string {
+  if (typeof raw !== 'string') return DEFAULT_SITE_SETTINGS.primary_color;
+  const trimmed = raw.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed;
+  return DEFAULT_SITE_SETTINGS.primary_color;
+}
+
+export function darkenHexColor(hex: string, amount = 0.16): string {
+  const valid = sanitizeHexColor(hex);
+  const num = Number.parseInt(valid.slice(1), 16);
+  const r = Math.max(0, Math.round(((num >> 16) & 0xff) * (1 - amount)));
+  const g = Math.max(0, Math.round(((num >> 8) & 0xff) * (1 - amount)));
+  const b = Math.max(0, Math.round((num & 0xff) * (1 - amount)));
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+export function normalizeSiteSettings(raw: unknown): SiteSettings {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_SITE_SETTINGS };
+  }
+  const obj = raw as Record<string, unknown>;
+  const siteName =
+    typeof obj.site_name === 'string' && obj.site_name.trim()
+      ? obj.site_name.trim()
+      : DEFAULT_SITE_SETTINGS.site_name;
+
+  const heroSlogan =
+    typeof obj.hero_slogan === 'string' && obj.hero_slogan.trim()
+      ? obj.hero_slogan.trim()
+      : DEFAULT_SITE_SETTINGS.hero_slogan;
+
+  const footerText =
+    typeof obj.footer_text === 'string' && obj.footer_text.trim()
+      ? obj.footer_text.trim()
+      : DEFAULT_SITE_SETTINGS.footer_text;
+
+  const logoUrl = sanitizeMediaUrl(obj.logo_url) ?? null;
+  const bannerUrl =
+    obj.banner_url === ''
+      ? null
+      : sanitizeMediaUrl(obj.banner_url) ?? DEFAULT_SITE_SETTINGS.banner_url;
+
+  return {
+    id: typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : 'default',
+    site_name: siteName,
+    logo_url: logoUrl,
+    banner_url: bannerUrl,
+    hero_slogan: heroSlogan,
+    announcement_enabled: Boolean(obj.announcement_enabled),
+    announcement_text:
+      typeof obj.announcement_text === 'string' ? obj.announcement_text.trim() : '',
+    theme_mode: obj.theme_mode === 'dark' ? 'dark' : 'light',
+    primary_color: sanitizeHexColor(obj.primary_color),
+    footer_text: footerText,
+  };
+}
+
+export async function fetchServerSiteSettings(): Promise<SiteSettings> {
+  const supabase = createServerSupabaseClient();
+  if (!supabase) return { ...DEFAULT_SITE_SETTINGS };
+
+  try {
+    const { data, error } = await supabase
+      .from('site_settings')
+      .select('*')
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data) {
+      return { ...DEFAULT_SITE_SETTINGS };
+    }
+    return normalizeSiteSettings(data);
+  } catch {
+    return { ...DEFAULT_SITE_SETTINGS };
+  }
+}

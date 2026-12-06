@@ -99,31 +99,30 @@ export default function DocumentsPage() {
   if (authLoading) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-12">
-        <div className="rounded-2xl border border-[#E5E0D8] bg-white p-8 text-sm text-[#57534E]">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-sm text-[var(--text-muted)]">
           Đang kiểm tra phiên đăng nhập...
         </div>
       </div>
     );
   }
 
-  // Guests cannot view or download documents in bucket 'tai-lieu'
   if (!user) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-12 sm:py-16">
-        <div className="rounded-2xl border border-[#E5E0D8] bg-white p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#F3F1EC] text-[#B91C1C]">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--accent-seal)]">
             <Lock className="h-5 w-5" />
           </div>
-          <h1 className="font-display mt-4 text-2xl font-bold text-[#1C1917]">
+          <h1 className="font-display mt-4 text-2xl font-bold text-[var(--text-ink)]">
             Kho tài liệu dành riêng cho học viên
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#57534E]">
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
             Khách chưa đăng nhập chỉ có thể xem các bài học công khai trên trang chủ. Vui lòng
             đăng nhập hoặc tạo tài khoản học viên để xem và tải giáo trình PDF cùng file nghe MP3.
           </p>
 
           {!configured && (
-            <p className="mt-4 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] p-3 text-xs text-[#57534E]">
+            <p className="mt-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs text-[var(--text-muted)]">
               Lưu ý: Cần thiết lập NEXT_PUBLIC_SUPABASE_URL và NEXT_PUBLIC_SUPABASE_ANON_KEY.
             </p>
           )}
@@ -131,19 +130,19 @@ export default function DocumentsPage() {
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/dang-nhap"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#B91C1C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#991B1B]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--accent-seal)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-seal-hover)]"
             >
               Đăng nhập ngay
             </Link>
             <Link
               href="/dang-ky"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-5 py-2.5 text-sm font-semibold text-[#1C1917] hover:bg-[#F3F1EC]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               Đăng ký miễn phí
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-medium text-[#57534E] hover:text-[#1C1917]"
+              className="inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-ink)]"
             >
               Xem bài học công khai
             </Link>
@@ -160,12 +159,12 @@ export default function DocumentsPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      <header className="mb-6 flex flex-col gap-3 border-b border-[#E5E0D8] pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mb-6 flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-[#57534E]">
+          <p className="text-xs font-medium text-[var(--text-muted)]">
             Tài liệu nội bộ · Bucket tai-lieu (Signed URL bảo mật)
           </p>
-          <h1 className="font-display mt-1 text-2xl font-bold text-[#1C1917] sm:text-3xl">
+          <h1 className="font-display mt-1 text-2xl font-bold text-[var(--text-ink)] sm:text-3xl">
             Kho tài liệu PDF & Audio MP3
           </h1>
         </div>
@@ -177,7 +176,7 @@ export default function DocumentsPage() {
             onChange={(e) =>
               setSelectedHsk(e.target.value === 'all' ? 'all' : Number(e.target.value))
             }
-            className="min-h-[40px] rounded-lg border border-[#E5E0D8] bg-white px-3 text-xs font-semibold text-[#1C1917]"
+            className="min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-ink)]"
           >
             <option value="all">Tất cả HSK (1–9)</option>
             {HSK_LEVELS.map((lvl) => (
@@ -187,7 +186,7 @@ export default function DocumentsPage() {
             ))}
           </select>
 
-          <div className="flex items-center gap-1 rounded-lg border border-[#E5E0D8] bg-[#F3F1EC] p-1">
+          <div className="flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1">
             {(['all', 'pdf', 'mp3'] as const).map((t) => (
               <button
                 key={t}
@@ -195,8 +194,8 @@ export default function DocumentsPage() {
                 onClick={() => setSelectedType(t)}
                 className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors cursor-pointer ${
                   selectedType === t
-                    ? 'bg-white text-[#1C1917] shadow-xs'
-                    : 'text-[#57534E] hover:text-[#1C1917]'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                 }`}
               >
                 {t === 'all' ? 'Tất cả' : t.toUpperCase()}
@@ -209,18 +208,18 @@ export default function DocumentsPage() {
       {errorMsg && (
         <div
           role="alert"
-          className="mb-6 rounded-xl border border-[#B91C1C]/30 bg-white p-4 text-sm text-[#991B1B]"
+          className="mb-6 rounded-xl border border-[#B91C1C]/30 bg-[#FEF2F2] p-4 text-sm text-[#991B1B] dark:border-[#EF4444]/40 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]"
         >
           Không thể tải danh sách tài liệu: {errorMsg}
         </div>
       )}
 
       {loadingDocs ? (
-        <div className="rounded-2xl border border-[#E5E0D8] bg-white p-8 text-sm text-[#57534E]">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-sm text-[var(--text-muted)]">
           Đang tải danh sách tài liệu...
         </div>
       ) : filteredDocs.length === 0 ? (
-        <div className="rounded-2xl border border-[#E5E0D8] bg-white p-10 text-center text-sm text-[#57534E]">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-10 text-center text-sm text-[var(--text-muted)]">
           Chưa có tài liệu nào phù hợp bộ lọc hiện tại.
         </div>
       ) : (
@@ -237,14 +236,14 @@ export default function DocumentsPage() {
               return (
                 <article
                   key={doc.id}
-                  className={`rounded-xl border bg-white p-5 transition-colors ${
+                  className={`rounded-xl border bg-[var(--bg-surface)] p-5 transition-colors ${
                     isSelected
-                      ? 'border-[#B91C1C] ring-1 ring-[#B91C1C]/20'
-                      : 'border-[#E5E0D8]'
+                      ? 'border-[var(--accent-seal)] ring-1 ring-[var(--accent-seal)]/25'
+                      : 'border-[var(--border-hairline)]'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-xs text-[#57534E]">
-                    <span className="font-semibold text-[#B91C1C]">
+                  <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                    <span className="font-semibold text-[var(--accent-seal)]">
                       {formatHskLabel(doc.hsk_level)}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -253,20 +252,20 @@ export default function DocumentsPage() {
                     <span>{doc.requires_login ? 'Học viên' : 'Tự do'}</span>
                   </div>
 
-                  <h2 className="font-display mt-2 text-lg font-semibold text-[#1C1917]">
+                  <h2 className="font-display mt-2 text-lg font-semibold text-[var(--text-ink)]">
                     {doc.title}
                   </h2>
 
                   {doc.description && (
-                    <p className="mt-1 text-sm text-[#57534E]">{doc.description}</p>
+                    <p className="mt-1 text-sm text-[var(--text-muted)]">{doc.description}</p>
                   )}
 
-                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[#E5E0D8] pt-3">
+                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[var(--border-hairline)] pt-3">
                     <button
                       type="button"
                       onClick={() => void handleOpenDocument(doc)}
                       disabled={isSigning}
-                      className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#B91C1C] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#991B1B] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[var(--accent-seal)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:opacity-50 cursor-pointer"
                     >
                       {isAudio ? (
                         <Play className="h-3.5 w-3.5" />
@@ -288,44 +287,44 @@ export default function DocumentsPage() {
           </div>
 
           {/* Right Column: Signed URL Viewer / Audio Player */}
-          <aside className="split-view-sticky rounded-2xl border border-[#E5E0D8] bg-white p-6">
+          <aside className="split-view-sticky rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
             {!activeDoc ? (
               <div className="flex min-h-[260px] flex-col items-center justify-center text-center">
-                <FileAudio className="h-8 w-8 text-[#57534E]" />
-                <h2 className="font-display mt-3 text-lg font-semibold text-[#1C1917]">
+                <FileAudio className="h-8 w-8 text-[var(--text-muted)]" />
+                <h2 className="font-display mt-3 text-lg font-semibold text-[var(--text-ink)]">
                   Chọn một tài liệu để mở
                 </h2>
-                <p className="mt-1 max-w-sm text-xs text-[#57534E]">
+                <p className="mt-1 max-w-sm text-xs text-[var(--text-muted)]">
                   Hệ thống sẽ cấp liên kết ký bảo mật (Signed URL) từ bucket{' '}
                   <code className="font-mono">tai-lieu</code> để bạn nghe trực tiếp hoặc tải xuống.
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="border-b border-[#E5E0D8] pb-4">
-                  <div className="flex items-center gap-2 text-xs text-[#57534E]">
-                    <span className="font-semibold text-[#B91C1C]">
+                <div className="border-b border-[var(--border-hairline)] pb-4">
+                  <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                    <span className="font-semibold text-[var(--accent-seal)]">
                       {formatHskLabel(activeDoc.hsk_level)}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="uppercase">{activeDoc.file_type}</span>
                   </div>
-                  <h2 className="font-display mt-1 text-xl font-bold text-[#1C1917]">
+                  <h2 className="font-display mt-1 text-xl font-bold text-[var(--text-ink)]">
                     {activeDoc.title}
                   </h2>
                   {activeDoc.description && (
-                    <p className="mt-1 text-sm text-[#57534E]">{activeDoc.description}</p>
+                    <p className="mt-1 text-sm text-[var(--text-muted)]">{activeDoc.description}</p>
                   )}
                 </div>
 
                 {signingId === activeDoc.id && (
-                  <p className="text-sm text-[#57534E]">Đang tạo liên kết tải an toàn...</p>
+                  <p className="text-sm text-[var(--text-muted)]">Đang tạo liên kết tải an toàn...</p>
                 )}
 
                 {signError && (
                   <div
                     role="alert"
-                    className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] p-3 text-xs font-medium text-[#991B1B]"
+                    className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] p-3 text-xs font-medium text-[#991B1B] dark:border-[#EF4444]/40 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]"
                   >
                     {signError}
                   </div>
@@ -334,8 +333,8 @@ export default function DocumentsPage() {
                 {signedUrl && (
                   <div className="space-y-4">
                     {isMp3Active ? (
-                      <div className="rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] p-4">
-                        <p className="mb-2 text-xs font-semibold text-[#57534E]">
+                      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+                        <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
                           Trình phát Audio luyện nghe
                         </p>
                         <audio controls src={signedUrl} className="w-full">
@@ -343,7 +342,7 @@ export default function DocumentsPage() {
                         </audio>
                       </div>
                     ) : (
-                      <div className="overflow-hidden rounded-xl border border-[#E5E0D8] bg-[#FAF9F6]">
+                      <div className="overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
                         <iframe
                           src={signedUrl}
                           title={activeDoc.title}
@@ -357,7 +356,7 @@ export default function DocumentsPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       download
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1C1917]/90"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1C1917]/90 dark:bg-[#F3F4F6] dark:text-[#0F1115] dark:hover:bg-[#E5E7EB]"
                     >
                       <Download className="h-4 w-4" />
                       <span>Tải xuống tài liệu ({activeDoc.file_type.toUpperCase()})</span>

@@ -1,11 +1,16 @@
+'use client';
+
+import React from 'react';
+import { useSiteSettings } from '@/components/SiteSettingsProvider';
+
 export function Footer() {
+  const { settings } = useSiteSettings();
+
   return (
-    <footer className="border-t border-[#E5E0D8] bg-[#FAF9F6] py-6">
+    <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-6 transition-colors duration-150">
       <div className="mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
-        <p className="text-xs leading-relaxed text-[#57534E] sm:text-sm">
-          Trang web được tạo bởi{' '}
-          <span className="font-semibold text-[#1C1917]">Trương Đức Kỳ Anh</span>{' '}
-          <span className="font-hanzi text-[#1C1917]">(张德棋英)</span>
+        <p className="text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
+          {settings.footer_text}
         </p>
       </div>
     </footer>

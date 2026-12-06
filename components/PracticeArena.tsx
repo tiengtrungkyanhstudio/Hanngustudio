@@ -81,8 +81,6 @@ function buildMixedExercises(
   const shuffled = shouldShuffle ? shuffleArray(vocabList) : [...vocabList];
   const steps: MixedExerciseStep[] = [];
 
-  // Allocate up to 5 words to Quick Match (Dạng D) when enough words exist,
-  // or reuse up to 5 words when the lesson has <= 5 words so all 4 types appear.
   let singleWordPool: VocabItem[] = shuffled;
   let matchPool: VocabItem[] = [];
 
@@ -144,7 +142,6 @@ function buildMixedExercises(
       return;
     }
 
-    // Dạng C: Reading Comprehension (Pinyin or Vietnamese meaning)
     const canAskPinyin = Boolean(item.pinyin.trim());
     const askTarget: 'pinyin' | 'meaning' =
       canAskPinyin && (shouldShuffle ? Math.random() < 0.5 : idx % 2 === 0)
@@ -205,14 +202,12 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const matchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Mode 1: Flashcard state
   const [cards, setCards] = useState<VocabItem[]>(() => [...vocabList]);
   const [cardIndex, setCardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [speakingCard, setSpeakingCard] = useState(false);
   const [failedFlashImg, setFailedFlashImg] = useState<Record<number, boolean>>({});
 
-  // Mode 2: Mixed Randomized Exercises state
   const [exercises, setExercises] = useState<MixedExerciseStep[]>(() =>
     buildMixedExercises(vocabList, false)
   );
@@ -221,14 +216,12 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
   const [finished, setFinished] = useState(false);
   const [speakingStep, setSpeakingStep] = useState(false);
 
-  // Per-step interaction state
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [stepResult, setStepResult] = useState<'correct' | 'wrong' | null>(null);
   const [typedHanzi, setTypedHanzi] = useState('');
   const [showPinyinHint, setShowPinyinHint] = useState(false);
   const [failedStepImg, setFailedStepImg] = useState<Record<string, boolean>>({});
 
-  // Dạng D Quick Match state
   const [selectedLeftId, setSelectedLeftId] = useState<number | null>(null);
   const [selectedRightId, setSelectedRightId] = useState<number | null>(null);
   const [matchedIds, setMatchedIds] = useState<number[]>([]);
@@ -250,7 +243,6 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
     setMatchMistakes(0);
   };
 
-  // Initialize shuffled cards & mixed exercises cleanly on client after hydration
   useEffect(() => {
     setCards([...vocabList]);
     setCardIndex(0);
@@ -277,7 +269,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
 
   if (vocabList.length === 0) {
     return (
-      <section className="rounded-xl border border-[#E5E0D8] bg-white p-6 text-sm text-[#57534E]">
+      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-sm text-[var(--text-muted)]">
         Bài học này chưa có từ vựng để luyện tập tương tác.
       </section>
     );
@@ -412,18 +404,25 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
     }
   };
 
+  const neutralCtaClass =
+    'bg-[#1C1917] text-white hover:bg-[#1C1917]/90 dark:bg-[#F3F4F6] dark:text-[#0F1115] dark:hover:bg-[#E5E7EB]';
+  const correctBannerClass =
+    'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF]/35 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]';
+  const wrongBannerClass =
+    'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444]/35 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]';
+
   return (
     <section
       aria-label="Bài tập tương tác ngẫu nhiên"
-      className="rounded-xl border border-[#E5E0D8] bg-white"
+      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
     >
       {/* Header & 2 Main Modes */}
-      <div className="flex flex-col gap-3 border-b border-[#E5E0D8] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
-          <h2 className="font-display text-base font-semibold text-[#1C1917]">
+          <h2 className="font-display text-base font-semibold text-[var(--text-ink)]">
             Bài tập tương tác ngẫu nhiên
           </h2>
-          <p className="text-xs text-[#57534E]">
+          <p className="text-xs text-[var(--text-muted)]">
             Luyện tập {vocabList.length} từ vựng với Flashcard và Bài tập tổng hợp biến hóa mỗi lượt
           </p>
         </div>
@@ -431,7 +430,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
         <div
           role="tablist"
           aria-label="Chế độ luyện tập"
-          className="flex items-center gap-1 rounded-lg border border-[#E5E0D8] bg-[#F3F1EC] p-1"
+          className="flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
         >
           <button
             type="button"
@@ -440,8 +439,8 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
             onClick={() => setActiveMode('flashcard')}
             className={`min-h-[38px] rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeMode === 'flashcard'
-                ? 'bg-[#B91C1C] text-white shadow-xs'
-                : 'text-[#57534E] hover:bg-white/60 hover:text-[#1C1917]'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
             }`}
           >
             Flashcard
@@ -453,8 +452,8 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
             onClick={() => setActiveMode('mixed')}
             className={`min-h-[38px] rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeMode === 'mixed'
-                ? 'bg-[#B91C1C] text-white shadow-xs'
-                : 'text-[#57534E] hover:bg-white/60 hover:text-[#1C1917]'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
             }`}
           >
             Làm bài tập tổng hợp
@@ -466,23 +465,23 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
         {/* MODE 1: FLASHCARD */}
         {activeMode === 'flashcard' && currentCard && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
-              <span className="font-mono-tabular font-semibold text-[#1C1917]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+              <span className="font-mono-tabular font-semibold text-[var(--text-ink)]">
                 Thẻ {cardIndex + 1} / {cards.length}
               </span>
               <button
                 type="button"
                 onClick={handleShuffleFlashcards}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3F1EC] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Shuffle className="h-3.5 w-3.5 text-[#B91C1C]" />
+                <Shuffle className="h-3.5 w-3.5 text-[var(--accent-seal)]" />
                 <span>Đảo thứ tự ngẫu nhiên</span>
               </button>
             </div>
 
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F3F1EC]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
               <div
-                className="h-full rounded-full bg-[#B91C1C] transition-all duration-200"
+                className="h-full rounded-full bg-[var(--accent-seal)] transition-all duration-200"
                 style={{ width: `${((cardIndex + 1) / cards.length) * 100}%` }}
               />
             </div>
@@ -508,7 +507,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                 } ${isFlipped ? 'rotate-y-180' : ''}`}
               >
                 {/* Front Face */}
-                <div className="backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-6 text-center">
+                <div className="backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
                   {currentCardImg && !failedFlashImg[cardIndex] && (
                     <img
                       src={currentCardImg}
@@ -517,12 +516,12 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                       onError={() =>
                         setFailedFlashImg((prev) => ({ ...prev, [cardIndex]: true }))
                       }
-                      className="mb-3 h-20 w-20 rounded-xl border border-[#E5E0D8] object-cover"
+                      className="mb-3 h-20 w-20 rounded-xl border border-[var(--border-hairline)] object-cover"
                     />
                   )}
 
                   <p
-                    className={`font-hanzi font-semibold text-[#1C1917] ${
+                    className={`font-hanzi font-semibold text-[var(--text-ink)] ${
                       compact ? 'text-4xl' : 'text-5xl'
                     }`}
                   >
@@ -544,29 +543,29 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                     aria-label={`Nghe phát âm ${currentCard.hanzi}`}
                     className={`mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       speakingCard
-                        ? 'border-[#B91C1C] bg-[#B91C1C] text-white'
-                        : 'border-[#E5E0D8] bg-white text-[#1C1917] hover:bg-[#F3F1EC]'
+                        ? 'border-[var(--accent-seal)] bg-[var(--accent-seal)] text-white'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
                     <Volume2 className="h-4 w-4" />
                     <span>Nghe phát âm</span>
                   </button>
 
-                  <p className="mt-3 text-[11px] text-[#57534E]">
+                  <p className="mt-3 text-[11px] text-[var(--text-muted)]">
                     Chạm vào thẻ để lật xem Pinyin & nghĩa
                   </p>
                 </div>
 
                 {/* Back Face */}
-                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-[#B91C1C]/30 bg-white p-6 text-center">
-                  <p className="text-2xl font-bold text-[#B91C1C]">{currentCard.pinyin}</p>
-                  <p className="mt-2 max-w-md text-lg font-medium text-[#1C1917]">
+                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-[var(--accent-seal)]/35 bg-[var(--bg-surface)] p-6 text-center">
+                  <p className="text-2xl font-bold text-[var(--accent-seal)]">{currentCard.pinyin}</p>
+                  <p className="mt-2 max-w-md text-lg font-medium text-[var(--text-ink)]">
                     {currentCard.meaning}
                   </p>
-                  <p className="font-hanzi mt-4 text-lg text-[#57534E]">
+                  <p className="font-hanzi mt-4 text-lg text-[var(--text-muted)]">
                     {currentCard.hanzi}
                   </p>
-                  <p className="mt-3 text-[11px] text-[#57534E]">
+                  <p className="mt-3 text-[11px] text-[var(--text-muted)]">
                     Chạm lại để quay về mặt trước
                   </p>
                 </div>
@@ -581,7 +580,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                   setIsFlipped(false);
                   setCardIndex((prev) => Math.max(0, prev - 1));
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3F1EC] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
                 <span>Trước</span>
@@ -594,7 +593,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                   setIsFlipped(false);
                   setCardIndex((prev) => Math.min(cards.length - 1, prev + 1));
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#1C1917] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1C1917]/90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${neutralCtaClass}`}
               >
                 <span>Sau</span>
                 <ChevronRight className="h-4 w-4" />
@@ -607,14 +606,14 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
         {activeMode === 'mixed' && (
           <div>
             {finished ? (
-              <div className="rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-6 text-center">
-                <p className="text-xs font-semibold text-[#0F766E]">
+              <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
+                <p className="text-xs font-semibold text-[var(--accent-jade)]">
                   Hoàn thành bài tập tổng hợp
                 </p>
-                <p className="font-display font-mono-tabular mt-2 text-4xl font-bold text-[#1C1917]">
+                <p className="font-display font-mono-tabular mt-2 text-4xl font-bold text-[var(--text-ink)]">
                   {score} / {exercises.length}
                 </p>
-                <p className="mt-2 text-sm text-[#57534E]">
+                <p className="mt-2 text-sm text-[var(--text-muted)]">
                   {score === exercises.length
                     ? 'Xuất sắc! Bạn đã hoàn thành chính xác tất cả các dạng bài tập trong lượt này.'
                     : 'Bấm tạo bài tập mới để hệ thống tiếp tục xáo trộn và biến hóa bộ câu hỏi khác.'}
@@ -622,7 +621,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                 <button
                   type="button"
                   onClick={handleCreateNewMixedSet}
-                  className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#B91C1C] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#991B1B] cursor-pointer"
+                  className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--accent-seal)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] cursor-pointer"
                 >
                   <Sparkles className="h-4 w-4" />
                   <span>Tạo bài tập mới (Ngẫu nhiên)</span>
@@ -632,45 +631,45 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
               currentStep && (
                 <div className="space-y-4">
                   {/* Top Progress & Shuffle New Set Button */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono-tabular font-semibold text-[#1C1917]">
+                      <span className="font-mono-tabular font-semibold text-[var(--text-ink)]">
                         Bài {stepIndex + 1} / {exercises.length}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-medium text-[#B91C1C]">
+                      <span className="font-medium text-[var(--accent-seal)]">
                         {STEP_TYPE_LABEL[currentStep.kind]}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono-tabular">
-                        Điểm: <strong className="text-[#1C1917]">{score}</strong>
+                        Điểm: <strong className="text-[var(--text-ink)]">{score}</strong>
                       </span>
                     </div>
 
                     <button
                       type="button"
                       onClick={handleCreateNewMixedSet}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3F1EC] whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <RotateCcw className="h-3.5 w-3.5 text-[#B91C1C]" />
+                      <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-seal)]" />
                       <span>Tạo bài tập mới (Ngẫu nhiên)</span>
                     </button>
                   </div>
 
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F3F1EC]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                     <div
-                      className="h-full rounded-full bg-[#B91C1C] transition-all duration-200"
+                      className="h-full rounded-full bg-[var(--accent-seal)] transition-all duration-200"
                       style={{
                         width: `${((stepIndex + 1) / Math.max(1, exercises.length)) * 100}%`,
                       }}
                     />
                   </div>
 
-                  {/* DẠNG A: NGHE HIỂU (Ẩn chữ Hán, nút loa lớn + 4 nghĩa hoặc ảnh) */}
+                  {/* DẠNG A: NGHE HIỂU */}
                   {currentStep.kind === 'A' && (
                     <div className="space-y-4">
-                      <div className="flex flex-col items-center rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-6 text-center">
-                        <p className="text-xs font-medium text-[#57534E]">
+                      <div className="flex flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
+                        <p className="text-xs font-medium text-[var(--text-muted)]">
                           Nghe phát âm tiếng Trung và chọn đáp án đúng
                         </p>
                         <button
@@ -687,8 +686,8 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                           aria-label="Nghe câu hỏi phát âm"
                           className={`mt-4 inline-flex min-h-[56px] items-center gap-2.5 rounded-xl px-6 py-3 text-sm font-semibold transition-colors cursor-pointer ${
                             speakingStep
-                              ? 'bg-[#B91C1C] text-white'
-                              : 'bg-[#1C1917] text-white hover:bg-[#1C1917]/90'
+                              ? 'bg-[var(--accent-seal)] text-white'
+                              : neutralCtaClass
                           }`}
                         >
                           <Volume2 className="h-5 w-5" />
@@ -708,14 +707,17 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                             : undefined;
 
                           let btnStyle =
-                            'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40 hover:bg-[#FAF9F6]';
+                            'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:border-[var(--text-muted)]/50 hover:bg-[var(--bg-canvas)]';
                           if (isAnswered) {
                             if (isCorrectOpt) {
-                              btnStyle = 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]';
+                              btnStyle =
+                                'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]';
                             } else if (isSelectedOpt) {
-                              btnStyle = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
+                              btnStyle =
+                                'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444] dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]';
                             } else {
-                              btnStyle = 'border-[#E5E0D8] bg-white text-[#57534E] opacity-60';
+                              btnStyle =
+                                'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] opacity-60';
                             }
                           }
 
@@ -733,7 +735,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                                     src={optImg}
                                     alt={opt.meaning}
                                     referrerPolicy="no-referrer"
-                                    className="h-11 w-11 rounded-lg border border-[#E5E0D8] object-cover shrink-0"
+                                    className="h-11 w-11 rounded-lg border border-[var(--border-hairline)] object-cover shrink-0"
                                   />
                                 )}
                                 <span>
@@ -758,9 +760,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                         <div
                           role="status"
                           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 text-xs ${
-                            stepResult === 'correct'
-                              ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
-                              : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
+                            stepResult === 'correct' ? correctBannerClass : wrongBannerClass
                           }`}
                         >
                           <div>
@@ -776,7 +776,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                           <button
                             type="button"
                             onClick={handleNextExerciseStep}
-                            className="min-h-[38px] rounded-lg bg-[#1C1917] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1C1917]/90 cursor-pointer"
+                            className={`min-h-[38px] rounded-lg px-4 py-1.5 text-xs font-semibold cursor-pointer ${neutralCtaClass}`}
                           >
                             {stepIndex + 1 >= exercises.length
                               ? 'Xem tổng kết'
@@ -790,11 +790,11 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                   {/* DẠNG B: NGHE & GÕ CHỮ HÁN */}
                   {currentStep.kind === 'B' && (
                     <div className="space-y-4">
-                      <div className="rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-5 text-center">
-                        <p className="text-xs font-medium text-[#57534E]">
+                      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5 text-center">
+                        <p className="text-xs font-medium text-[var(--text-muted)]">
                           Nghe phát âm, xem nghĩa tiếng Việt và gõ lại chữ Hán
                         </p>
-                        <p className="mt-2 text-lg font-semibold text-[#1C1917]">
+                        <p className="mt-2 text-lg font-semibold text-[var(--text-ink)]">
                           {currentStep.item.meaning}
                         </p>
 
@@ -812,8 +812,8 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                             }
                             className={`inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                               speakingStep
-                                ? 'bg-[#B91C1C] text-white'
-                                : 'bg-[#1C1917] text-white hover:bg-[#1C1917]/90'
+                                ? 'bg-[var(--accent-seal)] text-white'
+                                : neutralCtaClass
                             }`}
                           >
                             <Volume2 className="h-4 w-4" />
@@ -824,9 +824,9 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                             <button
                               type="button"
                               onClick={() => setShowPinyinHint((prev) => !prev)}
-                              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F3F1EC] cursor-pointer"
+                              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                             >
-                              <HelpCircle className="h-3.5 w-3.5 text-[#B91C1C]" />
+                              <HelpCircle className="h-3.5 w-3.5 text-[var(--accent-seal)]" />
                               <span>
                                 {showPinyinHint
                                   ? `Pinyin: ${currentStep.item.pinyin}`
@@ -851,12 +851,12 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                           autoCapitalize="off"
                           autoCorrect="off"
                           spellCheck={false}
-                          className="min-h-[48px] flex-1 rounded-xl border border-[#E5E0D8] bg-white px-4 font-hanzi text-lg text-[#1C1917] disabled:bg-[#FAF9F6]"
+                          className="min-h-[48px] flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 font-hanzi text-lg text-[var(--text-ink)] disabled:bg-[var(--bg-canvas)]"
                         />
                         <button
                           type="submit"
                           disabled={stepResult !== null || !typedHanzi.trim()}
-                          className="min-h-[48px] rounded-xl bg-[#B91C1C] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#991B1B] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                          className="min-h-[48px] rounded-xl bg-[var(--accent-seal)] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           Kiểm tra
                         </button>
@@ -866,9 +866,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                         <div
                           role="status"
                           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 text-xs ${
-                            stepResult === 'correct'
-                              ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
-                              : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
+                            stepResult === 'correct' ? correctBannerClass : wrongBannerClass
                           }`}
                         >
                           <div>
@@ -884,7 +882,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                           <button
                             type="button"
                             onClick={handleNextExerciseStep}
-                            className="min-h-[38px] rounded-lg bg-[#1C1917] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1C1917]/90 cursor-pointer"
+                            className={`min-h-[38px] rounded-lg px-4 py-1.5 text-xs font-semibold cursor-pointer ${neutralCtaClass}`}
                           >
                             {stepIndex + 1 >= exercises.length
                               ? 'Xem tổng kết'
@@ -895,11 +893,11 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                     </div>
                   )}
 
-                  {/* DẠNG C: ĐỌC HIỂU TRẮC NGHIỆM (Hiện Chữ Hán + Ảnh -> chọn Pinyin hoặc Nghĩa) */}
+                  {/* DẠNG C: ĐỌC HIỂU TRẮC NGHIỆM */}
                   {currentStep.kind === 'C' && (
                     <div className="space-y-4">
-                      <div className="flex flex-col items-center rounded-2xl border border-[#E5E0D8] bg-[#FAF9F6] p-5 text-center">
-                        <p className="text-xs font-medium text-[#57534E]">
+                      <div className="flex flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5 text-center">
+                        <p className="text-xs font-medium text-[var(--text-muted)]">
                           {currentStep.askTarget === 'pinyin'
                             ? 'Đọc chữ Hán và chọn Pinyin đúng'
                             : 'Đọc chữ Hán và chọn nghĩa tiếng Việt đúng'}
@@ -917,12 +915,12 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                                   [currentStep.id]: true,
                                 }))
                               }
-                              className="mt-3 h-20 w-20 rounded-xl border border-[#E5E0D8] object-cover"
+                              className="mt-3 h-20 w-20 rounded-xl border border-[var(--border-hairline)] object-cover"
                             />
                           )}
 
                         <p
-                          className={`font-hanzi mt-2 font-semibold text-[#1C1917] ${
+                          className={`font-hanzi mt-2 font-semibold text-[var(--text-ink)] ${
                             compact ? 'text-4xl' : 'text-5xl'
                           }`}
                         >
@@ -937,14 +935,17 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                           const isSelectedOpt = selectedChoice === opt;
 
                           let btnStyle =
-                            'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40 hover:bg-[#FAF9F6]';
+                            'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:border-[var(--text-muted)]/50 hover:bg-[var(--bg-canvas)]';
                           if (isAnswered) {
                             if (isCorrectOpt) {
-                              btnStyle = 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]';
+                              btnStyle =
+                                'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]';
                             } else if (isSelectedOpt) {
-                              btnStyle = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
+                              btnStyle =
+                                'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444] dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]';
                             } else {
-                              btnStyle = 'border-[#E5E0D8] bg-white text-[#57534E] opacity-60';
+                              btnStyle =
+                                'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] opacity-60';
                             }
                           }
 
@@ -977,9 +978,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                         <div
                           role="status"
                           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 text-xs ${
-                            stepResult === 'correct'
-                              ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
-                              : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
+                            stepResult === 'correct' ? correctBannerClass : wrongBannerClass
                           }`}
                         >
                           <div>
@@ -995,7 +994,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                           <button
                             type="button"
                             onClick={handleNextExerciseStep}
-                            className="min-h-[38px] rounded-lg bg-[#1C1917] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1C1917]/90 cursor-pointer"
+                            className={`min-h-[38px] rounded-lg px-4 py-1.5 text-xs font-semibold cursor-pointer ${neutralCtaClass}`}
                           >
                             {stepIndex + 1 >= exercises.length
                               ? 'Xem tổng kết'
@@ -1006,17 +1005,17 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                     </div>
                   )}
 
-                  {/* DẠNG D: NỐI TỪ NHANH (5 cặp Chữ Hán có loa & Nghĩa tiếng Việt) */}
+                  {/* DẠNG D: NỐI TỪ NHANH */}
                   {currentStep.kind === 'D' && (
                     <div className="space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                         <span>
                           Ghép {currentStep.leftCards.length} cặp Chữ Hán và Nghĩa tiếng Việt tương
                           ứng
                         </span>
                         <span className="font-mono-tabular">
                           Đã nối:{' '}
-                          <strong className="text-[#1C1917]">
+                          <strong className="text-[var(--text-ink)]">
                             {matchedIds.length} / {currentStep.leftCards.length}
                           </strong>
                           {matchMistakes > 0 ? ` · Nhầm: ${matchMistakes}` : ''}
@@ -1025,7 +1024,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
 
                       <div className="grid grid-cols-2 gap-3 sm:gap-4">
                         <div className="space-y-2.5">
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                             Chữ Hán
                           </p>
                           {currentStep.leftCards.map((card) => {
@@ -1034,15 +1033,16 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                             const isSelected = selectedLeftId === card.pairId;
 
                             let style =
-                              'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40';
+                              'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:border-[var(--text-muted)]/50';
                             if (isMatched) {
                               style =
-                                'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] cursor-default';
+                                'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4] cursor-default';
                             } else if (isError) {
-                              style = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
+                              style =
+                                'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444] dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]';
                             } else if (isSelected) {
                               style =
-                                'border-[#B91C1C] bg-[#FAF9F6] ring-1 ring-[#B91C1C]/30';
+                                'border-[var(--accent-seal)] bg-[var(--bg-canvas)] ring-1 ring-[var(--accent-seal)]/30';
                             }
 
                             return (
@@ -1074,7 +1074,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                                     });
                                   }}
                                   aria-label={`Nghe phát âm ${card.item.hanzi}`}
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#F3F1EC] hover:text-[#B91C1C] shrink-0 cursor-pointer"
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-seal)] shrink-0 cursor-pointer"
                                 >
                                   <Volume2 className="h-4 w-4" />
                                 </button>
@@ -1084,7 +1084,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                         </div>
 
                         <div className="space-y-2.5">
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                             Nghĩa tiếng Việt
                           </p>
                           {currentStep.rightCards.map((card) => {
@@ -1093,15 +1093,16 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                             const isSelected = selectedRightId === card.pairId;
 
                             let style =
-                              'border-[#E5E0D8] bg-white text-[#1C1917] hover:border-[#1C1917]/40';
+                              'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:border-[var(--text-muted)]/50';
                             if (isMatched) {
                               style =
-                                'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] cursor-default';
+                                'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4] cursor-default';
                             } else if (isError) {
-                              style = 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]';
+                              style =
+                                'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444] dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]';
                             } else if (isSelected) {
                               style =
-                                'border-[#B91C1C] bg-[#FAF9F6] ring-1 ring-[#B91C1C]/30';
+                                'border-[var(--accent-seal)] bg-[var(--bg-canvas)] ring-1 ring-[var(--accent-seal)]/30';
                             }
 
                             return (
@@ -1123,7 +1124,7 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                       {stepResult === 'correct' && (
                         <div
                           role="status"
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] p-3.5 text-xs text-[#0F766E]"
+                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 text-xs ${correctBannerClass}`}
                         >
                           <div>
                             <strong className="font-semibold">Hoàn thành nối từ!</strong> Bạn đã

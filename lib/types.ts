@@ -36,6 +36,34 @@ export interface StudyDocument {
   requires_login: boolean;
 }
 
+export type ThemeMode = 'light' | 'dark';
+
+export interface SiteSettings {
+  id: string;
+  site_name: string;
+  logo_url: string | null;
+  banner_url: string | null;
+  hero_slogan: string;
+  announcement_enabled: boolean;
+  announcement_text: string;
+  theme_mode: ThemeMode;
+  primary_color: string;
+  footer_text: string;
+}
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  id: 'default',
+  site_name: 'Hán Ngữ Studio',
+  logo_url: null,
+  banner_url: '/images/chinese-study-desk.jpg',
+  hero_slogan: 'Học tiếng Trung bài bản với bài giảng chuẩn mực và từ vựng Hán tự',
+  announcement_enabled: false,
+  announcement_text: '',
+  theme_mode: 'light',
+  primary_color: '#B91C1C',
+  footer_text: 'Trang web được tạo bởi Trương Đức Kỳ Anh (张德棋英)',
+};
+
 export function normalizeHskLevel(level: number | string | null | undefined): number | null {
   if (level === null || level === undefined) return null;
   if (typeof level === 'number' && Number.isFinite(level)) {

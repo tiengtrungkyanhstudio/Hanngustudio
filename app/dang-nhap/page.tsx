@@ -50,17 +50,17 @@ export default function SignInPage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-10 sm:py-16">
-      <div className="rounded-2xl border border-[#E5E0D8] bg-white p-6 sm:p-8">
-        <p className="text-xs font-medium text-[#57534E]">Tài khoản học viên</p>
-        <h1 className="font-display mt-1.5 text-2xl font-bold text-[#1C1917]">
+      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
+        <p className="text-xs font-medium text-[var(--text-muted)]">Tài khoản học viên</p>
+        <h1 className="font-display mt-1.5 text-2xl font-bold text-[var(--text-ink)]">
           Đăng nhập
         </h1>
-        <p className="mt-1.5 text-sm text-[#57534E]">
+        <p className="mt-1.5 text-sm text-[var(--text-muted)]">
           Đăng nhập để truy cập kho tài liệu PDF, Audio MP3 và theo dõi bài học.
         </p>
 
         {!configured && (
-          <div className="mt-4 rounded-lg border border-[#E5E0D8] bg-[#F3F1EC] p-3 text-xs text-[#57534E]">
+          <div className="mt-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-muted)]">
             Chưa cấu hình biến môi trường Supabase. Vui lòng thiết lập để sử dụng đăng nhập.
           </div>
         )}
@@ -68,7 +68,7 @@ export default function SignInPage() {
         {errorMessage && (
           <div
             role="alert"
-            className="mt-4 rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] p-3 text-xs font-medium text-[#991B1B]"
+            className="mt-4 rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] p-3 text-xs font-medium text-[#991B1B] dark:border-[#EF4444]/40 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]"
           >
             {errorMessage}
           </div>
@@ -76,7 +76,7 @@ export default function SignInPage() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="email" className="block text-xs font-semibold text-[#1C1917]">
+            <label htmlFor="email" className="block text-xs font-semibold text-[var(--text-ink)]">
               Email
             </label>
             <input
@@ -87,12 +87,12 @@ export default function SignInPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="hocvien@example.com"
-              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3.5 text-sm text-[#1C1917]"
+              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-xs font-semibold text-[#1C1917]">
+            <label htmlFor="password" className="block text-xs font-semibold text-[var(--text-ink)]">
               Mật khẩu
             </label>
             <input
@@ -103,22 +103,22 @@ export default function SignInPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Nhập mật khẩu"
-              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3.5 text-sm text-[#1C1917]"
+              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting || !configured}
-            className="min-h-[44px] w-full rounded-lg bg-[#B91C1C] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#991B1B] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="min-h-[44px] w-full rounded-lg bg-[var(--accent-seal)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
         </form>
 
-        <p className="mt-6 border-t border-[#E5E0D8] pt-4 text-center text-xs text-[#57534E]">
+        <p className="mt-6 border-t border-[var(--border-hairline)] pt-4 text-center text-xs text-[var(--text-muted)]">
           Chưa có tài khoản?{' '}
-          <Link href="/dang-ky" className="font-semibold text-[#B91C1C] hover:underline">
+          <Link href="/dang-ky" className="font-semibold text-[var(--accent-seal)] hover:underline">
             Đăng ký học viên mới
           </Link>
         </p>

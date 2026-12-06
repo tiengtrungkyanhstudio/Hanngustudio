@@ -3,8 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  BookOpen,
   FileJson,
   Image as ImageIcon,
+  Paintbrush,
   Pencil,
   Play,
   Plus,
@@ -15,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { BrandSettingsPanel } from '@/components/BrandSettingsPanel';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
   HSK_LEVELS,
@@ -29,6 +32,8 @@ import {
   type VocabItem,
 } from '@/lib/types';
 
+type AdminTab = 'content' | 'branding';
+
 function createEmptyVocabRow(): VocabItem {
   return { hanzi: '', pinyin: '', meaning: '' };
 }
@@ -36,6 +41,8 @@ function createEmptyVocabRow(): VocabItem {
 export default function AdminPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const isAdmin = Boolean(user && profile?.role === 'admin');
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('content');
 
   const lessonFormRef = useRef<HTMLElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
@@ -573,7 +580,7 @@ export default function AdminPage() {
   if (authLoading) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-12">
-        <div className="rounded-2xl border border-[#E5E0D8] bg-white p-8 text-sm text-[#57534E]">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-sm text-[var(--text-muted)]">
           Đang xác thực quyền quản trị...
         </div>
       </div>
@@ -583,30 +590,30 @@ export default function AdminPage() {
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-xl px-4 py-12 sm:py-16">
-        <div className="rounded-2xl border border-[#E5E0D8] bg-white p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#B91C1C]">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]">
             <ShieldAlert className="h-5 w-5" />
           </div>
-          <h1 className="font-display mt-4 text-2xl font-bold text-[#1C1917]">
+          <h1 className="font-display mt-4 text-2xl font-bold text-[var(--text-ink)]">
             Khu vực dành cho quản trị viên
           </h1>
-          <p className="mt-2 text-sm text-[#57534E]">
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
             Trang quản trị chỉ hiển thị và hoạt động khi tài khoản của bạn có{' '}
-            <code className="font-mono text-xs text-[#991B1B]">role = &apos;admin&apos;</code>{' '}
+            <code className="font-mono text-xs text-[var(--accent-seal)]">role = &apos;admin&apos;</code>{' '}
             trong bảng <code className="font-mono text-xs">profiles</code>.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {!user ? (
               <Link
                 href="/dang-nhap"
-                className="inline-flex min-h-[44px] items-center rounded-lg bg-[#B91C1C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#991B1B]"
+                className="inline-flex min-h-[44px] items-center rounded-lg bg-[var(--accent-seal)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-seal-hover)]"
               >
                 Đăng nhập tài khoản Admin
               </Link>
             ) : (
               <Link
                 href="/"
-                className="inline-flex min-h-[44px] items-center rounded-lg bg-[#1C1917] px-5 py-2.5 text-sm font-semibold text-white"
+                className="inline-flex min-h-[44px] items-center rounded-lg bg-[#1C1917] px-5 py-2.5 text-sm font-semibold text-white dark:bg-[#F3F4F6] dark:text-[#0F1115]"
               >
                 Quay về trang chủ
               </Link>
@@ -617,469 +624,210 @@ export default function AdminPage() {
     );
   }
 
+  const successBannerClass =
+    'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF]/35 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]';
+  const errorBannerClass =
+    'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444]/35 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]';
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      <header className="mb-6 border-b border-[#E5E0D8] pb-5">
-        <p className="text-xs font-medium text-[#57534E]">
-          Quản trị viên · {profile?.full_name || profile?.email}
-        </p>
-        <h1 className="font-display mt-1 text-2xl font-bold text-[#1C1917] sm:text-3xl">
-          Quản lý bài học & Kho tài liệu
-        </h1>
+      <header className="mb-6 flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            Quản trị viên · {profile?.full_name || profile?.email}
+          </p>
+          <h1 className="font-display mt-1 text-2xl font-bold text-[var(--text-ink)] sm:text-3xl">
+            {activeTab === 'content'
+              ? 'Quản lý bài học & Kho tài liệu'
+              : 'Giao diện & Thương hiệu'}
+          </h1>
+        </div>
+
+        {/* Admin Tab Switcher */}
+        <div
+          role="tablist"
+          aria-label="Khu vực quản trị"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'content'}
+            onClick={() => setActiveTab('content')}
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'content'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>Bài học & Tài liệu</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'branding'}
+            onClick={() => setActiveTab('branding')}
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'branding'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <Paintbrush className="h-3.5 w-3.5" />
+            <span>Giao diện & Thương hiệu</span>
+          </button>
+        </div>
       </header>
 
-      {/* Split View: Left = Create/Edit Lesson, Right = Upload PDF/MP3 + Recent Inventory */}
-      <div className="split-view-grid">
-        {/* Left Column: Add or Edit Lesson */}
-        <section
-          ref={lessonFormRef}
-          className="rounded-2xl border border-[#E5E0D8] bg-white p-6"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-display text-xl font-bold text-[#1C1917]">
-                {editingLessonId
-                  ? 'Chỉnh sửa bài học (bảng lessons)'
-                  : 'Thêm bài học mới (bảng lessons)'}
-              </h2>
-              <p className="mt-1 text-xs text-[#57534E]">
-                Bài học đã xuất bản sẽ tự động hiển thị trên trang chủ và sitemap.xml.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={jsonInputRef}
-                type="file"
-                accept=".json,.txt,application/json,text/plain"
-                onChange={handleImportJsonFile}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => jsonInputRef.current?.click()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3.5 py-2 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3F1EC] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FileJson className="h-4 w-4 text-[#B91C1C]" />
-                <span>Nhập từ file JSON</span>
-              </button>
-
-              {editingLessonId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetLessonForm();
-                    setLessonNotice(null);
-                  }}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#E5E0D8] bg-white px-3 py-2 text-xs font-semibold text-[#57534E] hover:text-[#1C1917] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  <span>Hủy sửa</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Direct JSON Paste Box (ideal for iOS/iPhone clipboard) */}
-          <div className="mt-4 rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] p-3.5">
-            <label
-              htmlFor="raw-json-paste"
-              className="block text-xs font-semibold text-[#1C1917]"
-            >
-              Dán mã JSON trực tiếp
-            </label>
-            <p className="mt-0.5 text-[11px] text-[#57534E]">
-              Dán trực tiếp đoạn mã JSON bài học từ bộ nhớ tạm (không cần lưu ra tệp) rồi bấm nạp.
-            </p>
-            <textarea
-              id="raw-json-paste"
-              rows={3}
-              value={rawJsonInput}
-              onChange={(e) => setRawJsonInput(e.target.value)}
-              placeholder='{"title": "Bài 1...", "hsk_level": 1, "summary": "...", "content": "...", "vocabulary": [...]}'
-              className="mt-2 w-full rounded-lg border border-[#E5E0D8] bg-white p-2.5 font-mono text-xs text-[#1C1917]"
-            />
-            <div className="mt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={handleImportPastedJson}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3F1EC] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FileJson className="h-3.5 w-3.5 text-[#B91C1C]" />
-                <span>Nạp dữ liệu vào form</span>
-              </button>
-            </div>
-          </div>
-
-          {editingLessonId && (
-            <div className="mt-4 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3.5 py-2.5 text-xs text-[#1C1917]">
-              Đang chỉnh sửa bài học: <strong className="font-semibold">{title || slug}</strong>
-            </div>
-          )}
-
-          {lessonNotice && (
-            <div
-              role="status"
-              className={`mt-4 rounded-lg border p-3 text-xs font-medium ${
-                lessonNotice.type === 'success'
-                  ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
-                  : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
-              }`}
-            >
-              {lessonNotice.text}
-            </div>
-          )}
-
-          <form onSubmit={handleSaveLesson} className="mt-5 space-y-4">
-            <div>
-              <label htmlFor="lesson-title" className="block text-xs font-semibold text-[#1C1917]">
-                Tiêu đề bài học
-              </label>
-              <input
-                id="lesson-title"
-                type="text"
-                required
-                value={title}
-                onChange={(e) => handleTitleChange(e.target.value)}
-                placeholder="Bài 1: Chào hỏi và giới thiệu tên"
-                className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3.5 text-sm text-[#1C1917]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {activeTab === 'branding' ? (
+        <BrandSettingsPanel />
+      ) : (
+        /* Split View: Left = Create/Edit Lesson, Right = Upload PDF/MP3 + Recent Inventory */
+        <div className="split-view-grid">
+          {/* Left Column: Add or Edit Lesson */}
+          <section
+            ref={lessonFormRef}
+            className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <label htmlFor="lesson-slug" className="block text-xs font-semibold text-[#1C1917]">
-                  Đường dẫn Slug
-                </label>
+                <h2 className="font-display text-xl font-bold text-[var(--text-ink)]">
+                  {editingLessonId
+                    ? 'Chỉnh sửa bài học (bảng lessons)'
+                    : 'Thêm bài học mới (bảng lessons)'}
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Bài học đã xuất bản sẽ tự động hiển thị trên trang chủ và sitemap.xml.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
                 <input
-                  id="lesson-slug"
-                  type="text"
-                  required
-                  value={slug}
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    setSlug(e.target.value);
-                  }}
-                  placeholder="bai-1-chao-hoi"
-                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3.5 font-mono text-xs text-[#1C1917]"
+                  ref={jsonInputRef}
+                  type="file"
+                  accept=".json,.txt,application/json,text/plain"
+                  onChange={handleImportJsonFile}
+                  className="hidden"
                 />
-              </div>
-
-              <div>
-                <label htmlFor="lesson-hsk" className="block text-xs font-semibold text-[#1C1917]">
-                  Cấp độ HSK
-                </label>
-                <select
-                  id="lesson-hsk"
-                  value={hskLevel}
-                  onChange={(e) => setHskLevel(Number(e.target.value))}
-                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3 text-sm text-[#1C1917]"
-                >
-                  {HSK_LEVELS.map((lvl) => (
-                    <option key={lvl} value={lvl}>
-                      {formatHskOptionLabel(lvl)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="lesson-summary" className="block text-xs font-semibold text-[#1C1917]">
-                Tóm tắt ngắn (SEO Description)
-              </label>
-              <textarea
-                id="lesson-summary"
-                rows={2}
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                placeholder="Mô tả nội dung chính của bài giảng..."
-                className="mt-1.5 w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] p-3 text-sm text-[#1C1917]"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="lesson-md" className="block text-xs font-semibold text-[#1C1917]">
-                Nội dung bài giảng (Markdown)
-              </label>
-              <textarea
-                id="lesson-md"
-                rows={6}
-                required
-                value={contentMarkdown}
-                onChange={(e) => setContentMarkdown(e.target.value)}
-                placeholder="## Ngữ pháp trọng tâm&#10;..."
-                className="mt-1.5 w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] p-3 font-mono text-xs text-[#1C1917]"
-              />
-            </div>
-
-            {/* Vocab List Builder with Per-Word Image & Audio Upload to vocab-media */}
-            <div className="space-y-3 rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-semibold text-[#1C1917]">
-                    Bảng từ vựng (vocab_list · {vocabList.length} dòng)
-                  </span>
-                  <p className="text-[11px] text-[#57534E]">
-                    Tải ảnh (JPG/PNG/WebP) và âm thanh (MP3/WAV/M4A) trực tiếp lên bucket{' '}
-                    <code className="font-mono">vocab-media</code>
-                  </p>
-                </div>
                 <button
                   type="button"
-                  onClick={handleAddVocabRow}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#E5E0D8] bg-white px-3 text-xs font-semibold text-[#1C1917] hover:bg-[#F3F1EC] cursor-pointer"
+                  onClick={() => jsonInputRef.current?.click()}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Thêm từ</span>
+                  <FileJson className="h-4 w-4 text-[var(--accent-seal)]" />
+                  <span>Nhập từ file JSON</span>
                 </button>
-              </div>
 
-              <div className="space-y-3">
-                {vocabList.map((row, idx) => {
-                  const uploadingImg = uploadingMediaKey === `${idx}-image`;
-                  const uploadingAud = uploadingMediaKey === `${idx}-audio`;
-                  const safeImgPreview = sanitizeMediaUrl(row.image_url);
-                  const safeAudUrl = sanitizeMediaUrl(row.audio_url);
-
-                  return (
-                    <div
-                      key={idx}
-                      className="space-y-2.5 rounded-xl border border-[#E5E0D8] bg-white p-3"
-                    >
-                      <div className="grid grid-cols-12 items-center gap-2">
-                        <input
-                          type="text"
-                          value={row.hanzi}
-                          onChange={(e) => handleVocabChange(idx, 'hanzi', e.target.value)}
-                          placeholder="你好"
-                          aria-label={`Chữ Hán dòng ${idx + 1}`}
-                          className="col-span-3 min-h-[40px] rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 font-hanzi text-sm"
-                        />
-                        <input
-                          type="text"
-                          value={row.pinyin}
-                          onChange={(e) => handleVocabChange(idx, 'pinyin', e.target.value)}
-                          placeholder="nǐ hǎo"
-                          aria-label={`Pinyin dòng ${idx + 1}`}
-                          className="col-span-4 min-h-[40px] rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={row.meaning}
-                          onChange={(e) => handleVocabChange(idx, 'meaning', e.target.value)}
-                          placeholder="Xin chào"
-                          aria-label={`Nghĩa dòng ${idx + 1}`}
-                          className="col-span-4 min-h-[40px] rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveVocabRow(idx)}
-                          aria-label={`Xóa dòng ${idx + 1}`}
-                          className="col-span-1 flex h-10 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#B91C1C] cursor-pointer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-
-                      {/* Image & Audio Media Controls */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E0D8] pt-2.5">
-                        {/* Image Upload / Preview / Clear */}
-                        <div className="flex flex-wrap items-center gap-2">
-                          {safeImgPreview && (
-                            <img
-                              src={safeImgPreview}
-                              alt={`Xem trước ${row.hanzi || 'từ vựng'}`}
-                              referrerPolicy="no-referrer"
-                              className="h-9 w-9 rounded-lg border border-[#E5E0D8] object-cover shrink-0"
-                            />
-                          )}
-
-                          <label className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F3F1EC] cursor-pointer">
-                            <ImageIcon className="h-3.5 w-3.5 text-[#57534E]" />
-                            <span>
-                              {uploadingImg
-                                ? 'Đang tải ảnh...'
-                                : safeImgPreview
-                                ? 'Đổi ảnh'
-                                : 'Tải ảnh'}
-                            </span>
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                              disabled={uploadingImg}
-                              onChange={(e) => {
-                                const file = e.target.files?.[0] ?? null;
-                                e.target.value = '';
-                                void handleUploadVocabMedia(idx, 'image', file);
-                              }}
-                              className="hidden"
-                            />
-                          </label>
-
-                          {row.image_url && (
-                            <button
-                              type="button"
-                              onClick={() => handleVocabChange(idx, 'image_url', undefined)}
-                              aria-label={`Xóa ảnh dòng ${idx + 1}`}
-                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#E5E0D8] px-2.5 py-1 text-xs font-medium text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                              <span>Xóa ảnh</span>
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Audio Upload / Play Test / Clear */}
-                        <div className="flex flex-wrap items-center gap-2">
-                          {safeAudUrl && (
-                            <button
-                              type="button"
-                              onClick={() => handlePlayPreviewAudio(safeAudUrl)}
-                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#0F766E]/30 bg-[#F0FDFA] px-2.5 py-1 text-xs font-medium text-[#0F766E] hover:bg-[#CCFBF1] cursor-pointer"
-                            >
-                              <Play className="h-3 w-3" />
-                              <span>Nghe thử</span>
-                            </button>
-                          )}
-
-                          <label className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F3F1EC] cursor-pointer">
-                            <Volume2 className="h-3.5 w-3.5 text-[#57534E]" />
-                            <span>
-                              {uploadingAud
-                                ? 'Đang tải tiếng...'
-                                : safeAudUrl
-                                ? 'Đổi tiếng'
-                                : 'Tải tiếng'}
-                            </span>
-                            <input
-                              type="file"
-                              accept="audio/mpeg,audio/wav,audio/mp4,audio/x-m4a,.mp3,.wav,.m4a"
-                              disabled={uploadingAud}
-                              onChange={(e) => {
-                                const file = e.target.files?.[0] ?? null;
-                                e.target.value = '';
-                                void handleUploadVocabMedia(idx, 'audio', file);
-                              }}
-                              className="hidden"
-                            />
-                          </label>
-
-                          {row.audio_url && (
-                            <button
-                              type="button"
-                              onClick={() => handleVocabChange(idx, 'audio_url', undefined)}
-                              aria-label={`Xóa âm thanh dòng ${idx + 1}`}
-                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#E5E0D8] px-2.5 py-1 text-xs font-medium text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                              <span>Xóa tiếng</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="border-t border-[#E5E0D8] pt-3">
-                <label htmlFor="bulk-vocab" className="block text-[11px] font-medium text-[#57534E]">
-                  Nhập nhanh nhiều dòng (định dạng: Chữ Hán | Pinyin | Nghĩa)
-                </label>
-                <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-                  <textarea
-                    id="bulk-vocab"
-                    rows={2}
-                    value={bulkVocabText}
-                    onChange={(e) => setBulkVocabText(e.target.value)}
-                    placeholder="谢谢 | xièxie | Cảm ơn"
-                    className="flex-1 rounded-lg border border-[#E5E0D8] bg-white p-2 text-xs"
-                  />
+                {editingLessonId && (
                   <button
                     type="button"
-                    onClick={handleImportBulkVocab}
-                    className="min-h-[40px] rounded-lg border border-[#E5E0D8] bg-white px-3 text-xs font-semibold text-[#1C1917] hover:bg-[#F3F1EC] whitespace-nowrap shrink-0 cursor-pointer"
+                    onClick={() => {
+                      resetLessonForm();
+                      setLessonNotice(null);
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-ink)] whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    Chèn vào bảng
+                    <X className="h-3.5 w-3.5" />
+                    <span>Hủy sửa</span>
                   </button>
-                </div>
+                )}
               </div>
             </div>
 
-            <label className="flex min-h-[40px] items-center gap-2.5 text-sm text-[#1C1917] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isPublished}
-                onChange={(e) => setIsPublished(e.target.checked)}
-                className="h-4 w-4 accent-[#B91C1C]"
-              />
-              <span>Xuất bản công khai ngay (is_published = true)</span>
-            </label>
-
-            <button
-              type="submit"
-              disabled={savingLesson}
-              className="min-h-[44px] w-full rounded-lg bg-[#B91C1C] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#991B1B] disabled:opacity-50 cursor-pointer"
-            >
-              {savingLesson
-                ? 'Đang lưu...'
-                : editingLessonId
-                ? 'Lưu cập nhật'
-                : 'Lưu bài học mới'}
-            </button>
-          </form>
-        </section>
-
-        {/* Right Column: Upload Document to bucket 'tai-lieu' + Recent Inventory */}
-        <div className="space-y-6">
-          <section className="rounded-2xl border border-[#E5E0D8] bg-white p-6">
-            <h2 className="font-display text-xl font-bold text-[#1C1917]">
-              Tải tài liệu lên bucket tai-lieu
-            </h2>
-            <p className="mt-1 text-xs text-[#57534E]">
-              Tải lên file PDF hoặc MP3 và tự động ghi dữ liệu vào bảng documents.
-            </p>
-
-            {docNotice && (
-              <div
-                role="status"
-                className={`mt-4 rounded-lg border p-3 text-xs font-medium ${
-                  docNotice.type === 'success'
-                    ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]'
-                    : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B]'
-                }`}
+            {/* Direct JSON Paste Box (ideal for iOS/iPhone clipboard) */}
+            <div className="mt-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+              <label
+                htmlFor="raw-json-paste"
+                className="block text-xs font-semibold text-[var(--text-ink)]"
               >
-                {docNotice.text}
+                Dán mã JSON trực tiếp
+              </label>
+              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                Dán trực tiếp đoạn mã JSON bài học từ bộ nhớ tạm (không cần lưu ra tệp) rồi bấm nạp.
+              </p>
+              <textarea
+                id="raw-json-paste"
+                rows={3}
+                value={rawJsonInput}
+                onChange={(e) => setRawJsonInput(e.target.value)}
+                placeholder='{"title": "Bài 1...", "hsk_level": 1, "summary": "...", "content": "...", "vocabulary": [...]}'
+                className="mt-2 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 font-mono text-xs text-[var(--text-ink)]"
+              />
+              <div className="mt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleImportPastedJson}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <FileJson className="h-3.5 w-3.5 text-[var(--accent-seal)]" />
+                  <span>Nạp dữ liệu vào form</span>
+                </button>
+              </div>
+            </div>
+
+            {editingLessonId && (
+              <div className="mt-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs text-[var(--text-ink)]">
+                Đang chỉnh sửa bài học: <strong className="font-semibold">{title || slug}</strong>
               </div>
             )}
 
-            <form onSubmit={handleUploadDocument} className="mt-5 space-y-4">
+            {lessonNotice && (
+              <div
+                role="status"
+                className={`mt-4 rounded-lg border p-3 text-xs font-medium ${
+                  lessonNotice.type === 'success' ? successBannerClass : errorBannerClass
+                }`}
+              >
+                {lessonNotice.text}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveLesson} className="mt-5 space-y-4">
               <div>
-                <label htmlFor="doc-title" className="block text-xs font-semibold text-[#1C1917]">
-                  Tên tài liệu
+                <label htmlFor="lesson-title" className="block text-xs font-semibold text-[var(--text-ink)]">
+                  Tiêu đề bài học
                 </label>
                 <input
-                  id="doc-title"
+                  id="lesson-title"
                   type="text"
                   required
-                  value={docTitle}
-                  onChange={(e) => setDocTitle(e.target.value)}
-                  placeholder="Giáo trình HSK 1 – Tập viết chữ Hán"
-                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3.5 text-sm text-[#1C1917]"
+                  value={title}
+                  onChange={(e) => handleTitleChange(e.target.value)}
+                  placeholder="Bài 1: Chào hỏi và giới thiệu tên"
+                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
                 />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="doc-hsk" className="block text-xs font-semibold text-[#1C1917]">
+                  <label htmlFor="lesson-slug" className="block text-xs font-semibold text-[var(--text-ink)]">
+                    Đường dẫn Slug
+                  </label>
+                  <input
+                    id="lesson-slug"
+                    type="text"
+                    required
+                    value={slug}
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      setSlug(e.target.value);
+                    }}
+                    placeholder="bai-1-chao-hoi"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 font-mono text-xs text-[var(--text-ink)]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="lesson-hsk" className="block text-xs font-semibold text-[var(--text-ink)]">
                     Cấp độ HSK
                   </label>
                   <select
-                    id="doc-hsk"
-                    value={docHskLevel}
-                    onChange={(e) => setDocHskLevel(Number(e.target.value))}
-                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-3 text-sm text-[#1C1917]"
+                    id="lesson-hsk"
+                    value={hskLevel}
+                    onChange={(e) => setHskLevel(Number(e.target.value))}
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-ink)]"
                   >
                     {HSK_LEVELS.map((lvl) => (
                       <option key={lvl} value={lvl}>
@@ -1088,143 +836,448 @@ export default function AdminPage() {
                     ))}
                   </select>
                 </div>
-
-                <div>
-                  <label htmlFor="doc-file" className="block text-xs font-semibold text-[#1C1917]">
-                    Chọn file (PDF / MP3)
-                  </label>
-                  <input
-                    id="doc-file"
-                    type="file"
-                    accept=".pdf,.mp3,application/pdf,audio/mpeg"
-                    required
-                    onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-                    className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] p-2 text-xs text-[#1C1917]"
-                  />
-                </div>
               </div>
 
               <div>
-                <label htmlFor="doc-desc" className="block text-xs font-semibold text-[#1C1917]">
-                  Mô tả tài liệu
+                <label htmlFor="lesson-summary" className="block text-xs font-semibold text-[var(--text-ink)]">
+                  Tóm tắt ngắn (SEO Description)
                 </label>
                 <textarea
-                  id="doc-desc"
+                  id="lesson-summary"
                   rows={2}
-                  value={docDescription}
-                  onChange={(e) => setDocDescription(e.target.value)}
-                  placeholder="Ghi chú nội dung file PDF hoặc bài nghe MP3..."
-                  className="mt-1.5 w-full rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] p-3 text-sm text-[#1C1917]"
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder="Mô tả nội dung chính của bài giảng..."
+                  className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-ink)]"
                 />
               </div>
 
-              <label className="flex min-h-[40px] items-center gap-2.5 text-sm text-[#1C1917] cursor-pointer">
+              <div>
+                <label htmlFor="lesson-md" className="block text-xs font-semibold text-[var(--text-ink)]">
+                  Nội dung bài giảng (Markdown)
+                </label>
+                <textarea
+                  id="lesson-md"
+                  rows={6}
+                  required
+                  value={contentMarkdown}
+                  onChange={(e) => setContentMarkdown(e.target.value)}
+                  placeholder="## Ngữ pháp trọng tâm&#10;..."
+                  className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 font-mono text-xs text-[var(--text-ink)]"
+                />
+              </div>
+
+              {/* Vocab List Builder with Per-Word Image & Audio Upload to vocab-media */}
+              <div className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-semibold text-[var(--text-ink)]">
+                      Bảng từ vựng (vocab_list · {vocabList.length} dòng)
+                    </span>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Tải ảnh (JPG/PNG/WebP) và âm thanh (MP3/WAV/M4A) trực tiếp lên bucket{' '}
+                      <code className="font-mono">vocab-media</code>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddVocabRow}
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Thêm từ</span>
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {vocabList.map((row, idx) => {
+                    const uploadingImg = uploadingMediaKey === `${idx}-image`;
+                    const uploadingAud = uploadingMediaKey === `${idx}-audio`;
+                    const safeImgPreview = sanitizeMediaUrl(row.image_url);
+                    const safeAudUrl = sanitizeMediaUrl(row.audio_url);
+
+                    return (
+                      <div
+                        key={idx}
+                        className="space-y-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
+                      >
+                        <div className="grid grid-cols-12 items-center gap-2">
+                          <input
+                            type="text"
+                            value={row.hanzi}
+                            onChange={(e) => handleVocabChange(idx, 'hanzi', e.target.value)}
+                            placeholder="你好"
+                            aria-label={`Chữ Hán dòng ${idx + 1}`}
+                            className="col-span-3 min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 font-hanzi text-sm text-[var(--text-ink)]"
+                          />
+                          <input
+                            type="text"
+                            value={row.pinyin}
+                            onChange={(e) => handleVocabChange(idx, 'pinyin', e.target.value)}
+                            placeholder="nǐ hǎo"
+                            aria-label={`Pinyin dòng ${idx + 1}`}
+                            className="col-span-4 min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--text-ink)]"
+                          />
+                          <input
+                            type="text"
+                            value={row.meaning}
+                            onChange={(e) => handleVocabChange(idx, 'meaning', e.target.value)}
+                            placeholder="Xin chào"
+                            aria-label={`Nghĩa dòng ${idx + 1}`}
+                            className="col-span-4 min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--text-ink)]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveVocabRow(idx)}
+                            aria-label={`Xóa dòng ${idx + 1}`}
+                            className="col-span-1 flex h-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--accent-seal)] cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        {/* Image & Audio Media Controls */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5">
+                          {/* Image Upload / Preview / Clear */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {safeImgPreview && (
+                              <img
+                                src={safeImgPreview}
+                                alt={`Xem trước ${row.hanzi || 'từ vựng'}`}
+                                referrerPolicy="no-referrer"
+                                className="h-9 w-9 rounded-lg border border-[var(--border-hairline)] object-cover shrink-0"
+                              />
+                            )}
+
+                            <label className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer">
+                              <ImageIcon className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                              <span>
+                                {uploadingImg
+                                  ? 'Đang tải ảnh...'
+                                  : safeImgPreview
+                                  ? 'Đổi ảnh'
+                                  : 'Tải ảnh'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                                disabled={uploadingImg}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0] ?? null;
+                                  e.target.value = '';
+                                  void handleUploadVocabMedia(idx, 'image', file);
+                                }}
+                                className="hidden"
+                              />
+                            </label>
+
+                            {row.image_url && (
+                              <button
+                                type="button"
+                                onClick={() => handleVocabChange(idx, 'image_url', undefined)}
+                                aria-label={`Xóa ảnh dòng ${idx + 1}`}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-xs font-medium text-[#991B1B] hover:bg-[#FEF2F2] dark:text-[#FCA5A5] dark:hover:bg-[#991B1B]/20 cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                <span>Xóa ảnh</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Audio Upload / Play Test / Clear */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {safeAudUrl && (
+                              <button
+                                type="button"
+                                onClick={() => handlePlayPreviewAudio(safeAudUrl)}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#0F766E]/30 bg-[#F0FDFA] px-2.5 py-1 text-xs font-medium text-[#0F766E] hover:bg-[#CCFBF1] dark:border-[#2DD4BF]/35 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4] cursor-pointer"
+                              >
+                                <Play className="h-3 w-3" />
+                                <span>Nghe thử</span>
+                              </button>
+                            )}
+
+                            <label className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer">
+                              <Volume2 className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                              <span>
+                                {uploadingAud
+                                  ? 'Đang tải tiếng...'
+                                  : safeAudUrl
+                                  ? 'Đổi tiếng'
+                                  : 'Tải tiếng'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="audio/mpeg,audio/wav,audio/mp4,audio/x-m4a,.mp3,.wav,.m4a"
+                                disabled={uploadingAud}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0] ?? null;
+                                  e.target.value = '';
+                                  void handleUploadVocabMedia(idx, 'audio', file);
+                                }}
+                                className="hidden"
+                              />
+                            </label>
+
+                            {row.audio_url && (
+                              <button
+                                type="button"
+                                onClick={() => handleVocabChange(idx, 'audio_url', undefined)}
+                                aria-label={`Xóa âm thanh dòng ${idx + 1}`}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-xs font-medium text-[#991B1B] hover:bg-[#FEF2F2] dark:text-[#FCA5A5] dark:hover:bg-[#991B1B]/20 cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                <span>Xóa tiếng</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="border-t border-[var(--border-hairline)] pt-3">
+                  <label htmlFor="bulk-vocab" className="block text-[11px] font-medium text-[var(--text-muted)]">
+                    Nhập nhanh nhiều dòng (định dạng: Chữ Hán | Pinyin | Nghĩa)
+                  </label>
+                  <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                    <textarea
+                      id="bulk-vocab"
+                      rows={2}
+                      value={bulkVocabText}
+                      onChange={(e) => setBulkVocabText(e.target.value)}
+                      placeholder="谢谢 | xièxie | Cảm ơn"
+                      className="flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-xs text-[var(--text-ink)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleImportBulkVocab}
+                      className="min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Chèn vào bảng
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <label className="flex min-h-[40px] items-center gap-2.5 text-sm text-[var(--text-ink)] cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={requiresLogin}
-                  onChange={(e) => setRequiresLogin(e.target.checked)}
-                  className="h-4 w-4 accent-[#B91C1C]"
+                  checked={isPublished}
+                  onChange={(e) => setIsPublished(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--accent-seal)]"
                 />
-                <span>Yêu cầu đăng nhập để tải (requires_login = true)</span>
+                <span>Xuất bản công khai ngay (is_published = true)</span>
               </label>
 
               <button
                 type="submit"
-                disabled={uploadingDoc}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1C1917]/90 disabled:opacity-50 cursor-pointer"
+                disabled={savingLesson}
+                className="min-h-[44px] w-full rounded-lg bg-[var(--accent-seal)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:opacity-50 cursor-pointer"
               >
-                <Upload className="h-4 w-4" />
-                <span>{uploadingDoc ? 'Đang tải lên...' : 'Tải lên & Lưu tài liệu'}</span>
+                {savingLesson
+                  ? 'Đang lưu...'
+                  : editingLessonId
+                  ? 'Lưu cập nhật'
+                  : 'Lưu bài học mới'}
               </button>
             </form>
           </section>
 
-          {/* Quick Inventory List with Direct Edit Button */}
-          <section className="rounded-2xl border border-[#E5E0D8] bg-white p-6">
-            <h3 className="font-display text-base font-bold text-[#1C1917]">
-              Dữ liệu hiện có
-            </h3>
+          {/* Right Column: Upload Document to bucket 'tai-lieu' + Recent Inventory */}
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
+              <h2 className="font-display text-xl font-bold text-[var(--text-ink)]">
+                Tải tài liệu lên bucket tai-lieu
+              </h2>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Tải lên file PDF hoặc MP3 và tự động ghi dữ liệu vào bảng documents.
+              </p>
 
-            <div className="mt-4 space-y-4">
-              <div>
-                <p className="text-xs font-semibold text-[#57534E]">
-                  Danh sách bài học ({recentLessons.length})
-                </p>
-                <ul className="mt-2 max-h-80 divide-y divide-[#E5E0D8] overflow-y-auto text-sm">
-                  {recentLessons.map((item) => {
-                    const isEditingThis = editingLessonId === item.id;
-                    return (
-                      <li
-                        key={item.id}
-                        className={`flex items-center justify-between gap-3 py-2.5 ${
-                          isEditingThis ? 'bg-[#FAF9F6] px-2 -mx-2 rounded-lg' : ''
-                        }`}
-                      >
+              {docNotice && (
+                <div
+                  role="status"
+                  className={`mt-4 rounded-lg border p-3 text-xs font-medium ${
+                    docNotice.type === 'success' ? successBannerClass : errorBannerClass
+                  }`}
+                >
+                  {docNotice.text}
+                </div>
+              )}
+
+              <form onSubmit={handleUploadDocument} className="mt-5 space-y-4">
+                <div>
+                  <label htmlFor="doc-title" className="block text-xs font-semibold text-[var(--text-ink)]">
+                    Tên tài liệu
+                  </label>
+                  <input
+                    id="doc-title"
+                    type="text"
+                    required
+                    value={docTitle}
+                    onChange={(e) => setDocTitle(e.target.value)}
+                    placeholder="Giáo trình HSK 1 – Tập viết chữ Hán"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="doc-hsk" className="block text-xs font-semibold text-[var(--text-ink)]">
+                      Cấp độ HSK
+                    </label>
+                    <select
+                      id="doc-hsk"
+                      value={docHskLevel}
+                      onChange={(e) => setDocHskLevel(Number(e.target.value))}
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-ink)]"
+                    >
+                      {HSK_LEVELS.map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          {formatHskOptionLabel(lvl)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="doc-file" className="block text-xs font-semibold text-[var(--text-ink)]">
+                      Chọn file (PDF / MP3)
+                    </label>
+                    <input
+                      id="doc-file"
+                      type="file"
+                      accept=".pdf,.mp3,application/pdf,audio/mpeg"
+                      required
+                      onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+                      className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-xs text-[var(--text-ink)]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="doc-desc" className="block text-xs font-semibold text-[var(--text-ink)]">
+                    Mô tả tài liệu
+                  </label>
+                  <textarea
+                    id="doc-desc"
+                    rows={2}
+                    value={docDescription}
+                    onChange={(e) => setDocDescription(e.target.value)}
+                    placeholder="Ghi chú nội dung file PDF hoặc bài nghe MP3..."
+                    className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-ink)]"
+                  />
+                </div>
+
+                <label className="flex min-h-[40px] items-center gap-2.5 text-sm text-[var(--text-ink)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={requiresLogin}
+                    onChange={(e) => setRequiresLogin(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--accent-seal)]"
+                  />
+                  <span>Yêu cầu đăng nhập để tải (requires_login = true)</span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={uploadingDoc}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1C1917]/90 disabled:opacity-50 dark:bg-[#F3F4F6] dark:text-[#0F1115] dark:hover:bg-[#E5E7EB] cursor-pointer"
+                >
+                  <Upload className="h-4 w-4" />
+                  <span>{uploadingDoc ? 'Đang tải lên...' : 'Tải lên & Lưu tài liệu'}</span>
+                </button>
+              </form>
+            </section>
+
+            {/* Quick Inventory List with Direct Edit Button */}
+            <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
+              <h3 className="font-display text-base font-bold text-[var(--text-ink)]">
+                Dữ liệu hiện có
+              </h3>
+
+              <div className="mt-4 space-y-4">
+                <div>
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">
+                    Danh sách bài học ({recentLessons.length})
+                  </p>
+                  <ul className="mt-2 max-h-80 divide-y divide-[var(--border-hairline)] overflow-y-auto text-sm">
+                    {recentLessons.map((item) => {
+                      const isEditingThis = editingLessonId === item.id;
+                      return (
+                        <li
+                          key={item.id}
+                          className={`flex items-center justify-between gap-3 py-2.5 ${
+                            isEditingThis ? 'bg-[var(--bg-canvas)] px-2 -mx-2 rounded-lg' : ''
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-[var(--text-ink)]">{item.title}</p>
+                            <p className="text-xs text-[var(--text-muted)]">
+                              {formatHskLabel(item.hsk_level)} ·{' '}
+                              {normalizeVocabList(item.vocab_list).length} từ ·{' '}
+                              {item.is_published ? 'Đã xuất bản' : 'Bản nháp'}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditLesson(item)}
+                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              <span>Sửa</span>
+                            </button>
+                            {item.is_published && (
+                              <Link
+                                href={`/bai-hoc/${item.slug}`}
+                                className="inline-flex min-h-[36px] items-center px-2 text-xs font-semibold text-[var(--accent-seal)] hover:underline whitespace-nowrap"
+                              >
+                                Xem
+                              </Link>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                    {recentLessons.length === 0 && (
+                      <li className="py-2 text-xs text-[var(--text-muted)]">Chưa có bài học nào.</li>
+                    )}
+                  </ul>
+                </div>
+
+                <div className="border-t border-[var(--border-hairline)] pt-4">
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">
+                    Tài liệu gần đây ({recentDocs.length})
+                  </p>
+                  <ul className="mt-2 max-h-60 divide-y divide-[var(--border-hairline)] overflow-y-auto text-sm">
+                    {recentDocs.map((doc) => (
+                      <li key={doc.id} className="flex items-center justify-between gap-3 py-2">
                         <div className="min-w-0">
-                          <p className="truncate font-medium text-[#1C1917]">{item.title}</p>
-                          <p className="text-xs text-[#57534E]">
-                            {formatHskLabel(item.hsk_level)} ·{' '}
-                            {normalizeVocabList(item.vocab_list).length} từ ·{' '}
-                            {item.is_published ? 'Đã xuất bản' : 'Bản nháp'}
+                          <p className="truncate font-medium text-[var(--text-ink)]">{doc.title}</p>
+                          <p className="text-xs text-[var(--text-muted)]">
+                            {formatHskLabel(doc.hsk_level)} · {doc.file_type.toUpperCase()}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditLesson(item)}
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#E5E0D8] bg-white px-2.5 py-1 text-xs font-semibold text-[#1C1917] hover:bg-[#F3F1EC] cursor-pointer"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            <span>Sửa</span>
-                          </button>
-                          {item.is_published && (
-                            <Link
-                              href={`/bai-hoc/${item.slug}`}
-                              className="inline-flex min-h-[36px] items-center px-2 text-xs font-semibold text-[#B91C1C] hover:underline whitespace-nowrap"
-                            >
-                              Xem
-                            </Link>
-                          )}
-                        </div>
+                        <Link
+                          href="/tai-lieu"
+                          className="text-xs font-semibold text-[var(--accent-seal)] hover:underline whitespace-nowrap shrink-0"
+                        >
+                          Kho tài liệu
+                        </Link>
                       </li>
-                    );
-                  })}
-                  {recentLessons.length === 0 && (
-                    <li className="py-2 text-xs text-[#57534E]">Chưa có bài học nào.</li>
-                  )}
-                </ul>
+                    ))}
+                    {recentDocs.length === 0 && (
+                      <li className="py-2 text-xs text-[var(--text-muted)]">Chưa có tài liệu nào.</li>
+                    )}
+                  </ul>
+                </div>
               </div>
-
-              <div className="border-t border-[#E5E0D8] pt-4">
-                <p className="text-xs font-semibold text-[#57534E]">
-                  Tài liệu gần đây ({recentDocs.length})
-                </p>
-                <ul className="mt-2 max-h-60 divide-y divide-[#E5E0D8] overflow-y-auto text-sm">
-                  {recentDocs.map((doc) => (
-                    <li key={doc.id} className="flex items-center justify-between gap-3 py-2">
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-[#1C1917]">{doc.title}</p>
-                        <p className="text-xs text-[#57534E]">
-                          {formatHskLabel(doc.hsk_level)} · {doc.file_type.toUpperCase()}
-                        </p>
-                      </div>
-                      <Link
-                        href="/tai-lieu"
-                        className="text-xs font-semibold text-[#B91C1C] hover:underline whitespace-nowrap shrink-0"
-                      >
-                        Kho tài liệu
-                      </Link>
-                    </li>
-                  ))}
-                  {recentDocs.length === 0 && (
-                    <li className="py-2 text-xs text-[#57534E]">Chưa có tài liệu nào.</li>
-                  )}
-                </ul>
-              </div>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

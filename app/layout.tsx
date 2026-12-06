@@ -3,9 +3,12 @@ import type { Metadata } from 'next';
 import { Fraunces, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
+import { SiteSettingsProvider } from '@/components/SiteSettingsProvider';
 import { TopNav } from '@/components/TopNav';
+import { AnnouncementBar } from '@/components/AnnouncementBar';
 import { Footer } from '@/components/Footer';
 import { getSiteUrl } from '@/lib/types';
+import { darkenHexColor, fetchServerSiteSettings } from '@/lib/siteSettings';
 
 const fraunces = Fraunces({
   subsets: ['latin', 'vietnamese'],
@@ -38,40 +41,50 @@ function getMetadataBase(url: string): URL {
   }
 }
 
-export const metadata: Metadata = {
-  metadataBase: getMetadataBase(siteUrl),
-  title: {
-    default: 'Hán Ngữ Studio – Học Tiếng Trung Chuẩn HSK & Tài Liệu',
-    template: '%s | Hán Ngữ Studio',
-  },
-  description:
-    'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3 dành cho học viên.',
-  openGraph: {
-    type: 'website',
-    locale: 'vi_VN',
-    url: siteUrl,
-    siteName: 'Hán Ngữ Studio',
-    title: 'Hán Ngữ Studio – Học Tiếng Trung Chuẩn HSK & Tài Liệu',
-    description:
-      'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Hán Ngữ Studio – Học Tiếng Trung Chuẩn HSK & Tài Liệu',
-    description:
-      'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await fetchServerSiteSettings();
+  const brandName = settings.site_name || 'Hán Ngữ Studio';
+  const fullTitle = `${brandName} – Học Tiếng Trung Chuẩn HSK & Tài Liệu`;
 
-export default function RootLayout({
+  return {
+    metadataBase: getMetadataBase(siteUrl),
+    title: {
+      default: fullTitle,
+      template: `%s | ${brandName}`,
+    },
+    description:
+      'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3 dành cho học viên.',
+    openGraph: {
+      type: 'website',
+      locale: 'vi_VN',
+      url: siteUrl,
+      siteName: brandName,
+      title: fullTitle,
+      description:
+        'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: fullTitle,
+      description:
+        'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
+    },
+  };
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialSettings = await fetchServerSiteSettings();
+  const brandName = initialSettings.site_name || 'Hán Ngữ Studio';
+  const accentHover = darkenHexColor(initialSettings.primary_color, 0.16);
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
-    name: 'Hán Ngữ Studio',
+    name: brandName,
     url: siteUrl,
     description:
       'Nền tảng học tiếng Trung HSK với bài giảng chuẩn mực, từ vựng Hán tự kèm Pinyin và kho tài liệu PDF/MP3.',
@@ -80,17 +93,29 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${fraunces.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${fraunces.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}${
+        initialSettings.theme_mode === 'dark' ? ' dark' : ''
+      }`}
+      style={
+        {
+          '--accent-seal': initialSettings.primary_color,
+          '--accent-seal-hover': accentHover,
+        } as React.CSSProperties
+      }
+      suppressHydrationWarning
     >
-      <body className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#1C1917] antialiased">
+      <body className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] antialiased transition-colors duration-150">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <AuthProvider>
-          <TopNav />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <SiteSettingsProvider initialSettings={initialSettings}>
+            <TopNav />
+            <AnnouncementBar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+          </SiteSettingsProvider>
         </AuthProvider>
       </body>
     </html>

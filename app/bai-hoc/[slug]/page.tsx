@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, FileAudio } from 'lucide-react';
 import { createServerSupabaseClient } from '@/lib/supabase';
+import { fetchServerSiteSettings } from '@/lib/siteSettings';
 import {
   formatHskLabel,
   getSiteUrl,
@@ -36,8 +37,12 @@ async function getPublishedLessonBySlug(slug: string): Promise<Lesson | null> {
 
 export async function generateMetadata({ params }: LessonPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const lesson = await getPublishedLessonBySlug(slug);
+  const [lesson, siteSettings] = await Promise.all([
+    getPublishedLessonBySlug(slug),
+    fetchServerSiteSettings(),
+  ]);
   const siteUrl = getSiteUrl();
+  const brandName = siteSettings.site_name || 'Hán Ngữ Studio';
 
   if (!lesson) {
     return {
@@ -64,7 +69,7 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
       type: 'article',
       locale: 'vi_VN',
       url: canonicalUrl,
-      siteName: 'Hán Ngữ Studio',
+      siteName: brandName,
       title: pageTitle,
       description,
     },
@@ -108,10 +113,10 @@ export default async function LessonDetailPage({ params }: LessonPageProps) {
       />
 
       {/* Breadcrumb */}
-      <nav aria-label="Đường dẫn bài học" className="mb-5 flex flex-wrap items-center gap-2 text-xs text-[#57534E]">
+      <nav aria-label="Đường dẫn bài học" className="mb-5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 font-medium text-[#1C1917] hover:text-[#B91C1C]"
+          className="inline-flex items-center gap-1.5 font-medium text-[var(--text-ink)] hover:text-[var(--accent-seal)]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Danh sách bài học</span>
@@ -119,25 +124,25 @@ export default async function LessonDetailPage({ params }: LessonPageProps) {
         <span aria-hidden="true">/</span>
         <span>{hskLabel}</span>
         <span aria-hidden="true">/</span>
-        <span className="truncate font-medium text-[#1C1917]">{lesson.title}</span>
+        <span className="truncate font-medium text-[var(--text-ink)]">{lesson.title}</span>
       </nav>
 
       {/* Lesson Header */}
-      <header className="mb-6 rounded-2xl border border-[#E5E0D8] bg-white p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[#57534E]">
-          <span className="font-semibold text-[#B91C1C]">{hskLabel}</span>
+      <header className="mb-6 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+          <span className="font-semibold text-[var(--accent-seal)]">{hskLabel}</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono-tabular">{vocabList.length} từ vựng</span>
           <span aria-hidden="true">·</span>
           <span>Bài giảng công khai</span>
         </div>
 
-        <h1 className="font-display mt-2 text-balance text-2xl font-bold tracking-tight text-[#1C1917] sm:text-4xl">
+        <h1 className="font-display mt-2 text-balance text-2xl font-bold tracking-tight text-[var(--text-ink)] sm:text-4xl">
           {lesson.title}
         </h1>
 
         {lesson.summary && (
-          <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-[#57534E]">
+          <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-[var(--text-muted)]">
             {lesson.summary}
           </p>
         )}
@@ -146,8 +151,8 @@ export default async function LessonDetailPage({ params }: LessonPageProps) {
       {/* Responsive 1-Column Portrait / 2-Column Split View on Landscape & 7.6" Foldable */}
       <div className="split-view-grid">
         {/* Left Column: Markdown Lecture Content */}
-        <article className="rounded-2xl border border-[#E5E0D8] bg-white p-6 sm:p-8">
-          <h2 className="font-display mb-4 border-b border-[#E5E0D8] pb-3 text-lg font-semibold text-[#1C1917]">
+        <article className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
+          <h2 className="font-display mb-4 border-b border-[var(--border-hairline)] pb-3 text-lg font-semibold text-[var(--text-ink)]">
             Nội dung bài giảng
           </h2>
           <MarkdownRenderer content={lesson.content_markdown} />
@@ -158,18 +163,18 @@ export default async function LessonDetailPage({ params }: LessonPageProps) {
           <VocabTable vocabList={vocabList} />
           <PracticeArena vocabList={vocabList} />
 
-          <div className="flex flex-col gap-3 rounded-xl border border-[#E5E0D8] bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-semibold text-[#1C1917]">
+              <p className="text-sm font-semibold text-[var(--text-ink)]">
                 Luyện nghe MP3 & Giáo trình PDF
               </p>
-              <p className="mt-0.5 text-xs text-[#57534E]">
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 Đăng nhập tài khoản học viên để tải tài liệu bổ trợ từ kho lưu trữ.
               </p>
             </div>
             <Link
               href="/tai-lieu"
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#B91C1C] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#991B1B] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[var(--accent-seal)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] whitespace-nowrap shrink-0"
             >
               <FileAudio className="h-4 w-4" />
               <span>Mở kho tài liệu</span>
