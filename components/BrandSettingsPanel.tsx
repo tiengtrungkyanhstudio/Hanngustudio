@@ -29,10 +29,10 @@ import {
 } from '@/components/SiteSettingsProvider';
 
 const COLOR_PRESETS = [
-  { label: 'Đỏ Son', hex: '#B91C1C' },
+  { label: 'Xanh Lam Đậm', hex: '#0F294A' },
+  { label: 'Xanh Hoàng Gia', hex: '#1E3A8A' },
+  { label: 'Vàng Kim', hex: '#B45309' },
   { label: 'Ngọc Bích', hex: '#0F766E' },
-  { label: 'Chàm Cổ', hex: '#1D4ED8' },
-  { label: 'Hổ Phách', hex: '#B45309' },
   { label: 'Tử Đằng', hex: '#6D28D9' },
 ];
 
@@ -318,7 +318,7 @@ export function BrandSettingsPanel() {
                 <button
                   type="button"
                   onClick={() => setDraft((prev) => ({ ...prev, logo_url: null }))}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5] cursor-pointer"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:border-[var(--accent-gold)] hover:text-[var(--accent-seal)] cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span>Xóa</span>
@@ -680,16 +680,16 @@ export function BrandSettingsPanel() {
           <div
             className={`mt-4 overflow-hidden rounded-xl border ${
               draft.theme_mode === 'dark'
-                ? 'border-[#2C313D] bg-[#0F1115] text-[#F3F4F6]'
-                : 'border-[#E5E0D8] bg-[#FAF9F6] text-[#1C1917]'
+                ? 'border-[#283548] bg-[#0B1120] text-[#F8FAFC]'
+                : 'border-[#E5DFD3] bg-[#FAF8F5] text-[#0F172A]'
             }`}
           >
             {/* Preview TopNav */}
             <div
               className={`flex items-center justify-between border-b px-4 py-2.5 ${
                 draft.theme_mode === 'dark'
-                  ? 'border-[#2C313D] bg-[#171A21]'
-                  : 'border-[#E5E0D8] bg-white'
+                  ? 'border-[#283548] bg-[#111827]'
+                  : 'border-[#E5DFD3] bg-white'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -744,7 +744,7 @@ export function BrandSettingsPanel() {
             {/* Preview Footer */}
             <div
               className={`border-t px-4 py-2.5 text-center text-[11px] opacity-75 ${
-                draft.theme_mode === 'dark' ? 'border-[#2C313D]' : 'border-[#E5E0D8]'
+                draft.theme_mode === 'dark' ? 'border-[#283548]' : 'border-[#E5DFD3]'
               }`}
             >
               {draft.footer_text || DEFAULT_SITE_SETTINGS.footer_text}

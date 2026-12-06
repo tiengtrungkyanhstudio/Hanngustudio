@@ -190,7 +190,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcement_enabled: false,
   announcement_text: '',
   theme_mode: 'light',
-  primary_color: '#B91C1C',
+  primary_color: '#0F294A',
   footer_text: 'Trang web được tạo bởi Trương Đức Kỳ Anh (张德棋英)',
   zalo_url: null,
   facebook_url: null,

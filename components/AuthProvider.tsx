@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { User } from '@supabase/supabase-js';
 import { getBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import { sanitizeMediaUrl, type Profile } from '@/lib/types';
+import { ADMIN_EMAIL } from '@/lib/validation';
 
 function extractUserAvatar(currentUser: User): string | null {
   const meta = (currentUser.user_metadata ?? {}) as Record<string, unknown>;
@@ -57,6 +58,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const avatarUrl = extractUserAvatar(currentUser);
     const metaName = extractUserDisplayName(currentUser);
+    const isAdminEmail =
+      (currentUser.email ?? '').trim().toLowerCase() === ADMIN_EMAIL;
 
     const supabase = getBrowserSupabaseClient();
     if (!supabase) {
@@ -75,10 +78,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         id: data.id,
         email: data.email ?? currentUser.email ?? null,
         full_name:
-          (typeof data.full_name === 'string' && data.full_name.trim() ? data.full_name.trim() : null) ??
-          metaName,
+          (typeof data.full_name === 'string' && data.full_name.trim()
+            ? data.full_name.trim()
+            : null) ?? metaName,
         avatar_url: avatarUrl,
-        role: data.role === 'admin' ? 'admin' : 'student',
+        role: data.role === 'admin' || isAdminEmail ? 'admin' : 'student',
       });
       return;
     }
@@ -89,7 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: currentUser.email ?? null,
       full_name: metaName,
       avatar_url: avatarUrl,
-      role: 'student',
+      role: isAdminEmail ? 'admin' : 'student',
     });
   }, []);
 

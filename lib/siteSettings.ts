@@ -10,12 +10,20 @@ export const SITE_SETTINGS_STORAGE_KEY = 'han_ngu_site_settings_v1';
 export function sanitizeHexColor(raw: unknown): string {
   if (typeof raw !== 'string') return DEFAULT_SITE_SETTINGS.primary_color;
   const trimmed = raw.trim();
-  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed;
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    if (trimmed.toLowerCase() === '#b91c1c') {
+      return DEFAULT_SITE_SETTINGS.primary_color;
+    }
+    return trimmed;
+  }
   return DEFAULT_SITE_SETTINGS.primary_color;
 }
 
 export function darkenHexColor(hex: string, amount = 0.16): string {
   const valid = sanitizeHexColor(hex);
+  if (valid.toLowerCase() === '#0f294a') {
+    return '#1E3A8A';
+  }
   const num = Number.parseInt(valid.slice(1), 16);
   const r = Math.max(0, Math.round(((num >> 16) & 0xff) * (1 - amount)));
   const g = Math.max(0, Math.round(((num >> 8) & 0xff) * (1 - amount)));

@@ -93,11 +93,12 @@ export function LessonExplorer({
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       {/* Hero Section */}
-      <section className="mb-8 grid grid-cols-1 items-stretch overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:grid-cols-12">
+      <section className="mb-8 grid grid-cols-1 items-stretch overflow-hidden rounded-2xl border border-[var(--accent-gold)]/40 bg-[var(--bg-surface)] shadow-2xs lg:grid-cols-12">
         <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7">
           <div>
-            <p className="text-xs font-medium tracking-wide text-[var(--text-muted)]">
-              Chương trình Hán ngữ tiêu chuẩn HSK 3.0 (Cấp 1 – Cấp 9)
+            <p className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-gold)]/45 bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold tracking-wide text-[#B45309] dark:text-[#FBBF24]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-gold)]" aria-hidden="true" />
+              <span>Chương trình Hán ngữ tiêu chuẩn HSK 3.0 (Cấp 1 – Cấp 9)</span>
             </p>
             <h1 className="font-display mt-3 text-balance text-3xl font-bold tracking-tight text-[var(--text-ink)] sm:text-4xl">
               {settings.hero_slogan}
@@ -111,16 +112,16 @@ export function LessonExplorer({
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a
               href="#danh-sach-bai-hoc"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--accent-seal)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)]"
             >
               <span>Xem bài học công khai</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 text-[#FDE68A]" />
             </a>
             <Link
               href="/tai-lieu"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)]"
             >
-              <FileAudio className="h-4 w-4 text-[var(--accent-seal)]" />
+              <FileAudio className="h-4 w-4 text-[#B45309] dark:text-[#FBBF24]" />
               <span>Kho tài liệu học viên</span>
             </Link>
           </div>
@@ -288,8 +289,8 @@ export function LessonExplorer({
                   onClick={() => setActiveLessonId(lesson.id)}
                   className={`group rounded-xl border bg-[var(--bg-surface)] p-5 transition-colors cursor-pointer ${
                     isSelected
-                      ? 'border-[var(--accent-seal)] ring-1 ring-[var(--accent-seal)]/25'
-                      : 'border-[var(--border-hairline)] hover:border-[var(--text-muted)]/50'
+                      ? 'border-[var(--accent-seal)] ring-1 ring-[var(--accent-gold)]/55'
+                      : 'border-[var(--border-hairline)] hover:border-[var(--accent-gold)]/60'
                   }`}
                 >
                   {/* Unboxed inline metadata */}

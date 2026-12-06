@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
+import { ADMIN_EMAIL, validateDisplayName } from '@/lib/validation';
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -21,6 +22,14 @@ export default function SignUpPage() {
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    const cleanEmail = email.trim();
+    const isAdminEmail = cleanEmail.toLowerCase() === ADMIN_EMAIL;
+    const nameCheck = validateDisplayName(fullName, { isAdmin: isAdminEmail });
+    if (!nameCheck.valid) {
+      setErrorMessage(nameCheck.error || 'Tên hiển thị không hợp lệ.');
+      return;
+    }
+
     if (password.length < 6) {
       setErrorMessage('Mật khẩu phải có ít nhất 6 ký tự.');
       return;
@@ -34,8 +43,7 @@ export default function SignUpPage() {
 
     setSubmitting(true);
     try {
-      const cleanEmail = email.trim();
-      const cleanName = fullName.trim();
+      const cleanName = nameCheck.normalized;
 
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
@@ -58,7 +66,7 @@ export default function SignUpPage() {
             id: data.user.id,
             email: cleanEmail,
             full_name: cleanName,
-            role: 'student',
+            role: isAdminEmail ? 'admin' : 'student',
           },
           { onConflict: 'id', ignoreDuplicates: true }
         );

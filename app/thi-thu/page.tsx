@@ -350,7 +350,7 @@ export default function MockExamPage() {
   );
 
   const neutralCtaClass =
-    'bg-[#1C1917] text-white hover:bg-[#1C1917]/90 dark:bg-[#F3F4F6] dark:text-[#0F1115] dark:hover:bg-[#E5E7EB]';
+    'border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] text-white hover:bg-[var(--accent-seal-hover)]';
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">

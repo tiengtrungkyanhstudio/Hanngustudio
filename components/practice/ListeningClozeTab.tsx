@@ -124,7 +124,7 @@ export function ListeningClozeTab({
   };
 
   const neutralCtaClass =
-    'bg-[#1C1917] text-white hover:bg-[#1C1917]/90 dark:bg-[#F3F4F6] dark:text-[#0F1115] dark:hover:bg-[#E5E7EB]';
+    'border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] text-white hover:bg-[var(--accent-seal-hover)]';
   const correctBannerClass =
     'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF]/35 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]';
   const wrongBannerClass =

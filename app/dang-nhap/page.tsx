@@ -7,6 +7,7 @@ import { Phone, ShieldCheck } from 'lucide-react';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { getPublicDisplayName, isAdminUser } from '@/lib/validation';
 
 function GoogleGlyph() {
   return (
@@ -262,18 +263,18 @@ export default function SignInPage() {
         </p>
 
         {user && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-gold)]/45 bg-[var(--bg-canvas)] p-3 text-xs">
             <span className="text-[var(--text-ink)]">
               Đã đăng nhập:{' '}
-              <strong>{profile?.full_name || user.email || user.phone}</strong>
+              <strong>{getPublicDisplayName(profile, user)}</strong>
             </span>
             <div className="flex items-center gap-2">
-              {profile?.role === 'admin' && (
+              {isAdminUser(profile, user) && (
                 <Link
                   href="/admin"
                   className="inline-flex items-center gap-1 font-semibold text-[var(--accent-seal)] hover:underline"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#B45309] dark:text-[#FBBF24]" />
                   <span>Trang Quản trị</span>
                 </Link>
               )}

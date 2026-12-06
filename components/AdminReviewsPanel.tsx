@@ -71,6 +71,7 @@ create policy "Admins can update or delete reviews"
 
 export function AdminReviewsPanel() {
   const [reviews, setReviews] = useState<SiteReview[]>([]);
+  const [emailByUserId, setEmailByUserId] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [missingTable, setMissingTable] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -113,6 +114,25 @@ export function AdminReviewsPanel() {
         .map((r) => normalizeSiteReview(r as Record<string, unknown>))
         .filter((item): item is SiteReview => item !== null);
       setReviews(parsed);
+
+      const userIds = Array.from(
+        new Set(parsed.map((r) => r.user_id).filter((id): id is string => Boolean(id)))
+      );
+      if (userIds.length > 0) {
+        const { data: profileRows } = await supabase
+          .from('profiles')
+          .select('id, email')
+          .in('id', userIds);
+        if (Array.isArray(profileRows)) {
+          const map: Record<string, string> = {};
+          for (const row of profileRows as Array<{ id: string; email: string | null }>) {
+            if (row.id && row.email) {
+              map[row.id] = row.email;
+            }
+          }
+          setEmailByUserId(map);
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -240,7 +260,7 @@ export function AdminReviewsPanel() {
           </div>
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
             <p className="text-xs text-[var(--text-muted)]">Điểm trung bình</p>
-            <p className="font-display font-mono-tabular mt-1 text-2xl font-bold text-[#D97706]">
+            <p className="font-display font-mono-tabular mt-1 text-2xl font-bold text-[#B45309] dark:text-[#D4AF37]">
               {avgRating} / 5.0
             </p>
           </div>
@@ -252,7 +272,7 @@ export function AdminReviewsPanel() {
             className={`mt-4 rounded-xl border p-3 text-xs font-medium ${
               notice.type === 'success'
                 ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF]/35 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]'
-                : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444]/35 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]'
+                : 'border-rose-500/35 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
             }`}
           >
             {notice.text}
@@ -301,6 +321,7 @@ export function AdminReviewsPanel() {
                 {reviews.map((rev) => {
                   const isBusy = busyId === rev.id;
                   const isConfirming = confirmDeleteId === rev.id;
+                  const fullEmail = rev.user_id ? emailByUserId[rev.user_id] : undefined;
                   return (
                     <li
                       key={rev.id}
@@ -311,6 +332,11 @@ export function AdminReviewsPanel() {
                           <span className="font-semibold text-[var(--text-ink)]">
                             {rev.reviewer_name}
                           </span>
+                          {fullEmail && (
+                            <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-ink)]">
+                              {fullEmail}
+                            </span>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span className="inline-flex items-center gap-0.5">
                             {[1, 2, 3, 4, 5].map((s) => (
@@ -318,7 +344,7 @@ export function AdminReviewsPanel() {
                                 key={s}
                                 className={`h-3.5 w-3.5 ${
                                   s <= rev.rating
-                                    ? 'fill-[#D97706] text-[#D97706]'
+                                    ? 'fill-[#D4AF37] text-[#B45309] dark:text-[#D4AF37]'
                                     : 'text-[var(--text-muted)]/30'
                                 }`}
                               />
@@ -361,7 +387,7 @@ export function AdminReviewsPanel() {
                             </>
                           ) : (
                             <>
-                              <Pin className="h-3.5 w-3.5 text-[var(--accent-seal)]" />
+                              <Pin className="h-3.5 w-3.5 text-[#B45309] dark:text-[#D4AF37]" />
                               <span>Ghim trang chủ</span>
                             </>
                           )}
@@ -373,7 +399,7 @@ export function AdminReviewsPanel() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleDeleteReview(rev)}
-                              className="min-h-[38px] rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#991B1B] cursor-pointer"
+                              className="min-h-[38px] rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 cursor-pointer"
                             >
                               Xác nhận xóa
                             </button>
@@ -392,7 +418,7 @@ export function AdminReviewsPanel() {
                             disabled={isBusy}
                             onClick={() => setConfirmDeleteId(rev.id)}
                             aria-label={`Xóa bình luận của ${rev.reviewer_name}`}
-                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FEF2F2] dark:text-[#FCA5A5] dark:hover:bg-[#991B1B]/20 cursor-pointer"
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Xóa</span>

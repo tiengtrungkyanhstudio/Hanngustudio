@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node dev.js",
+    "dev": "node next-server.mjs dev",
     "build": "next build",
     "start": "node next-server.mjs start",
     "clean": "rm -rf .next dist out",

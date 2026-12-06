@@ -6,6 +6,7 @@ import type { SiteReview } from '@/lib/types';
 import { ReviewModal } from '@/components/ReviewModal';
 import { useAuth } from '@/components/AuthProvider';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
+import { isAdminUser, sanitizePublicAuthorName } from '@/lib/validation';
 
 interface ReviewsSectionProps {
   initialReviews: SiteReview[];
@@ -25,7 +26,7 @@ function formatReviewDate(iso: string): string {
 
 export function ReviewsSection({ initialReviews }: ReviewsSectionProps) {
   const { user, profile } = useAuth();
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = isAdminUser(profile, user);
 
   const [reviews, setReviews] = useState<SiteReview[]>(initialReviews);
   const [modalOpen, setModalOpen] = useState(false);
@@ -109,7 +110,7 @@ export function ReviewsSection({ initialReviews }: ReviewsSectionProps) {
                             key={s}
                             className={`h-4 w-4 ${
                               s <= rev.rating
-                                ? 'fill-[#D97706] text-[#D97706]'
+                                ? 'fill-[#D4AF37] text-[#B45309] dark:text-[#D4AF37]'
                                 : 'text-[var(--text-muted)]/30'
                             }`}
                           />
@@ -127,7 +128,7 @@ export function ReviewsSection({ initialReviews }: ReviewsSectionProps) {
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--text-muted)]">
                     <span className="font-semibold text-[var(--text-ink)] truncate">
-                      {rev.reviewer_name}
+                      {sanitizePublicAuthorName(rev.reviewer_name)}
                     </span>
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -141,7 +142,7 @@ export function ReviewsSection({ initialReviews }: ReviewsSectionProps) {
                               type="button"
                               disabled={deletingId === rev.id}
                               onClick={() => void handleDeleteOwnReview(rev)}
-                              className="rounded bg-[#B91C1C] px-2 py-0.5 text-[11px] font-semibold text-white cursor-pointer"
+                              className="rounded bg-rose-700 px-2 py-0.5 text-[11px] font-semibold text-white cursor-pointer"
                             >
                               Xóa
                             </button>
@@ -159,7 +160,7 @@ export function ReviewsSection({ initialReviews }: ReviewsSectionProps) {
                             onClick={() => setConfirmDeleteId(rev.id)}
                             title="Xóa đánh giá"
                             aria-label="Xóa đánh giá"
-                            className="flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] hover:text-[#B91C1C] cursor-pointer"
+                            className="flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

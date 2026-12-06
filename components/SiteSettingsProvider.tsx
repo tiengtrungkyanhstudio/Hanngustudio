@@ -34,7 +34,7 @@ export const SITE_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS public.site_setting
   announcement_enabled boolean NOT NULL DEFAULT false,
   announcement_text text NOT NULL DEFAULT '',
   theme_mode text NOT NULL DEFAULT 'light',
-  primary_color text NOT NULL DEFAULT '#B91C1C',
+  primary_color text NOT NULL DEFAULT '#0F294A',
   footer_text text NOT NULL DEFAULT 'Trang web được tạo bởi Trương Đức Kỳ Anh (张德棋英)',
   zalo_url text,
   facebook_url text,

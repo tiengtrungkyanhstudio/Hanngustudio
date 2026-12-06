@@ -2,24 +2,28 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #FAF9F6;
+  --bg-canvas: #FAF8F5;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F3F1EC;
-  --border-hairline: #E5E0D8;
-  --text-ink: #1C1917;
-  --text-muted: #57534E;
-  --accent-seal: #B91C1C;
-  --accent-seal-hover: #991B1B;
+  --bg-subtle: #F3EFE6;
+  --border-hairline: #E5DFD3;
+  --text-ink: #0F172A;
+  --text-muted: #475569;
+  --accent-seal: #0F294A;
+  --accent-seal-hover: #1E3A8A;
+  --accent-gold: #D4AF37;
+  --accent-gold-deep: #B45309;
   --accent-jade: #0F766E;
 }
 
 .dark {
-  --bg-canvas: #0F1115;
-  --bg-surface: #171A21;
-  --bg-subtle: #20242D;
-  --border-hairline: #2C313D;
-  --text-ink: #F3F4F6;
-  --text-muted: #9CA3AF;
+  --bg-canvas: #0B1120;
+  --bg-surface: #111827;
+  --bg-subtle: #1E293B;
+  --border-hairline: #283548;
+  --text-ink: #F8FAFC;
+  --text-muted: #94A3B8;
+  --accent-gold: #D4AF37;
+  --accent-gold-deep: #F59E0B;
   --accent-jade: #2DD4BF;
 }
 
@@ -39,7 +43,6 @@
     background-color: var(--bg-canvas);
     color: var(--text-ink);
     overflow-x: clip;
-    -webkit-overflow-scrolling: touch;
   }
 }
 

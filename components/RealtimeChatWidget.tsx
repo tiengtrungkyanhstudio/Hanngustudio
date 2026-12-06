@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   Copy,
+  Lock,
+  LogIn,
   MessageCircle,
   Pin,
   PinOff,
@@ -13,10 +16,19 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { QuickSignInModal } from '@/components/QuickSignInModal';
+import { ProfileModal } from '@/components/ProfileModal';
 import { getBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import { normalizeChatMessage, type ChatMessage } from '@/lib/types';
+import {
+  checkProhibitedContent,
+  getPublicDisplayName,
+  isAdminUser,
+  sanitizePublicAuthorName,
+} from '@/lib/validation';
 
 export const CHAT_DISPLAY_NAME_KEY = 'hanngu_chat_display_name_v1';
+const MAX_CHAT_LENGTH = 500;
 
 const CHAT_SETUP_SQL = `CREATE TABLE IF NOT EXISTS public.chat_messages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -35,8 +47,9 @@ ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Anyone can read chat messages"
   ON public.chat_messages FOR SELECT USING (true);
 
-CREATE POLICY "Anyone can send chat messages"
-  ON public.chat_messages FOR INSERT WITH CHECK (length(trim(message)) > 0);
+CREATE POLICY "Authenticated users can send chat messages"
+  ON public.chat_messages FOR INSERT
+  WITH CHECK (auth.uid() IS NOT NULL AND length(trim(message)) > 0 AND length(trim(message)) <= 500);
 
 CREATE POLICY "Owners can delete own chat messages"
   ON public.chat_messages FOR DELETE USING (auth.uid() = user_id);
@@ -60,24 +73,30 @@ function formatMsgTime(iso: string): string {
 
 export function RealtimeChatWidget() {
   const { user, profile } = useAuth();
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = isAdminUser(profile, user);
 
+  const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [quickSignInOpen, setQuickSignInOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [missingTable, setMissingTable] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const [displayName, setDisplayName] = useState('');
-  const [editingName, setEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState('');
   const [draftMsg, setDraftMsg] = useState('');
   const [sending, setSending] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
 
-  const listEndRef = useRef<HTMLDivElement | null>(null);
+  const messagesBoxRef = useRef<HTMLDivElement | null>(null);
   const isOpenRef = useRef(isOpen);
+
+  const publicName = user ? getPublicDisplayName(profile, user) : '';
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -85,29 +104,6 @@ export function RealtimeChatWidget() {
       setUnreadCount(0);
     }
   }, [isOpen]);
-
-  useEffect(() => {
-    if (user) {
-      const authName =
-        profile?.full_name?.trim() ||
-        user.email?.split('@')[0]?.trim() ||
-        user.phone ||
-        'Học viên';
-      setDisplayName(authName);
-      setEditingName(false);
-      return;
-    }
-    try {
-      const saved = window.localStorage.getItem(CHAT_DISPLAY_NAME_KEY);
-      if (saved && saved.trim()) {
-        setDisplayName(saved.trim());
-      } else {
-        setDisplayName('');
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, [user, profile?.full_name]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -193,39 +189,40 @@ export function RealtimeChatWidget() {
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      listEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (isOpen && messagesBoxRef.current) {
+      messagesBoxRef.current.scrollTop = messagesBoxRef.current.scrollHeight;
     }
   }, [messages.length, isOpen]);
-
-  const handleSaveName = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = nameDraft.trim();
-    if (!trimmed) return;
-    setDisplayName(trimmed);
-    setEditingName(false);
-    try {
-      window.localStorage.setItem(CHAT_DISPLAY_NAME_KEY, trimmed);
-    } catch {
-      // Ignore storage errors
-    }
-  };
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorText(null);
+
+    if (!user) {
+      setQuickSignInOpen(true);
+      return;
+    }
+
     const trimmedMsg = draftMsg.trim();
     if (!trimmedMsg) return;
 
-    const effectiveName = isAdmin
-      ? displayName || profile?.full_name || 'Quản trị viên'
-      : displayName.trim();
-
-    if (!effectiveName) {
-      setEditingName(true);
-      setErrorText('Vui lòng nhập tên hiển thị trước khi gửi tin nhắn.');
+    if (trimmedMsg.length > MAX_CHAT_LENGTH) {
+      setErrorText(`Tin nhắn không được vượt quá ${MAX_CHAT_LENGTH} ký tự.`);
       return;
     }
+
+    const moderation = checkProhibitedContent(trimmedMsg);
+    if (!moderation.ok) {
+      setErrorText(
+        moderation.reason ||
+          'Tin nhắn chứa ngôn từ không phù hợp và đã bị chặn.'
+      );
+      return;
+    }
+
+    const effectiveName = isAdmin
+      ? profile?.full_name?.trim() || 'Quản trị viên'
+      : getPublicDisplayName(profile, user);
 
     const supabase = getBrowserSupabaseClient();
     if (!supabase) return;
@@ -327,42 +324,66 @@ export function RealtimeChatWidget() {
 
   const pinnedMessages = messages.filter((m) => m.is_pinned);
 
-  return (
+  const widgetContent = (
     <>
-      {/* Collapsed Compact Bubble (Bottom-Left so it never obscures bottom-right exercise action buttons) */}
-      {!isOpen && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          aria-label="Mở khung chat thảo luận trực tiếp"
-          className="fixed bottom-3 left-3 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--accent-seal)] px-3.5 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-[1.03] hover:bg-[var(--accent-seal-hover)] sm:bottom-5 sm:left-5 sm:h-12 sm:px-4 cursor-pointer"
-        >
-          <MessageCircle className="h-4 w-4 shrink-0" />
-          <span className="hidden sm:inline">Thảo luận</span>
-          {unreadCount > 0 && (
-            <span className="font-mono-tabular inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white px-1 text-[10px] font-bold text-[var(--accent-seal)]">
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
-          )}
-        </button>
-      )}
+      {/* Fixed Floating Toggle Button (Bottom-Right, Outermost Layer document.body, zIndex 9999) */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-expanded={isOpen}
+        aria-controls="hanngu-realtime-chat-panel"
+        aria-label={isOpen ? 'Đóng khung chat thảo luận trực tiếp' : 'Mở khung chat thảo luận trực tiếp'}
+        style={{
+          position: 'fixed',
+          bottom: '24px',
+          right: '24px',
+          top: 'auto',
+          left: 'auto',
+          zIndex: 9999,
+          backgroundColor: '#0F294A',
+          color: '#FFFFFF',
+          borderColor: '#D4AF37',
+        }}
+        className="fixed bottom-6 right-6 top-auto left-auto z-[9999] inline-flex h-12 items-center gap-2 rounded-full border border-[#D4AF37] bg-[#0F294A] px-4 text-sm font-semibold text-white shadow-xl transition-transform hover:scale-[1.03] hover:bg-[#1E3A8A] active:scale-[0.98] touch-manipulation cursor-pointer select-none"
+      >
+        {isOpen ? (
+          <X className="h-4 w-4 text-white shrink-0" />
+        ) : (
+          <MessageCircle className="h-4 w-4 text-white shrink-0" />
+        )}
+        <span className="text-white">{isOpen ? 'Đóng' : 'Thảo luận'}</span>
+        {!isOpen && unreadCount > 0 && (
+          <span className="font-mono-tabular inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#D4AF37] px-1 text-[10px] font-bold text-[#0F294A]">
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
+      </button>
 
-      {/* Expanded Realtime Chat Drawer */}
+      {/* Expanded Realtime Chat Window (Outermost Layer fixed bottom-20 right-4/right-6 z-[9999], no overflow-hidden) */}
       {isOpen && (
         <aside
+          id="hanngu-realtime-chat-panel"
+          role="dialog"
           aria-label="Khung chat thảo luận trực tiếp"
-          className="fixed bottom-3 left-3 right-3 z-50 flex max-h-[76dvh] flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl sm:bottom-5 sm:left-5 sm:right-auto sm:w-[390px]"
+          style={{
+            position: 'fixed',
+            bottom: '80px',
+            top: 'auto',
+            left: 'auto',
+            zIndex: 9999,
+          }}
+          className="fixed bottom-20 right-4 top-auto left-auto z-[9999] flex w-[calc(100vw-32px)] max-h-[min(520px,calc(100dvh-6.5rem))] flex-col rounded-2xl border border-[#D4AF37] bg-[var(--bg-surface)] shadow-2xl sm:right-6 sm:w-[390px]"
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3">
+          <div className="flex items-center justify-between gap-2 rounded-t-2xl border-b border-[#D4AF37]/40 bg-[#0F294A] px-4 py-3 text-white">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <MessageCircle className="h-4 w-4 text-[var(--accent-seal)] shrink-0" />
-                <h2 className="font-display text-sm font-bold text-[var(--text-ink)] truncate">
+                <MessageCircle className="h-4 w-4 text-[#D4AF37] shrink-0" />
+                <h2 className="font-display text-sm font-bold text-white truncate">
                   Thảo luận trực tiếp
                 </h2>
               </div>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[11px] text-slate-200/90">
                 Kết nối học viên HSK theo thời gian thực
               </p>
             </div>
@@ -370,7 +391,7 @@ export function RealtimeChatWidget() {
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="Thu gọn khung chat"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-ink)] shrink-0 cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white hover:bg-white/20 shrink-0 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -378,13 +399,13 @@ export function RealtimeChatWidget() {
 
           {/* Pinned Messages Banner */}
           {pinnedMessages.length > 0 && (
-            <div className="border-b border-[var(--border-hairline)] bg-[#FEF2F2]/70 px-3.5 py-2 text-xs dark:bg-[#991B1B]/15">
+            <div className="border-b border-[#D4AF37]/35 bg-[#FAF8F5] px-3.5 py-2 text-xs dark:bg-[#0F294A]/40">
               {pinnedMessages.map((pm) => (
                 <div key={`pin-${pm.id}`} className="flex items-start justify-between gap-2 py-0.5">
                   <div className="min-w-0">
-                    <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-seal)]">
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#B45309] dark:text-[#D4AF37]">
                       <Pin className="h-3 w-3" />
-                      <span>Ghim · {pm.sender_name}:</span>
+                      <span>Ghim · {sanitizePublicAuthorName(pm.sender_name)}:</span>
                     </span>{' '}
                     <span className="text-[var(--text-ink)]">{pm.message}</span>
                   </div>
@@ -393,7 +414,7 @@ export function RealtimeChatWidget() {
                       type="button"
                       onClick={() => void handleTogglePin(pm)}
                       title="Bỏ ghim"
-                      className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-seal)] shrink-0 cursor-pointer"
+                      className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[#0F294A] dark:hover:text-[#D4AF37] shrink-0 cursor-pointer"
                     >
                       Bỏ ghim
                     </button>
@@ -404,11 +425,16 @@ export function RealtimeChatWidget() {
           )}
 
           {/* Messages List */}
-          <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5 text-sm">
+          <div
+            ref={messagesBoxRef}
+            className="min-h-[96px] flex-1 space-y-2.5 overflow-y-auto p-3.5 text-sm"
+          >
             {missingTable ? (
               <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs text-[var(--text-muted)]">
                 <p className="font-semibold text-[var(--text-ink)]">
-                  Chưa khởi tạo bảng <code className="font-mono">chat_messages</code> trên Supabase.
+                  {isAdmin
+                    ? 'Chưa khởi tạo bảng chat_messages trên Supabase.'
+                    : 'Phòng thảo luận đang sẵn sàng kết nối. Hãy đăng nhập bằng Gmail để tham gia.'}
                 </p>
                 {isAdmin && (
                   <>
@@ -439,144 +465,183 @@ export function RealtimeChatWidget() {
                 Chưa có tin nhắn nào. Hãy gửi lời chào đầu tiên!
               </p>
             ) : (
-              messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`rounded-xl border p-2.5 ${
-                    msg.is_admin
-                      ? 'border-[var(--accent-seal)]/35 bg-[var(--bg-canvas)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-[var(--text-ink)]">
-                        {msg.sender_name}
-                      </span>
-                      {msg.is_admin && (
-                        <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-seal)]">
-                          <ShieldCheck className="h-3 w-3" />
-                          <span>Quản trị viên</span>
+              messages.map((msg) => {
+                const safeSender = sanitizePublicAuthorName(msg.sender_name);
+                return (
+                  <div
+                    key={msg.id}
+                    className={`rounded-xl border p-2.5 ${
+                      msg.is_admin
+                        ? 'border-[#D4AF37]/55 bg-[#FAF8F5] dark:bg-[#0F294A]/35'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-[var(--text-ink)]">
+                          {safeSender}
                         </span>
-                      )}
-                      <span className="font-mono-tabular text-[var(--text-muted)]">
-                        · {formatMsgTime(msg.created_at)}
-                      </span>
-                    </div>
+                        {msg.is_admin && (
+                          <span className="inline-flex items-center gap-1 rounded border border-[#D4AF37]/60 bg-[#0F294A] px-1.5 py-0.5 text-[10px] font-semibold text-[#D4AF37]">
+                            <ShieldCheck className="h-3 w-3" />
+                            <span>Quản trị viên</span>
+                          </span>
+                        )}
+                        <span className="font-mono-tabular text-[var(--text-muted)]">
+                          · {formatMsgTime(msg.created_at)}
+                        </span>
+                      </div>
 
-                    {(isAdmin || (Boolean(user?.id) && Boolean(msg.user_id) && msg.user_id === user?.id)) && (
-                      <div className="flex items-center gap-1">
-                        {isAdmin && (
+                      {(isAdmin ||
+                        (Boolean(user?.id) &&
+                          Boolean(msg.user_id) &&
+                          msg.user_id === user?.id)) && (
+                        <div className="flex items-center gap-1">
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => void handleTogglePin(msg)}
+                              title={msg.is_pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
+                              aria-label={msg.is_pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
+                              className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[#B45309] dark:hover:text-[#D4AF37] cursor-pointer"
+                            >
+                              {msg.is_pinned ? (
+                                <PinOff className="h-3.5 w-3.5" />
+                              ) : (
+                                <Pin className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => void handleTogglePin(msg)}
-                            title={msg.is_pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
-                            aria-label={msg.is_pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
-                            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-seal)] cursor-pointer"
+                            onClick={() => void handleDeleteMessage(msg)}
+                            title="Xóa tin nhắn"
+                            aria-label="Xóa tin nhắn"
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 cursor-pointer"
                           >
-                            {msg.is_pinned ? (
-                              <PinOff className="h-3.5 w-3.5" />
-                            ) : (
-                              <Pin className="h-3.5 w-3.5" />
-                            )}
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteMessage(msg)}
-                          title="Xóa tin nhắn"
-                          aria-label="Xóa tin nhắn"
-                          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[#FEF2F2] hover:text-[#B91C1C] dark:hover:bg-[#991B1B]/20 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                        </div>
+                      )}
+                    </div>
 
-                  <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--text-ink)]">
-                    {msg.message}
-                  </p>
-                </div>
-              ))
+                    <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--text-ink)]">
+                      {msg.message}
+                    </p>
+                  </div>
+                );
+              })
             )}
-            <div ref={listEndRef} />
           </div>
 
-          {/* Footer: Display Name + Message Composer */}
-          {!missingTable && (
-            <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-2">
-              {errorText && (
-                <p className="text-[11px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
-                  {errorText}
-                </p>
-              )}
-
-              {!user && (editingName || !displayName) ? (
-                <form onSubmit={handleSaveName} className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    required
-                    maxLength={40}
-                    value={nameDraft}
-                    onChange={(e) => setNameDraft(e.target.value)}
-                    placeholder="Nhập tên hiển thị của bạn..."
-                    className="min-h-[38px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
-                  />
+          {/* Footer: Locked if guest, Composer (max 500 chars + filter) if authenticated */}
+          {(!user || !missingTable) && (
+            <div className="space-y-2 rounded-b-2xl border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+              {!user ? (
+                <div className="space-y-2.5 rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-3 text-center">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-medium text-[var(--text-ink)]">
+                    <Lock className="h-3.5 w-3.5 text-[#B45309] dark:text-[#D4AF37] shrink-0" />
+                    <span>Vui lòng đăng nhập bằng Gmail để tham gia thảo luận</span>
+                  </div>
                   <button
-                    type="submit"
-                    className="min-h-[38px] rounded-lg bg-[var(--accent-seal)] px-3 text-xs font-semibold text-white cursor-pointer"
+                    type="button"
+                    onClick={() => setQuickSignInOpen(true)}
+                    style={{
+                      backgroundColor: '#0F294A',
+                      color: '#FFFFFF',
+                      borderColor: '#D4AF37',
+                    }}
+                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E3A8A] cursor-pointer"
                   >
-                    Lưu tên
+                    <LogIn className="h-3.5 w-3.5 text-[#D4AF37]" />
+                    <span>Đăng nhập bằng Gmail</span>
                   </button>
-                </form>
-              ) : (
-                <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                  <span className="truncate">
-                    Đang chat với tên:{' '}
-                    <strong className="font-semibold text-[var(--text-ink)]">
-                      {displayName || 'Học viên'}
-                    </strong>
-                    {isAdmin && ' (Quản trị viên)'}
-                  </span>
-                  {!user && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNameDraft(displayName);
-                        setEditingName(true);
-                      }}
-                      className="font-semibold text-[var(--accent-seal)] hover:underline shrink-0 cursor-pointer"
-                    >
-                      Đổi tên
-                    </button>
-                  )}
                 </div>
-              )}
+              ) : (
+                <>
+                  {errorText && (
+                    <p
+                      role="alert"
+                      className="rounded-lg border border-rose-500/35 bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                    >
+                      {errorText}
+                    </p>
+                  )}
 
-              <form onSubmit={handleSendMessage} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={draftMsg}
-                  onChange={(e) => setDraftMsg(e.target.value)}
-                  maxLength={400}
-                  placeholder="Nhập câu hỏi hoặc lời chào..."
-                  aria-label="Nội dung tin nhắn chat"
-                  className="min-h-[42px] flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
-                />
-                <button
-                  type="submit"
-                  disabled={sending || !draftMsg.trim()}
-                  aria-label="Gửi tin nhắn"
-                  className="flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-[var(--accent-seal)] text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:opacity-40 shrink-0 cursor-pointer"
-                >
-                  <Send className="h-4 w-4" />
-                </button>
-              </form>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                    <span className="truncate">
+                      Đang chat với tên:{' '}
+                      <strong className="font-semibold text-[var(--text-ink)]">
+                        {publicName}
+                      </strong>
+                      {isAdmin && (
+                        <span className="ml-1 font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                          (Quản trị viên)
+                        </span>
+                      )}
+                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono-tabular">
+                        {draftMsg.length}/{MAX_CHAT_LENGTH}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setProfileModalOpen(true)}
+                        className="font-semibold text-[#0F294A] hover:underline dark:text-[#D4AF37] cursor-pointer"
+                      >
+                        Đổi tên
+                      </button>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={draftMsg}
+                      onChange={(e) => {
+                        setDraftMsg(e.target.value);
+                        if (errorText) setErrorText(null);
+                      }}
+                      maxLength={MAX_CHAT_LENGTH}
+                      placeholder="Nhập câu hỏi hoặc lời chào (tối đa 500 ký tự)..."
+                      aria-label="Nội dung tin nhắn chat"
+                      className="min-h-[42px] flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={sending || !draftMsg.trim()}
+                      aria-label="Gửi tin nhắn"
+                      style={{
+                        backgroundColor: '#0F294A',
+                        color: '#FFFFFF',
+                        borderColor: '#D4AF37',
+                      }}
+                      className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] text-white transition-colors hover:bg-[#1E3A8A] disabled:opacity-40 shrink-0 cursor-pointer"
+                    >
+                      <Send className="h-4 w-4 text-[#D4AF37]" />
+                    </button>
+                  </form>
+                </>
+              )}
             </div>
           )}
         </aside>
       )}
+
+      <QuickSignInModal
+        open={quickSignInOpen}
+        onClose={() => setQuickSignInOpen(false)}
+      />
+      <ProfileModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+      />
     </>
   );
+
+  if (!mounted || typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(widgetContent, document.body);
 }

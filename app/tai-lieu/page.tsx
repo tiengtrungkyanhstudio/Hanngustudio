@@ -356,7 +356,7 @@ export default function DocumentsPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       download
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1C1917]/90 dark:bg-[#F3F4F6] dark:text-[#0F1115] dark:hover:bg-[#E5E7EB]"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)]"
                     >
                       <Download className="h-4 w-4" />
                       <span>Tải xuống tài liệu ({activeDoc.file_type.toUpperCase()})</span>

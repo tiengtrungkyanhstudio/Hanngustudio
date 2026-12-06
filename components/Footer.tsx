@@ -130,7 +130,7 @@ export function Footer() {
             </span>
 
             <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-ink)]">
-              <Eye className="h-3.5 w-3.5 text-[var(--accent-seal)]" />
+              <Eye className="h-3.5 w-3.5 text-[#B45309] dark:text-[#FBBF24]" />
               <span>
                 Tổng lượt truy cập:{' '}
                 <strong className="font-mono-tabular">
@@ -146,7 +146,7 @@ export function Footer() {
             <button
               type="button"
               onClick={() => setReviewModalOpen(true)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:border-[var(--accent-gold)] hover:bg-[var(--bg-subtle)] cursor-pointer"
             >
               <MessageSquarePlus className="h-3.5 w-3.5 text-[var(--accent-seal)]" />
               <span>Đánh giá & Góp ý</span>

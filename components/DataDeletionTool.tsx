@@ -109,7 +109,7 @@ export function DataDeletionTool({ siteName }: { siteName: string }) {
               <button
                 type="button"
                 onClick={handleClearBrowserData}
-                className="min-h-[40px] rounded-lg bg-[#B91C1C] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                className="min-h-[40px] rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-seal-hover)] cursor-pointer"
               >
                 Xác nhận xóa
               </button>
@@ -125,7 +125,7 @@ export function DataDeletionTool({ siteName }: { siteName: string }) {
             <button
               type="button"
               onClick={() => setConfirmClearLocal(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:border-[#B91C1C]/40 hover:text-[#B91C1C] dark:hover:text-[#FCA5A5] whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:border-[var(--accent-gold)] hover:text-[var(--accent-seal)] whitespace-nowrap cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Xóa dữ liệu trình duyệt</span>
@@ -181,7 +181,7 @@ export function DataDeletionTool({ siteName }: { siteName: string }) {
                     type="button"
                     disabled={clearingProfile}
                     onClick={() => void handleClearProfileAndSignOut()}
-                    className="min-h-[40px] rounded-lg bg-[#B91C1C] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                    className="min-h-[40px] rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-seal-hover)] cursor-pointer disabled:opacity-50"
                   >
                     {clearingProfile ? 'Đang xử lý...' : 'Xác nhận gỡ & đăng xuất'}
                   </button>

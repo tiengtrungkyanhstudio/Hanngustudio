@@ -148,7 +148,7 @@ export function FlashcardTab({ vocabList, lessonLabel, playbackSpeed }: Flashcar
   );
 
   const neutralCtaClass =
-    'bg-[#1C1917] text-white hover:bg-[#1C1917]/90 dark:bg-[#F3F4F6] dark:text-[#0F1115] dark:hover:bg-[#E5E7EB]';
+    'border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] text-white hover:bg-[var(--accent-seal-hover)]';
 
   return (
     <div className="space-y-4">
