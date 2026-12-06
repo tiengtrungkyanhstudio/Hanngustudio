@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Eye, MessageSquarePlus } from 'lucide-react';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 import { getBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
@@ -155,6 +156,36 @@ export function Footer() {
           <p className="text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
             {settings.footer_text}
           </p>
+
+          <nav
+            aria-label="Thông tin pháp lý"
+            className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-[var(--text-muted)] sm:text-xs"
+          >
+            <Link
+              href="/chinh-sach-bao-mat"
+              className="whitespace-nowrap transition-colors hover:text-[var(--text-ink)] hover:underline"
+            >
+              Chính sách bảo mật
+            </Link>
+            <span aria-hidden="true" className="text-[var(--border-hairline)]">
+              ·
+            </span>
+            <Link
+              href="/dieu-khoan-su-dung"
+              className="whitespace-nowrap transition-colors hover:text-[var(--text-ink)] hover:underline"
+            >
+              Điều khoản sử dụng
+            </Link>
+            <span aria-hidden="true" className="text-[var(--border-hairline)]">
+              ·
+            </span>
+            <Link
+              href="/xoa-du-lieu"
+              className="whitespace-nowrap transition-colors hover:text-[var(--text-ink)] hover:underline"
+            >
+              Hướng dẫn xóa dữ liệu
+            </Link>
+          </nav>
         </div>
       </footer>
 
