@@ -114,7 +114,7 @@ function buildExamQuestions(pool: VocabItem[], totalCount: QuestionCountOption):
 
   for (let i = part1Count; i < part1Count + part2Count; i += 1) {
     const item = drawn[i];
-    const variant: 'meaning' | 'hanzi' = i % 2 === 0 ? 'meaning' : 'hanzi';
+    const variant: 'meaning' | 'hanzi' = Math.random() < 0.5 ? 'meaning' : 'hanzi';
     if (variant === 'meaning') {
       const correct = item.meaning.trim() || item.pinyin;
       const distractors = shuffleArray(allMeanings.filter((m) => m !== correct)).slice(0, 3);
@@ -287,11 +287,7 @@ export default function MockExamPage() {
   };
 
   const handleGenerateNewExam = () => {
-    if (vocabPool.length === 0) {
-      void handleStartExam();
-      return;
-    }
-    startExamWithPool(vocabPool);
+    void handleStartExam();
   };
 
   const evaluation = useMemo(() => {
