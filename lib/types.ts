@@ -15,6 +15,7 @@ export interface Lesson {
   content_markdown: string | null;
   vocab_list: VocabItem[] | null;
   is_published: boolean;
+  youtube_url?: string | null;
 }
 
 export type UserRole = 'student' | 'admin';
@@ -121,6 +122,50 @@ export function sanitizeMediaUrl(raw: unknown): string | undefined {
     return undefined;
   }
   return undefined;
+}
+
+export function extractYouTubeVideoId(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsed: URL;
+  try {
+    parsed = new URL(withProtocol);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  let candidateId: string | null = null;
+
+  if (host === 'youtu.be') {
+    const seg = parsed.pathname.split('/').filter(Boolean)[0] ?? '';
+    candidateId = seg;
+  } else if (
+    host === 'youtube.com' ||
+    host === 'm.youtube.com' ||
+    host === 'music.youtube.com' ||
+    host === 'youtube-nocookie.com'
+  ) {
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    if (segments[0] === 'shorts' || segments[0] === 'embed' || segments[0] === 'live' || segments[0] === 'v') {
+      candidateId = segments[1] ?? '';
+    } else if (parsed.searchParams.get('v')) {
+      candidateId = parsed.searchParams.get('v');
+    }
+  } else {
+    return null;
+  }
+
+  if (!candidateId) return null;
+  const cleanId = candidateId.trim();
+  return /^[A-Za-z0-9_-]{11}$/.test(cleanId) ? cleanId : null;
 }
 
 export function normalizeVocabList(raw: unknown): VocabItem[] {

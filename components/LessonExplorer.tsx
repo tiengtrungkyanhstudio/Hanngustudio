@@ -2,9 +2,10 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BookOpen, FileAudio, Search } from 'lucide-react';
+import { ArrowRight, BookOpen, FileAudio, Search, Video } from 'lucide-react';
 import {
   HSK_LEVELS,
+  extractYouTubeVideoId,
   formatHskLabel,
   normalizeHskLevel,
   normalizeVocabList,
@@ -14,6 +15,7 @@ import {
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { VocabTable } from '@/components/VocabTable';
 import { PracticeArena } from '@/components/PracticeArena';
+import { YouTubeEmbed } from '@/components/YouTubeEmbed';
 import { useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 
@@ -297,8 +299,20 @@ export function LessonExplorer({
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono-tabular">{vocabCount} từ vựng</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Công khai</span>
+                    {extractYouTubeVideoId(lesson.youtube_url) ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1 font-medium text-[var(--text-ink)]">
+                          <Video className="h-3 w-3 text-[var(--accent-seal)]" />
+                          <span>Video</span>
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>Công khai</span>
+                      </>
+                    )}
                   </div>
 
                   <h3 className="font-display mt-2 text-lg font-semibold leading-snug text-[var(--text-ink)]">
@@ -364,6 +378,10 @@ export function LessonExplorer({
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
+
+              {activeLesson.youtube_url && (
+                <YouTubeEmbed url={activeLesson.youtube_url} title={activeLesson.title} />
+              )}
 
               <div>
                 <h3 className="mb-2 text-xs font-semibold tracking-wide text-[var(--text-muted)]">

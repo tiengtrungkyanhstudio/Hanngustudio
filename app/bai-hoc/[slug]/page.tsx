@@ -13,11 +13,27 @@ import {
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { VocabTable } from '@/components/VocabTable';
 import { PracticeArena } from '@/components/PracticeArena';
+import { YouTubeEmbed } from '@/components/YouTubeEmbed';
 
 export const dynamic = 'force-dynamic';
 
 interface LessonPageProps {
   params: Promise<{ slug: string }>;
+}
+
+const BASE_LESSON_COLUMNS =
+  'id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published';
+const FULL_LESSON_COLUMNS = `${BASE_LESSON_COLUMNS}, youtube_url`;
+
+function isMissingYoutubeColError(
+  err: { code?: string | null; message?: string | null; details?: string | null } | null | undefined
+): boolean {
+  if (!err) return false;
+  const text = `${err.message ?? ''} ${err.details ?? ''}`.toLowerCase();
+  if (err.code === '42703' || err.code === 'PGRST204') {
+    return !text || text.includes('youtube_url');
+  }
+  return text.includes('youtube_url');
 }
 
 async function getPublishedLessonBySlug(slug: string): Promise<Lesson | null> {
@@ -26,10 +42,21 @@ async function getPublishedLessonBySlug(slug: string): Promise<Lesson | null> {
 
   const { data, error } = await supabase
     .from('lessons')
-    .select('id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published')
+    .select(FULL_LESSON_COLUMNS)
     .eq('slug', slug)
     .eq('is_published', true)
     .maybeSingle();
+
+  if (error && isMissingYoutubeColError(error)) {
+    const fallbackRes = await supabase
+      .from('lessons')
+      .select(BASE_LESSON_COLUMNS)
+      .eq('slug', slug)
+      .eq('is_published', true)
+      .maybeSingle();
+    if (fallbackRes.error || !fallbackRes.data) return null;
+    return fallbackRes.data as Lesson;
+  }
 
   if (error || !data) return null;
   return data as Lesson;
@@ -150,8 +177,15 @@ export default async function LessonDetailPage({ params }: LessonPageProps) {
 
       {/* Responsive 1-Column Portrait / 2-Column Split View on Landscape & 7.6" Foldable */}
       <div className="split-view-grid">
-        {/* Left Column: Markdown Lecture Content */}
+        {/* Left Column: YouTube Video Player (if set) + Markdown Lecture Content */}
         <article className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
+          {lesson.youtube_url && (
+            <YouTubeEmbed
+              url={lesson.youtube_url}
+              title={lesson.title}
+              className="mb-6"
+            />
+          )}
           <h2 className="font-display mb-4 border-b border-[var(--border-hairline)] pb-3 text-lg font-semibold text-[var(--text-ink)]">
             Nội dung bài giảng
           </h2>

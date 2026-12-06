@@ -13,14 +13,17 @@ import {
   ShieldAlert,
   Trash2,
   Upload,
+  Video,
   Volume2,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { BrandSettingsPanel } from '@/components/BrandSettingsPanel';
+import { YouTubeEmbed } from '@/components/YouTubeEmbed';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
   HSK_LEVELS,
+  extractYouTubeVideoId,
   formatHskLabel,
   formatHskOptionLabel,
   normalizeHskLevel,
@@ -33,6 +36,21 @@ import {
 } from '@/lib/types';
 
 type AdminTab = 'content' | 'branding';
+
+const BASE_LESSON_COLUMNS =
+  'id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published';
+const FULL_LESSON_COLUMNS = `${BASE_LESSON_COLUMNS}, youtube_url`;
+
+function isMissingYoutubeColError(
+  err: { code?: string | null; message?: string | null; details?: string | null } | null | undefined
+): boolean {
+  if (!err) return false;
+  const text = `${err.message ?? ''} ${err.details ?? ''}`.toLowerCase();
+  if (err.code === '42703' || err.code === 'PGRST204') {
+    return !text || text.includes('youtube_url');
+  }
+  return text.includes('youtube_url');
+}
 
 function createEmptyVocabRow(): VocabItem {
   return { hanzi: '', pinyin: '', meaning: '' };
@@ -55,6 +73,8 @@ export default function AdminPage() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [hskLevel, setHskLevel] = useState<number>(1);
   const [summary, setSummary] = useState('');
+  const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [missingYoutubeCol, setMissingYoutubeCol] = useState(false);
   const [contentMarkdown, setContentMarkdown] = useState('');
   const [isPublished, setIsPublished] = useState(true);
   const [vocabList, setVocabList] = useState<VocabItem[]>([createEmptyVocabRow()]);
@@ -101,7 +121,7 @@ export default function AdminPage() {
       const [lessonsRes, docsRes] = await Promise.all([
         supabase
           .from('lessons')
-          .select('id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published')
+          .select(FULL_LESSON_COLUMNS)
           .order('hsk_level', { ascending: true })
           .order('title', { ascending: true })
           .limit(100),
@@ -113,9 +133,21 @@ export default function AdminPage() {
           .limit(50),
       ]);
 
-      if (!lessonsRes.error && lessonsRes.data) {
+      if (lessonsRes.error && isMissingYoutubeColError(lessonsRes.error)) {
+        setMissingYoutubeCol(true);
+        const fallbackLessons = await supabase
+          .from('lessons')
+          .select(BASE_LESSON_COLUMNS)
+          .order('hsk_level', { ascending: true })
+          .order('title', { ascending: true })
+          .limit(100);
+        if (!fallbackLessons.error && fallbackLessons.data) {
+          setRecentLessons(fallbackLessons.data as Lesson[]);
+        }
+      } else if (!lessonsRes.error && lessonsRes.data) {
         setRecentLessons(lessonsRes.data as Lesson[]);
       }
+
       if (!docsRes.error && docsRes.data) {
         setRecentDocs(docsRes.data as StudyDocument[]);
       }
@@ -131,6 +163,7 @@ export default function AdminPage() {
     setSlugTouched(false);
     setHskLevel(1);
     setSummary('');
+    setYoutubeUrl('');
     setContentMarkdown('');
     setIsPublished(true);
     setVocabList([createEmptyVocabRow()]);
@@ -314,6 +347,7 @@ export default function AdminPage() {
     const parsedLevel = normalizeHskLevel(lesson.hsk_level) ?? 1;
     setHskLevel(parsedLevel >= 1 && parsedLevel <= 9 ? parsedLevel : 1);
     setSummary(lesson.summary ?? '');
+    setYoutubeUrl(lesson.youtube_url ?? '');
     setContentMarkdown(lesson.content_markdown ?? '');
     setIsPublished(Boolean(lesson.is_published));
     const normalizedVocab = normalizeVocabList(lesson.vocab_list);
@@ -356,6 +390,8 @@ export default function AdminPage() {
 
       const importedSummary =
         typeof parsed.summary === 'string' ? parsed.summary : '';
+      const importedYoutubeUrl =
+        typeof parsed.youtube_url === 'string' ? parsed.youtube_url.trim() : '';
       const importedContent =
         typeof parsed.content === 'string'
           ? parsed.content
@@ -378,13 +414,14 @@ export default function AdminPage() {
       setSlugTouched(Boolean(typeof parsed.slug === 'string' && parsed.slug.trim()));
       setHskLevel(validLevel);
       setSummary(importedSummary);
+      setYoutubeUrl(importedYoutubeUrl);
       setContentMarkdown(importedContent);
       setIsPublished(importedPublished);
       setVocabList(importedVocab.length > 0 ? importedVocab : [createEmptyVocabRow()]);
 
       setLessonNotice({
         type: 'success',
-        text: `Đã nạp dữ liệu từ ${sourceLabel} (${importedVocab.length} từ vựng). Kiểm tra lại nội dung, gắn thêm ảnh/tiếng nếu cần rồi bấm Xuất bản.`,
+        text: `Đã nạp dữ liệu từ ${sourceLabel} (${importedVocab.length} từ vựng${importedYoutubeUrl ? ', có link YouTube' : ''}). Kiểm tra lại nội dung rồi bấm Lưu bài học.`,
       });
       return true;
     } catch {
@@ -439,9 +476,18 @@ export default function AdminPage() {
       })
       .filter((v) => v.hanzi || v.pinyin || v.meaning);
 
+    const trimmedYoutube = youtubeUrl.trim();
+    if (trimmedYoutube && !extractYouTubeVideoId(trimmedYoutube)) {
+      setLessonNotice({
+        type: 'error',
+        text: 'Link YouTube chưa đúng định dạng (hỗ trợ youtube.com/watch?v=..., youtu.be/..., youtube.com/shorts/...).',
+      });
+      return;
+    }
+
     setSavingLesson(true);
     try {
-      const payload = {
+      const basePayload = {
         slug: cleanSlug,
         title: title.trim(),
         hsk_level: hskLevel,
@@ -450,54 +496,102 @@ export default function AdminPage() {
         vocab_list: cleanedVocab,
         is_published: isPublished,
       };
+      const fullPayload = {
+        ...basePayload,
+        youtube_url: trimmedYoutube || null,
+      };
 
       if (editingLessonId) {
+        let savedData: Lesson | null = null;
+        let usedFallbackWithoutCol = false;
+
         const { data, error } = await supabase
           .from('lessons')
-          .update(payload)
+          .update(fullPayload)
           .eq('id', editingLessonId)
-          .select('id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published')
+          .select(FULL_LESSON_COLUMNS)
           .single();
 
-        if (error) {
+        if (error && isMissingYoutubeColError(error)) {
+          setMissingYoutubeCol(true);
+          usedFallbackWithoutCol = true;
+          const fallbackRes = await supabase
+            .from('lessons')
+            .update(basePayload)
+            .eq('id', editingLessonId)
+            .select(BASE_LESSON_COLUMNS)
+            .single();
+
+          if (fallbackRes.error) {
+            setLessonNotice({ type: 'error', text: fallbackRes.error.message });
+            return;
+          }
+          savedData = (fallbackRes.data as Lesson | null) ?? null;
+        } else if (error) {
           setLessonNotice({ type: 'error', text: error.message });
           return;
+        } else {
+          savedData = (data as Lesson | null) ?? null;
         }
 
-        if (data) {
-          const updated = data as Lesson;
+        if (savedData) {
           setRecentLessons((prev) =>
-            prev.map((item) => (item.id === updated.id ? updated : item))
+            prev.map((item) => (item.id === savedData.id ? savedData : item))
           );
         }
 
         resetLessonForm();
         setLessonNotice({
           type: 'success',
-          text: `Đã cập nhật bài học (/bai-hoc/${cleanSlug}).`,
+          text:
+            usedFallbackWithoutCol && trimmedYoutube
+              ? `Đã cập nhật bài học (/bai-hoc/${cleanSlug}), nhưng bảng lessons chưa có cột youtube_url để lưu link video.`
+              : `Đã cập nhật bài học (/bai-hoc/${cleanSlug}).`,
         });
         return;
       }
 
+      let savedNew: Lesson | null = null;
+      let usedFallbackWithoutCol = false;
+
       const { data, error } = await supabase
         .from('lessons')
-        .insert(payload)
-        .select('id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published')
+        .insert(fullPayload)
+        .select(FULL_LESSON_COLUMNS)
         .single();
 
-      if (error) {
+      if (error && isMissingYoutubeColError(error)) {
+        setMissingYoutubeCol(true);
+        usedFallbackWithoutCol = true;
+        const fallbackRes = await supabase
+          .from('lessons')
+          .insert(basePayload)
+          .select(BASE_LESSON_COLUMNS)
+          .single();
+
+        if (fallbackRes.error) {
+          setLessonNotice({ type: 'error', text: fallbackRes.error.message });
+          return;
+        }
+        savedNew = (fallbackRes.data as Lesson | null) ?? null;
+      } else if (error) {
         setLessonNotice({ type: 'error', text: error.message });
         return;
+      } else {
+        savedNew = (data as Lesson | null) ?? null;
       }
 
-      if (data) {
-        setRecentLessons((prev) => [data as Lesson, ...prev]);
+      if (savedNew) {
+        setRecentLessons((prev) => [savedNew, ...prev]);
       }
 
       resetLessonForm();
       setLessonNotice({
         type: 'success',
-        text: `Đã lưu bài học mới (/bai-hoc/${cleanSlug}).`,
+        text:
+          usedFallbackWithoutCol && trimmedYoutube
+            ? `Đã lưu bài học mới (/bai-hoc/${cleanSlug}), nhưng bảng lessons chưa có cột youtube_url để lưu link video.`
+            : `Đã lưu bài học mới (/bai-hoc/${cleanSlug}).`,
       });
     } finally {
       setSavingLesson(false);
@@ -752,7 +846,7 @@ export default function AdminPage() {
                 rows={3}
                 value={rawJsonInput}
                 onChange={(e) => setRawJsonInput(e.target.value)}
-                placeholder='{"title": "Bài 1...", "hsk_level": 1, "summary": "...", "content": "...", "vocabulary": [...]}'
+                placeholder='{"title": "Bài 1...", "hsk_level": 1, "youtube_url": "https://youtu.be/...", "summary": "...", "content": "...", "vocabulary": [...]}'
                 className="mt-2 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 font-mono text-xs text-[var(--text-ink)]"
               />
               <div className="mt-2 flex justify-end">
@@ -850,6 +944,74 @@ export default function AdminPage() {
                   placeholder="Mô tả nội dung chính của bài giảng..."
                   className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-ink)]"
                 />
+              </div>
+
+              {/* YouTube Video URL + Live 16:9 Preview */}
+              <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="lesson-youtube"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-ink)]"
+                  >
+                    <Video className="h-3.5 w-3.5 text-[var(--accent-seal)]" />
+                    <span>Link Video bài giảng YouTube (tùy chọn)</span>
+                  </label>
+                  {youtubeUrl.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setYoutubeUrl('')}
+                      className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-seal)] cursor-pointer"
+                    >
+                      Xóa link
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="lesson-youtube"
+                  type="url"
+                  value={youtubeUrl}
+                  onChange={(e) => setYoutubeUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=... hoặc https://youtu.be/... hoặc .../shorts/..."
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-ink)]"
+                />
+                {youtubeUrl.trim() ? (
+                  extractYouTubeVideoId(youtubeUrl) ? (
+                    <div className="space-y-2 pt-1">
+                      <p className="text-[11px] font-medium text-[#0F766E] dark:text-[#5EEAD4]">
+                        Đã nhận diện Video ID:{' '}
+                        <code className="font-mono">{extractYouTubeVideoId(youtubeUrl)}</code>
+                      </p>
+                      <YouTubeEmbed
+                        url={youtubeUrl}
+                        title={title || 'Xem trước video bài giảng'}
+                        className="max-w-md"
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-[11px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+                      Chưa nhận diện được Video ID YouTube hợp lệ (hỗ trợ watch?v=, youtu.be/ và shorts/).
+                    </p>
+                  )
+                ) : (
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Hỗ trợ link youtube.com/watch?v=..., youtu.be/... và youtube.com/shorts/...
+                  </p>
+                )}
+
+                {missingYoutubeCol && (
+                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 text-[11px] text-[var(--text-muted)]">
+                    <p className="font-semibold text-[var(--text-ink)]">
+                      Lưu ý cột dữ liệu Supabase:
+                    </p>
+                    <p className="mt-0.5">
+                      Bảng <code className="font-mono">lessons</code> chưa có cột{' '}
+                      <code className="font-mono">youtube_url</code>. Chạy lệnh sau trong Supabase SQL Editor để bật lưu video:
+                    </p>
+                    <code className="mt-1 block overflow-x-auto rounded bg-[var(--bg-canvas)] px-2 py-1 font-mono text-[10px] text-[var(--accent-seal)]">
+                      ALTER TABLE public.lessons ADD COLUMN IF NOT EXISTS youtube_url text;
+                    </code>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -1218,6 +1380,7 @@ export default function AdminPage() {
                               {formatHskLabel(item.hsk_level)} ·{' '}
                               {normalizeVocabList(item.vocab_list).length} từ ·{' '}
                               {item.is_published ? 'Đã xuất bản' : 'Bản nháp'}
+                              {extractYouTubeVideoId(item.youtube_url) ? ' · Video YouTube' : ''}
                             </p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
