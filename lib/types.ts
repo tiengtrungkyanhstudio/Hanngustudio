@@ -37,6 +37,47 @@ export interface StudyDocument {
   requires_login: boolean;
 }
 
+export interface SiteReview {
+  id: string;
+  reviewer_name: string;
+  rating: number;
+  comment: string;
+  is_featured: boolean;
+  created_at: string;
+}
+
+export function normalizeSiteReview(raw: Record<string, unknown>): SiteReview | null {
+  const id = typeof raw.id === 'string' ? raw.id : String(raw.id ?? '');
+  if (!id) return null;
+  const reviewerName =
+    typeof raw.reviewer_name === 'string'
+      ? raw.reviewer_name
+      : typeof raw.author_name === 'string'
+      ? raw.author_name
+      : typeof raw.name === 'string'
+      ? raw.name
+      : 'Học viên';
+  const commentText =
+    typeof raw.comment === 'string'
+      ? raw.comment
+      : typeof raw.content === 'string'
+      ? raw.content
+      : '';
+  const rawRating = Number(raw.rating);
+  const rating = Number.isFinite(rawRating)
+    ? Math.min(5, Math.max(1, Math.round(rawRating)))
+    : 5;
+
+  return {
+    id,
+    reviewer_name: reviewerName.trim() || 'Học viên',
+    rating,
+    comment: commentText.trim(),
+    is_featured: Boolean(raw.is_featured),
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : new Date().toISOString(),
+  };
+}
+
 export type ThemeMode = 'light' | 'dark';
 
 export interface SiteSettings {

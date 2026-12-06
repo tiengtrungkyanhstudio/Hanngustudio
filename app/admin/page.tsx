@@ -6,6 +6,7 @@ import {
   BookOpen,
   FileJson,
   Image as ImageIcon,
+  MessageSquareHeart,
   Paintbrush,
   Pencil,
   Play,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { BrandSettingsPanel } from '@/components/BrandSettingsPanel';
+import { AdminReviewsPanel } from '@/components/AdminReviewsPanel';
 import { YouTubeEmbed } from '@/components/YouTubeEmbed';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
@@ -35,7 +37,7 @@ import {
   type VocabItem,
 } from '@/lib/types';
 
-type AdminTab = 'content' | 'branding';
+type AdminTab = 'content' | 'branding' | 'reviews';
 
 const BASE_LESSON_COLUMNS =
   'id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published';
@@ -733,7 +735,9 @@ export default function AdminPage() {
           <h1 className="font-display mt-1 text-2xl font-bold text-[var(--text-ink)] sm:text-3xl">
             {activeTab === 'content'
               ? 'Quản lý bài học & Kho tài liệu'
-              : 'Giao diện & Thương hiệu'}
+              : activeTab === 'branding'
+              ? 'Giao diện & Thương hiệu'
+              : 'Đánh giá & Cộng đồng'}
           </h1>
         </div>
 
@@ -772,11 +776,28 @@ export default function AdminPage() {
             <Paintbrush className="h-3.5 w-3.5" />
             <span>Giao diện & Thương hiệu</span>
           </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'reviews'}
+            onClick={() => setActiveTab('reviews')}
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'reviews'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <MessageSquareHeart className="h-3.5 w-3.5" />
+            <span>Đánh giá & Cộng đồng</span>
+          </button>
         </div>
       </header>
 
       {activeTab === 'branding' ? (
         <BrandSettingsPanel />
+      ) : activeTab === 'reviews' ? (
+        <AdminReviewsPanel />
       ) : (
         /* Split View: Left = Create/Edit Lesson, Right = Upload PDF/MP3 + Recent Inventory */
         <div className="split-view-grid">

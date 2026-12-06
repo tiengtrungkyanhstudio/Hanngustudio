@@ -1,6 +1,7 @@
 import { createServerSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
-import type { Lesson } from '@/lib/types';
+import { normalizeSiteReview, type Lesson, type SiteReview } from '@/lib/types';
 import { LessonExplorer } from '@/components/LessonExplorer';
+import { ReviewsSection } from '@/components/ReviewsSection';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,19 +23,28 @@ function isMissingYoutubeColError(
 export default async function HomePage() {
   const configured = isSupabaseConfigured();
   let lessons: Lesson[] = [];
+  let featuredReviews: SiteReview[] = [];
   let loadError: string | null = null;
 
   if (configured) {
     const supabase = createServerSupabaseClient();
     if (supabase) {
-      const { data, error } = await supabase
-        .from('lessons')
-        .select(FULL_LESSON_COLUMNS)
-        .eq('is_published', true)
-        .order('hsk_level', { ascending: true })
-        .order('title', { ascending: true });
+      const [lessonsRes, reviewsRes] = await Promise.all([
+        supabase
+          .from('lessons')
+          .select(FULL_LESSON_COLUMNS)
+          .eq('is_published', true)
+          .order('hsk_level', { ascending: true })
+          .order('title', { ascending: true }),
+        supabase
+          .from('site_reviews')
+          .select('*')
+          .eq('is_featured', true)
+          .order('created_at', { ascending: false })
+          .limit(9),
+      ]);
 
-      if (error && isMissingYoutubeColError(error)) {
+      if (lessonsRes.error && isMissingYoutubeColError(lessonsRes.error)) {
         const fallbackRes = await supabase
           .from('lessons')
           .select(BASE_LESSON_COLUMNS)
@@ -46,19 +56,28 @@ export default async function HomePage() {
         } else if (fallbackRes.data) {
           lessons = fallbackRes.data as Lesson[];
         }
-      } else if (error) {
-        loadError = error.message;
-      } else if (data) {
-        lessons = data as Lesson[];
+      } else if (lessonsRes.error) {
+        loadError = lessonsRes.error.message;
+      } else if (lessonsRes.data) {
+        lessons = lessonsRes.data as Lesson[];
+      }
+
+      if (!reviewsRes.error && Array.isArray(reviewsRes.data)) {
+        featuredReviews = reviewsRes.data
+          .map((row) => normalizeSiteReview(row as Record<string, unknown>))
+          .filter((item): item is SiteReview => item !== null);
       }
     }
   }
 
   return (
-    <LessonExplorer
-      initialLessons={lessons}
-      supabaseConfigured={configured}
-      loadError={loadError}
-    />
+    <>
+      <LessonExplorer
+        initialLessons={lessons}
+        supabaseConfigured={configured}
+        loadError={loadError}
+      />
+      <ReviewsSection initialReviews={featuredReviews} />
+    </>
   );
 }
