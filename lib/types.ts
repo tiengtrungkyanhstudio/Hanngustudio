@@ -25,6 +25,7 @@ export interface Profile {
   email: string | null;
   full_name: string | null;
   avatar_url: string | null;
+  cover_id?: string | null;
   role: UserRole;
 }
 
@@ -255,6 +256,17 @@ export function sanitizeMediaUrl(raw: unknown): string | undefined {
     }
   } catch {
     return undefined;
+  }
+  return undefined;
+}
+
+export function sanitizeAvatarUrl(raw: unknown): string | undefined {
+  const std = sanitizeMediaUrl(raw);
+  if (std) return std;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (/^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
   }
   return undefined;
 }

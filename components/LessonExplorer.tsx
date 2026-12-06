@@ -193,7 +193,7 @@ export function LessonExplorer({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm bài học, chữ Hán, Pinyin..."
               aria-label="Tìm kiếm bài học"
-              className="min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-muted)]/70"
+              className="min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-9 pr-3 text-base text-[var(--text-ink)] placeholder:text-[var(--text-muted)]/70"
             />
           </div>
         </div>
@@ -319,6 +319,9 @@ export function LessonExplorer({
                   <h3 className="font-display mt-2 text-lg font-semibold leading-snug text-[var(--text-ink)]">
                     <Link
                       href={`/bai-hoc/${lesson.slug}`}
+                      data-track-type="lesson"
+                      data-track-key={`/bai-hoc/${lesson.slug}`}
+                      data-track-label={`Bài học: ${lesson.title}`}
                       className="hover:text-[var(--accent-seal)] transition-colors"
                     >
                       {lesson.title}
@@ -334,7 +337,10 @@ export function LessonExplorer({
                   <div className="mt-4 flex items-center justify-between border-t border-[var(--border-hairline)] pt-3">
                     <Link
                       href={`/bai-hoc/${lesson.slug}`}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[var(--accent-seal)] hover:text-[var(--accent-seal-hover)]"
+                      data-track-type="lesson"
+                      data-track-key={`/bai-hoc/${lesson.slug}`}
+                      data-track-label={`Bài học: ${lesson.title}`}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-[var(--accent-seal)] hover:text-[var(--accent-seal-hover)]"
                     >
                       <span>Mở bài học đầy đủ</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -373,7 +379,10 @@ export function LessonExplorer({
 
                 <Link
                   href={`/bai-hoc/${activeLesson.slug}`}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--accent-seal)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] whitespace-nowrap shrink-0"
+                  data-track-type="lesson"
+                  data-track-key={`/bai-hoc/${activeLesson.slug}`}
+                  data-track-label={`Bài học: ${activeLesson.title}`}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-seal)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] whitespace-nowrap shrink-0"
                 >
                   <span>Đọc toàn bài</span>
                   <ArrowRight className="h-3.5 w-3.5" />

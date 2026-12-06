@@ -30,10 +30,10 @@ import {
 
 const COLOR_PRESETS = [
   { label: 'Xanh Lam Đậm', hex: '#0F294A' },
-  { label: 'Xanh Hoàng Gia', hex: '#1E3A8A' },
-  { label: 'Vàng Kim', hex: '#B45309' },
+  { label: 'Vàng Kim', hex: '#D4AF37' },
+  { label: 'Đỏ Son', hex: '#B91C1C' },
   { label: 'Ngọc Bích', hex: '#0F766E' },
-  { label: 'Tử Đằng', hex: '#6D28D9' },
+  { label: 'Hổ Phách', hex: '#B45309' },
 ];
 
 export function BrandSettingsPanel() {
@@ -260,7 +260,7 @@ export function BrandSettingsPanel() {
               value={draft.site_name}
               onChange={(e) => setDraft((prev) => ({ ...prev, site_name: e.target.value }))}
               placeholder="Hán Ngữ Studio"
-              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
+              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-base text-[var(--text-ink)]"
             />
           </div>
 
@@ -278,7 +278,7 @@ export function BrandSettingsPanel() {
               value={draft.hero_slogan}
               onChange={(e) => setDraft((prev) => ({ ...prev, hero_slogan: e.target.value }))}
               placeholder="Học tiếng Trung bài bản với bài giảng chuẩn mực và từ vựng Hán tự"
-              className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-ink)]"
+              className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base text-[var(--text-ink)]"
             />
           </div>
         </div>
@@ -318,7 +318,7 @@ export function BrandSettingsPanel() {
                 <button
                   type="button"
                   onClick={() => setDraft((prev) => ({ ...prev, logo_url: null }))}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:border-[var(--accent-gold)] hover:text-[var(--accent-seal)] cursor-pointer"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5] cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span>Xóa</span>
@@ -344,7 +344,7 @@ export function BrandSettingsPanel() {
                 setDraft((prev) => ({ ...prev, logo_url: e.target.value || null }))
               }
               placeholder="https://.../vocab-media/branding/logo.png"
-              className="min-h-[40px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 font-mono text-xs text-[var(--text-ink)]"
+              className="min-h-[44px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 font-mono text-base text-[var(--text-ink)]"
             />
           </div>
         </div>
@@ -411,7 +411,7 @@ export function BrandSettingsPanel() {
               setDraft((prev) => ({ ...prev, banner_url: e.target.value || null }))
             }
             placeholder="/images/chinese-study-desk.jpg hoặc https://..."
-            className="min-h-[40px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 font-mono text-xs text-[var(--text-ink)]"
+            className="min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 font-mono text-base text-[var(--text-ink)]"
           />
         </div>
 
@@ -436,7 +436,7 @@ export function BrandSettingsPanel() {
             }
             placeholder="Ví dụ: Khai giảng khóa HSK 3.0 cấp tốc tháng mới — Miễn phí thi thử trực tuyến!"
             aria-label="Nội dung thanh thông báo"
-            className="min-h-[42px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-ink)]"
+            className="min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base text-[var(--text-ink)]"
           />
         </div>
 
@@ -534,7 +534,7 @@ export function BrandSettingsPanel() {
             value={draft.footer_text}
             onChange={(e) => setDraft((prev) => ({ ...prev, footer_text: e.target.value }))}
             placeholder="Trang web được tạo bởi Trương Đức Kỳ Anh (张德棋英)"
-            className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
+            className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-base text-[var(--text-ink)]"
           />
         </div>
 
@@ -565,7 +565,7 @@ export function BrandSettingsPanel() {
                   setDraft((prev) => ({ ...prev, zalo_url: e.target.value || null }))
                 }
                 placeholder="https://zalo.me/g/..."
-                className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base text-[var(--text-ink)]"
               />
             </div>
 
@@ -584,7 +584,7 @@ export function BrandSettingsPanel() {
                   setDraft((prev) => ({ ...prev, facebook_url: e.target.value || null }))
                 }
                 placeholder="https://www.facebook.com/groups/..."
-                className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base text-[var(--text-ink)]"
               />
             </div>
 
@@ -603,7 +603,7 @@ export function BrandSettingsPanel() {
                   setDraft((prev) => ({ ...prev, youtube_channel_url: e.target.value || null }))
                 }
                 placeholder="https://www.youtube.com/@..."
-                className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base text-[var(--text-ink)]"
               />
             </div>
           </div>
@@ -680,16 +680,16 @@ export function BrandSettingsPanel() {
           <div
             className={`mt-4 overflow-hidden rounded-xl border ${
               draft.theme_mode === 'dark'
-                ? 'border-[#283548] bg-[#0B1120] text-[#F8FAFC]'
-                : 'border-[#E5DFD3] bg-[#FAF8F5] text-[#0F172A]'
+                ? 'border-[#2C313D] bg-[#0F1115] text-[#F3F4F6]'
+                : 'border-[#E5E0D8] bg-[#FAF9F6] text-[#1C1917]'
             }`}
           >
             {/* Preview TopNav */}
             <div
               className={`flex items-center justify-between border-b px-4 py-2.5 ${
                 draft.theme_mode === 'dark'
-                  ? 'border-[#283548] bg-[#111827]'
-                  : 'border-[#E5DFD3] bg-white'
+                  ? 'border-[#2C313D] bg-[#171A21]'
+                  : 'border-[#E5E0D8] bg-white'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -744,7 +744,7 @@ export function BrandSettingsPanel() {
             {/* Preview Footer */}
             <div
               className={`border-t px-4 py-2.5 text-center text-[11px] opacity-75 ${
-                draft.theme_mode === 'dark' ? 'border-[#283548]' : 'border-[#E5DFD3]'
+                draft.theme_mode === 'dark' ? 'border-[#2C313D]' : 'border-[#E5E0D8]'
               }`}
             >
               {draft.footer_text || DEFAULT_SITE_SETTINGS.footer_text}

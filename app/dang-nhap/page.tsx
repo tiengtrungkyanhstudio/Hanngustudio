@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Phone, ShieldCheck } from 'lucide-react';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
-import { useAuth } from '@/components/AuthProvider';
+import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
-import { getPublicDisplayName, isAdminUser } from '@/lib/validation';
+import { formatPublicDisplayName } from '@/lib/contentFilter';
 
 function GoogleGlyph() {
   return (
@@ -263,18 +263,18 @@ export default function SignInPage() {
         </p>
 
         {user && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-gold)]/45 bg-[var(--bg-canvas)] p-3 text-xs">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs">
             <span className="text-[var(--text-ink)]">
               Đã đăng nhập:{' '}
-              <strong>{getPublicDisplayName(profile, user)}</strong>
+              <strong>{formatPublicDisplayName(profile?.full_name, user.email)}</strong>
             </span>
             <div className="flex items-center gap-2">
-              {isAdminUser(profile, user) && (
+              {isOfficialAdminEmail(user.email) && profile?.role === 'admin' && (
                 <Link
                   href="/admin"
                   className="inline-flex items-center gap-1 font-semibold text-[var(--accent-seal)] hover:underline"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#B45309] dark:text-[#FBBF24]" />
+                  <ShieldCheck className="h-3.5 w-3.5" />
                   <span>Trang Quản trị</span>
                 </Link>
               )}
@@ -397,12 +397,12 @@ export default function SignInPage() {
                           value={phoneNumber}
                           onChange={(e) => setPhoneNumber(e.target.value)}
                           placeholder="0912345678"
-                          className="min-h-[40px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-ink)]"
+                          className="min-h-[44px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base text-[var(--text-ink)]"
                         />
                         <button
                           type="submit"
                           disabled={phoneBusy}
-                          className="min-h-[40px] rounded-lg bg-[var(--accent-seal)] px-3 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                          className="min-h-[44px] rounded-lg bg-[var(--accent-seal)] px-3 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                         >
                           {phoneBusy ? 'Đang gửi...' : 'Gửi mã'}
                         </button>
@@ -426,12 +426,12 @@ export default function SignInPage() {
                           value={otpCode}
                           onChange={(e) => setOtpCode(e.target.value)}
                           placeholder="123456"
-                          className="font-mono-tabular min-h-[40px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-ink)]"
+                          className="font-mono-tabular min-h-[44px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base text-[var(--text-ink)]"
                         />
                         <button
                           type="submit"
                           disabled={phoneBusy}
-                          className="min-h-[40px] rounded-lg bg-[var(--accent-seal)] px-3 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                          className="min-h-[44px] rounded-lg bg-[var(--accent-seal)] px-3 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                         >
                           {phoneBusy ? 'Đang kiểm tra...' : 'Xác nhận'}
                         </button>
@@ -475,7 +475,7 @@ export default function SignInPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="hocvien@example.com"
-              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
+              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-base text-[var(--text-ink)]"
             />
           </div>
 
@@ -491,7 +491,7 @@ export default function SignInPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Nhập mật khẩu"
-              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
+              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-base text-[var(--text-ink)]"
             />
           </div>
 

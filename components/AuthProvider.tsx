@@ -3,15 +3,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { getBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
-import { sanitizeMediaUrl, type Profile } from '@/lib/types';
-import { ADMIN_EMAIL } from '@/lib/validation';
+import { getLocalCoverStorageKey, normalizeProfileCoverId } from '@/lib/profileCovers';
+import { sanitizeAvatarUrl, type Profile } from '@/lib/types';
+
+export const ADMIN_PRIMARY_EMAIL = 'truongduckyanh@gmail.com';
 
 function extractUserAvatar(currentUser: User): string | null {
   const meta = (currentUser.user_metadata ?? {}) as Record<string, unknown>;
   return (
-    sanitizeMediaUrl(meta.avatar_url) ??
-    sanitizeMediaUrl(meta.picture) ??
-    sanitizeMediaUrl(meta.photo_url) ??
+    sanitizeAvatarUrl(meta.custom_avatar_url) ??
+    sanitizeAvatarUrl(meta.avatar_url) ??
+    sanitizeAvatarUrl(meta.picture) ??
+    sanitizeAvatarUrl(meta.photo_url) ??
     null
   );
 }
@@ -25,6 +28,28 @@ function extractUserDisplayName(currentUser: User): string | null {
     }
   }
   return null;
+}
+
+function extractUserCoverId(currentUser: User): string {
+  const meta = (currentUser.user_metadata ?? {}) as Record<string, unknown>;
+  if (typeof meta.cover_id === 'string' && meta.cover_id.trim()) {
+    return normalizeProfileCoverId(meta.cover_id);
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const localCover = window.localStorage.getItem(getLocalCoverStorageKey(currentUser.id));
+      if (localCover) {
+        return normalizeProfileCoverId(localCover);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+  return normalizeProfileCoverId(null);
+}
+
+export function isOfficialAdminEmail(email: string | null | undefined): boolean {
+  return typeof email === 'string' && email.trim().toLowerCase() === ADMIN_PRIMARY_EMAIL;
 }
 
 interface AuthContextValue {
@@ -58,12 +83,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const avatarUrl = extractUserAvatar(currentUser);
     const metaName = extractUserDisplayName(currentUser);
-    const isAdminEmail =
-      (currentUser.email ?? '').trim().toLowerCase() === ADMIN_EMAIL;
+    const coverId = extractUserCoverId(currentUser);
+    const adminByEmail = isOfficialAdminEmail(currentUser.email);
 
     const supabase = getBrowserSupabaseClient();
     if (!supabase) {
-      setProfile(null);
+      setProfile({
+        id: currentUser.id,
+        email: currentUser.email ?? null,
+        full_name: metaName,
+        avatar_url: avatarUrl,
+        cover_id: coverId,
+        role: adminByEmail ? 'admin' : 'student',
+      });
       return;
     }
 
@@ -78,22 +110,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         id: data.id,
         email: data.email ?? currentUser.email ?? null,
         full_name:
-          (typeof data.full_name === 'string' && data.full_name.trim()
-            ? data.full_name.trim()
-            : null) ?? metaName,
+          (typeof data.full_name === 'string' && data.full_name.trim() ? data.full_name.trim() : null) ??
+          metaName,
         avatar_url: avatarUrl,
-        role: data.role === 'admin' || isAdminEmail ? 'admin' : 'student',
+        cover_id: coverId,
+        role: adminByEmail ? 'admin' : 'student',
       });
       return;
     }
 
-    // Fallback shape if profile row hasn't been synced by trigger yet
     setProfile({
       id: currentUser.id,
       email: currentUser.email ?? null,
       full_name: metaName,
       avatar_url: avatarUrl,
-      role: isAdminEmail ? 'admin' : 'student',
+      cover_id: coverId,
+      role: adminByEmail ? 'admin' : 'student',
     });
   }, []);
 

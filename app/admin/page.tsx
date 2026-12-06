@@ -3,18 +3,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  BarChart3,
   BookOpen,
   FileJson,
   Image as ImageIcon,
-  Mail,
   MessageSquareHeart,
   Paintbrush,
   Pencil,
   Play,
   Plus,
-  Search,
   ShieldAlert,
-  ShieldCheck,
   Trash2,
   Upload,
   Users,
@@ -22,12 +20,13 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { useAuth } from '@/components/AuthProvider';
+import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { BrandSettingsPanel } from '@/components/BrandSettingsPanel';
+import { AdminMembersPanel } from '@/components/AdminMembersPanel';
 import { AdminReviewsPanel } from '@/components/AdminReviewsPanel';
+import { AdminAnalyticsPanel } from '@/components/AdminAnalyticsPanel';
 import { YouTubeEmbed } from '@/components/YouTubeEmbed';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
-import { ADMIN_EMAIL, isAdminUser } from '@/lib/validation';
 import {
   HSK_LEVELS,
   extractYouTubeVideoId,
@@ -42,15 +41,7 @@ import {
   type VocabItem,
 } from '@/lib/types';
 
-type AdminTab = 'content' | 'members' | 'branding' | 'reviews';
-
-interface MemberRow {
-  id: string;
-  email: string | null;
-  full_name: string | null;
-  role: string | null;
-  avatar_url?: string | null;
-}
+type AdminTab = 'analytics' | 'content' | 'branding' | 'reviews' | 'members';
 
 const BASE_LESSON_COLUMNS =
   'id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published';
@@ -73,13 +64,11 @@ function createEmptyVocabRow(): VocabItem {
 
 export default function AdminPage() {
   const { user, profile, loading: authLoading } = useAuth();
-  const isAdmin = isAdminUser(profile, user);
+  const isAdmin = Boolean(
+    user && isOfficialAdminEmail(user.email) && profile?.role === 'admin'
+  );
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('content');
-  const [members, setMembers] = useState<MemberRow[]>([]);
-  const [membersLoading, setMembersLoading] = useState(false);
-  const [membersError, setMembersError] = useState<string | null>(null);
-  const [memberSearch, setMemberSearch] = useState('');
+  const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
 
   const lessonFormRef = useRef<HTMLElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
@@ -137,9 +126,7 @@ export default function AdminPage() {
     if (!supabase) return;
 
     const loadRecent = async () => {
-      setMembersLoading(true);
-      setMembersError(null);
-      const [lessonsRes, docsRes, membersRes] = await Promise.all([
+      const [lessonsRes, docsRes] = await Promise.all([
         supabase
           .from('lessons')
           .select(FULL_LESSON_COLUMNS)
@@ -152,11 +139,6 @@ export default function AdminPage() {
           .order('hsk_level', { ascending: true })
           .order('title', { ascending: true })
           .limit(50),
-        supabase
-          .from('profiles')
-          .select('id, email, full_name, role, avatar_url')
-          .order('email', { ascending: true })
-          .limit(500),
       ]);
 
       if (lessonsRes.error && isMissingYoutubeColError(lessonsRes.error)) {
@@ -177,13 +159,6 @@ export default function AdminPage() {
       if (!docsRes.error && docsRes.data) {
         setRecentDocs(docsRes.data as StudyDocument[]);
       }
-
-      if (membersRes.error) {
-        setMembersError(membersRes.error.message);
-      } else if (membersRes.data) {
-        setMembers(membersRes.data as MemberRow[]);
-      }
-      setMembersLoading(false);
     };
 
     void loadRecent();
@@ -717,31 +692,32 @@ export default function AdminPage() {
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-xl px-4 py-12 sm:py-16">
-        <div className="rounded-2xl border border-[var(--accent-gold)]/45 bg-[var(--bg-surface)] p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--accent-gold)]/50 bg-[var(--bg-subtle)] text-[var(--accent-seal)]">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]">
             <ShieldAlert className="h-5 w-5" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold text-[var(--text-ink)]">
             Khu vực dành cho quản trị viên
           </h1>
           <p className="mt-2 text-sm text-[var(--text-muted)]">
-            Trang quản trị chỉ hiển thị và hoạt động khi tài khoản của bạn là{' '}
-            <strong className="font-semibold text-[var(--text-ink)]">Quản trị viên</strong> hoặc có{' '}
-            <code className="font-mono text-xs text-[var(--accent-seal)]">role = &apos;admin&apos;</code>{' '}
-            trong bảng <code className="font-mono text-xs">profiles</code>.
+            Khu vực quản trị chỉ mở khóa cho tài khoản Quản trị viên duy nhất{' '}
+            <code className="font-mono text-xs text-[var(--accent-seal)]">
+              truongduckyanh@gmail.com
+            </code>
+            .
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {!user ? (
               <Link
                 href="/dang-nhap"
-                className="inline-flex min-h-[44px] items-center rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-seal-hover)]"
+                className="inline-flex min-h-[44px] items-center rounded-lg bg-[var(--accent-seal)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-seal-hover)]"
               >
                 Đăng nhập tài khoản Admin
               </Link>
             ) : (
               <Link
                 href="/"
-                className="inline-flex min-h-[44px] items-center rounded-lg bg-[var(--accent-seal)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-seal-hover)]"
+                className="inline-flex min-h-[44px] items-center rounded-lg bg-[#1C1917] px-5 py-2.5 text-sm font-semibold text-white dark:bg-[#F3F4F6] dark:text-[#0F1115]"
               >
                 Quay về trang chủ
               </Link>
@@ -761,26 +737,18 @@ export default function AdminPage() {
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <header className="mb-6 flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-gold)]/60 bg-[var(--accent-gold)]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#B45309] dark:text-[#FBBF24]">
-              <ShieldCheck className="h-3 w-3" />
-              <span>Quản trị viên</span>
-            </span>
-            <span className="font-semibold text-[var(--text-ink)]">
-              {profile?.full_name || 'Quản trị viên'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono text-[11px] text-[var(--accent-seal)]">
-              {user?.email || profile?.email || ADMIN_EMAIL}
-            </span>
-          </div>
-          <h1 className="font-display mt-1.5 text-2xl font-bold text-[var(--text-ink)] sm:text-3xl">
-            {activeTab === 'content'
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            Quản trị viên · {profile?.full_name || profile?.email}
+          </p>
+          <h1 className="font-display mt-1 text-2xl font-bold text-[var(--text-ink)] sm:text-3xl">
+            {activeTab === 'analytics'
+              ? 'Thống kê truy cập & Thương hiệu'
+              : activeTab === 'content'
               ? 'Quản lý bài học & Kho tài liệu'
-              : activeTab === 'members'
-              ? 'Thành viên & Gmail đã đăng ký'
               : activeTab === 'branding'
               ? 'Giao diện & Thương hiệu'
+              : activeTab === 'members'
+              ? 'Thành viên & Kiểm duyệt'
               : 'Đánh giá & Cộng đồng'}
           </h1>
         </div>
@@ -789,36 +757,36 @@ export default function AdminPage() {
         <div
           role="tablist"
           aria-label="Khu vực quản trị"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
+          className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
         >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'analytics'}
+            onClick={() => setActiveTab('analytics')}
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'analytics'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            <span>Thống kê &amp; Thương hiệu</span>
+          </button>
+
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'content'}
             onClick={() => setActiveTab('content')}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'content'
                 ? 'bg-[var(--accent-seal)] text-white shadow-xs'
                 : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span>Bài học & Tài liệu</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'members'}
-            onClick={() => setActiveTab('members')}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'members'
-                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
-                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" />
-            <span>Thành viên ({members.length})</span>
+            <span>Bài học &amp; Tài liệu</span>
           </button>
 
           <button
@@ -826,14 +794,14 @@ export default function AdminPage() {
             role="tab"
             aria-selected={activeTab === 'branding'}
             onClick={() => setActiveTab('branding')}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'branding'
                 ? 'bg-[var(--accent-seal)] text-white shadow-xs'
                 : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
             }`}
           >
             <Paintbrush className="h-3.5 w-3.5" />
-            <span>Giao diện & Thương hiệu</span>
+            <span>Giao diện &amp; Liên kết</span>
           </button>
 
           <button
@@ -841,118 +809,41 @@ export default function AdminPage() {
             role="tab"
             aria-selected={activeTab === 'reviews'}
             onClick={() => setActiveTab('reviews')}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'reviews'
                 ? 'bg-[var(--accent-seal)] text-white shadow-xs'
                 : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
             }`}
           >
             <MessageSquareHeart className="h-3.5 w-3.5" />
-            <span>Đánh giá & Cộng đồng</span>
+            <span>Đánh giá &amp; Cộng đồng</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'members'}
+            onClick={() => setActiveTab('members')}
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'members'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>Thành viên</span>
           </button>
         </div>
       </header>
 
-      {activeTab === 'branding' ? (
+      {activeTab === 'analytics' ? (
+        <AdminAnalyticsPanel />
+      ) : activeTab === 'branding' ? (
         <BrandSettingsPanel />
       ) : activeTab === 'reviews' ? (
         <AdminReviewsPanel />
       ) : activeTab === 'members' ? (
-        <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6">
-          <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-lg font-bold text-[var(--text-ink)]">
-                Danh sách tài khoản &amp; Gmail đầy đủ (Chỉ Quản trị viên)
-              </h2>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                Ở các khu vực công khai (Thảo luận, Cộng đồng, Đánh giá), Gmail học viên được tự
-                động che dạng <code className="font-mono">hoc***@gmail.com</code>. Chỉ Quản trị
-                viên xem được đầy đủ Gmail tại đây.
-              </p>
-            </div>
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-              <input
-                type="search"
-                value={memberSearch}
-                onChange={(e) => setMemberSearch(e.target.value)}
-                placeholder="Tìm theo tên hoặc Gmail..."
-                aria-label="Tìm kiếm thành viên"
-                className="min-h-[40px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-3 text-xs text-[var(--text-ink)]"
-              />
-            </div>
-          </div>
-
-          {membersError && (
-            <div className="mt-4 rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] p-3 text-xs text-[#991B1B] dark:border-[#EF4444]/35 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]">
-              Không thể tải danh sách hồ sơ: {membersError}
-            </div>
-          )}
-
-          {membersLoading ? (
-            <p className="mt-5 text-xs text-[var(--text-muted)]">Đang tải danh sách thành viên...</p>
-          ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-semibold text-[var(--text-muted)]">
-                    <th className="px-3 py-2.5">Tên hiển thị</th>
-                    <th className="px-3 py-2.5">Gmail đăng ký (Đầy đủ)</th>
-                    <th className="px-3 py-2.5">Vai trò</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {members
-                    .filter((m) => {
-                      const q = memberSearch.trim().toLowerCase();
-                      if (!q) return true;
-                      return (
-                        (m.full_name ?? '').toLowerCase().includes(q) ||
-                        (m.email ?? '').toLowerCase().includes(q)
-                      );
-                    })
-                    .map((m) => {
-                      const rowIsAdmin =
-                        m.role === 'admin' ||
-                        (m.email ?? '').trim().toLowerCase() === ADMIN_EMAIL;
-                      return (
-                        <tr key={m.id} className="hover:bg-[var(--bg-canvas)]">
-                          <td className="px-3 py-3 font-semibold text-[var(--text-ink)]">
-                            {m.full_name?.trim() || 'Chưa đặt tên'}
-                          </td>
-                          <td className="px-3 py-3 font-mono text-[var(--accent-seal)]">
-                            <span className="inline-flex items-center gap-1.5">
-                              <Mail className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
-                              <span>{m.email || '—'}</span>
-                            </span>
-                          </td>
-                          <td className="px-3 py-3">
-                            {rowIsAdmin ? (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-gold)]/60 bg-[var(--accent-gold)]/15 px-2 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-[#FBBF24]">
-                                <ShieldCheck className="h-3 w-3" />
-                                <span>Quản trị viên</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
-                                Học viên
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  {members.length === 0 && (
-                    <tr>
-                      <td colSpan={3} className="px-3 py-6 text-center text-[var(--text-muted)]">
-                        Chưa có dữ liệu thành viên trong bảng profiles.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+        <AdminMembersPanel />
       ) : (
         /* Split View: Left = Create/Edit Lesson, Right = Upload PDF/MP3 + Recent Inventory */
         <div className="split-view-grid">
@@ -1023,7 +914,7 @@ export default function AdminPage() {
                 value={rawJsonInput}
                 onChange={(e) => setRawJsonInput(e.target.value)}
                 placeholder='{"title": "Bài 1...", "hsk_level": 1, "youtube_url": "https://youtu.be/...", "summary": "...", "content": "...", "vocabulary": [...]}'
-                className="mt-2 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 font-mono text-xs text-[var(--text-ink)]"
+                className="mt-2 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 font-mono text-base text-[var(--text-ink)]"
               />
               <div className="mt-2 flex justify-end">
                 <button
@@ -1066,7 +957,7 @@ export default function AdminPage() {
                   value={title}
                   onChange={(e) => handleTitleChange(e.target.value)}
                   placeholder="Bài 1: Chào hỏi và giới thiệu tên"
-                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-base text-[var(--text-ink)]"
                 />
               </div>
 
@@ -1085,7 +976,7 @@ export default function AdminPage() {
                       setSlug(e.target.value);
                     }}
                     placeholder="bai-1-chao-hoi"
-                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 font-mono text-xs text-[var(--text-ink)]"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 font-mono text-base text-[var(--text-ink)]"
                   />
                 </div>
 
@@ -1097,7 +988,7 @@ export default function AdminPage() {
                     id="lesson-hsk"
                     value={hskLevel}
                     onChange={(e) => setHskLevel(Number(e.target.value))}
-                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-ink)]"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
                   >
                     {HSK_LEVELS.map((lvl) => (
                       <option key={lvl} value={lvl}>
@@ -1118,7 +1009,7 @@ export default function AdminPage() {
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   placeholder="Mô tả nội dung chính của bài giảng..."
-                  className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-ink)]"
+                  className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base text-[var(--text-ink)]"
                 />
               </div>
 
@@ -1148,7 +1039,7 @@ export default function AdminPage() {
                   value={youtubeUrl}
                   onChange={(e) => setYoutubeUrl(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=... hoặc https://youtu.be/... hoặc .../shorts/..."
-                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-ink)]"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-base text-[var(--text-ink)]"
                 />
                 {youtubeUrl.trim() ? (
                   extractYouTubeVideoId(youtubeUrl) ? (
@@ -1201,7 +1092,7 @@ export default function AdminPage() {
                   value={contentMarkdown}
                   onChange={(e) => setContentMarkdown(e.target.value)}
                   placeholder="## Ngữ pháp trọng tâm&#10;..."
-                  className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 font-mono text-xs text-[var(--text-ink)]"
+                  className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 font-mono text-base text-[var(--text-ink)]"
                 />
               </div>
 
@@ -1246,7 +1137,7 @@ export default function AdminPage() {
                             onChange={(e) => handleVocabChange(idx, 'hanzi', e.target.value)}
                             placeholder="你好"
                             aria-label={`Chữ Hán dòng ${idx + 1}`}
-                            className="col-span-3 min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 font-hanzi text-sm text-[var(--text-ink)]"
+                            className="col-span-3 min-h-[44px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 font-hanzi text-base text-[var(--text-ink)]"
                           />
                           <input
                             type="text"
@@ -1254,7 +1145,7 @@ export default function AdminPage() {
                             onChange={(e) => handleVocabChange(idx, 'pinyin', e.target.value)}
                             placeholder="nǐ hǎo"
                             aria-label={`Pinyin dòng ${idx + 1}`}
-                            className="col-span-4 min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--text-ink)]"
+                            className="col-span-4 min-h-[44px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-base text-[var(--text-ink)]"
                           />
                           <input
                             type="text"
@@ -1262,7 +1153,7 @@ export default function AdminPage() {
                             onChange={(e) => handleVocabChange(idx, 'meaning', e.target.value)}
                             placeholder="Xin chào"
                             aria-label={`Nghĩa dòng ${idx + 1}`}
-                            className="col-span-4 min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--text-ink)]"
+                            className="col-span-4 min-h-[44px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-base text-[var(--text-ink)]"
                           />
                           <button
                             type="button"
@@ -1314,7 +1205,7 @@ export default function AdminPage() {
                                 type="button"
                                 onClick={() => handleVocabChange(idx, 'image_url', undefined)}
                                 aria-label={`Xóa ảnh dòng ${idx + 1}`}
-                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-seal)] cursor-pointer"
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-xs font-medium text-[#991B1B] hover:bg-[#FEF2F2] dark:text-[#FCA5A5] dark:hover:bg-[#991B1B]/20 cursor-pointer"
                               >
                                 <X className="h-3.5 w-3.5" />
                                 <span>Xóa ảnh</span>
@@ -1362,7 +1253,7 @@ export default function AdminPage() {
                                 type="button"
                                 onClick={() => handleVocabChange(idx, 'audio_url', undefined)}
                                 aria-label={`Xóa âm thanh dòng ${idx + 1}`}
-                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-seal)] cursor-pointer"
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1 text-xs font-medium text-[#991B1B] hover:bg-[#FEF2F2] dark:text-[#FCA5A5] dark:hover:bg-[#991B1B]/20 cursor-pointer"
                               >
                                 <X className="h-3.5 w-3.5" />
                                 <span>Xóa tiếng</span>
@@ -1386,7 +1277,7 @@ export default function AdminPage() {
                       value={bulkVocabText}
                       onChange={(e) => setBulkVocabText(e.target.value)}
                       placeholder="谢谢 | xièxie | Cảm ơn"
-                      className="flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-xs text-[var(--text-ink)]"
+                      className="flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-base text-[var(--text-ink)]"
                     />
                     <button
                       type="button"
@@ -1456,7 +1347,7 @@ export default function AdminPage() {
                     value={docTitle}
                     onChange={(e) => setDocTitle(e.target.value)}
                     placeholder="Giáo trình HSK 1 – Tập viết chữ Hán"
-                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-base text-[var(--text-ink)]"
                   />
                 </div>
 
@@ -1469,7 +1360,7 @@ export default function AdminPage() {
                       id="doc-hsk"
                       value={docHskLevel}
                       onChange={(e) => setDocHskLevel(Number(e.target.value))}
-                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-ink)]"
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
                     >
                       {HSK_LEVELS.map((lvl) => (
                         <option key={lvl} value={lvl}>
@@ -1504,7 +1395,7 @@ export default function AdminPage() {
                     value={docDescription}
                     onChange={(e) => setDocDescription(e.target.value)}
                     placeholder="Ghi chú nội dung file PDF hoặc bài nghe MP3..."
-                    className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-ink)]"
+                    className="mt-1.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base text-[var(--text-ink)]"
                   />
                 </div>
 
@@ -1521,7 +1412,7 @@ export default function AdminPage() {
                 <button
                   type="submit"
                   disabled={uploadingDoc}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1C1917]/90 disabled:opacity-50 dark:bg-[#F3F4F6] dark:text-[#0F1115] dark:hover:bg-[#E5E7EB] cursor-pointer"
                 >
                   <Upload className="h-4 w-4" />
                   <span>{uploadingDoc ? 'Đang tải lên...' : 'Tải lên & Lưu tài liệu'}</span>

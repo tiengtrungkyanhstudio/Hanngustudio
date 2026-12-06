@@ -176,7 +176,7 @@ export default function DocumentsPage() {
             onChange={(e) =>
               setSelectedHsk(e.target.value === 'all' ? 'all' : Number(e.target.value))
             }
-            className="min-h-[40px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-ink)]"
+            className="min-h-[44px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base font-medium text-[var(--text-ink)]"
           >
             <option value="all">Tất cả HSK (1–9)</option>
             {HSK_LEVELS.map((lvl) => (
@@ -265,7 +265,10 @@ export default function DocumentsPage() {
                       type="button"
                       onClick={() => void handleOpenDocument(doc)}
                       disabled={isSigning}
-                      className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[var(--accent-seal)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:opacity-50 cursor-pointer"
+                      data-track-type="document"
+                      data-track-key={`doc:${doc.id}`}
+                      data-track-label={`Tài liệu: ${doc.title}`}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--accent-seal)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:opacity-50 cursor-pointer"
                     >
                       {isAudio ? (
                         <Play className="h-3.5 w-3.5" />
@@ -356,7 +359,10 @@ export default function DocumentsPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       download
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)]"
+                      data-track-type="document"
+                      data-track-key={`download:${activeDoc.id}`}
+                      data-track-label={`Tải tài liệu: ${activeDoc.title}`}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1C1917]/90 dark:bg-[#F3F4F6] dark:text-[#0F1115] dark:hover:bg-[#E5E7EB]"
                     >
                       <Download className="h-4 w-4" />
                       <span>Tải xuống tài liệu ({activeDoc.file_type.toUpperCase()})</span>

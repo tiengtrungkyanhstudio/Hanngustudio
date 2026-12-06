@@ -1,16 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Send, Star, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { formatPublicDisplayName, validateContentSecurity } from '@/lib/contentFilter';
 import { getBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
-import {
-  checkProhibitedContent,
-  getPublicDisplayName,
-  isAdminUser,
-  validateDisplayName,
-} from '@/lib/validation';
 
 interface ReviewModalProps {
   open: boolean;
@@ -20,8 +14,6 @@ interface ReviewModalProps {
 
 export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
   const { user, profile } = useAuth();
-  const isAdmin = isAdminUser(profile, user);
-  const [mounted, setMounted] = useState(false);
   const [reviewerName, setReviewerName] = useState('');
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState('');
@@ -31,15 +23,11 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
   );
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
     if (!open) return;
     if (user) {
-      setReviewerName(getPublicDisplayName(profile, user));
+      setReviewerName(formatPublicDisplayName(profile?.full_name, user.email));
     }
-  }, [open, user, profile]);
+  }, [open, user, profile?.full_name]);
 
   useEffect(() => {
     if (!open) return;
@@ -52,36 +40,41 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
-  if (!open || !mounted) return null;
+  if (!open) return null;
+
+  const nameSecurity = validateContentSecurity(reviewerName, { allowEmpty: true });
+  const commentSecurity = validateContentSecurity(comment, { allowEmpty: true });
+  const hasViolation = !nameSecurity.ok || !commentSecurity.ok;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
 
-    const nameCheck = validateDisplayName(reviewerName, { isAdmin });
-    if (!nameCheck.valid) {
-      setNotice({
-        type: 'error',
-        text: nameCheck.error || 'Tên hiển thị không hợp lệ.',
-      });
-      return;
-    }
-
-    const cleanName = nameCheck.normalized;
+    const rawName = reviewerName.trim();
+    const cleanName = formatPublicDisplayName(rawName, user?.email);
     const cleanComment = comment.trim();
-    if (!cleanComment) {
+    if (!rawName || !cleanComment) {
       setNotice({
         type: 'error',
-        text: 'Vui lòng nhập nội dung nhận xét.',
+        text: 'Vui lòng nhập đầy đủ tên và nội dung nhận xét.',
       });
       return;
     }
 
-    const moderation = checkProhibitedContent(cleanComment);
-    if (!moderation.ok) {
+    const nameCheck = validateContentSecurity(rawName, { fieldLabel: 'tên hiển thị' });
+    if (!nameCheck.ok) {
       setNotice({
         type: 'error',
-        text: moderation.reason || 'Nhận xét chứa ngôn từ không phù hợp.',
+        text: nameCheck.reason || 'Tên hiển thị không hợp lệ.',
+      });
+      return;
+    }
+
+    const commentCheck = validateContentSecurity(cleanComment, { fieldLabel: 'nhận xét' });
+    if (!commentCheck.ok) {
+      setNotice({
+        type: 'error',
+        text: commentCheck.reason || 'Nội dung nhận xét không phù hợp.',
       });
       return;
     }
@@ -134,7 +127,9 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
         return;
       }
 
-      setReviewerName(user ? getPublicDisplayName(profile, user) : '');
+      setReviewerName(
+        user ? formatPublicDisplayName(profile?.full_name, user.email) : ''
+      );
       setRating(5);
       setComment('');
       setNotice({
@@ -147,17 +142,16 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
     }
   };
 
-  return createPortal(
+  return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="review-modal-title"
-      style={{ zIndex: 10000 }}
-      className="fixed inset-0 z-[10000] flex items-start justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-xs sm:items-center"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-3 backdrop-blur-xs sm:items-center sm:p-5"
       onClick={onClose}
     >
       <div
-        className="my-auto w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-2xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-5 shadow-xl sm:p-6"
+        className="my-auto w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
@@ -188,7 +182,7 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
             className={`mt-4 rounded-xl border p-3 text-xs font-medium ${
               notice.type === 'success'
                 ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF]/35 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]'
-                : 'border-rose-500/35 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
+                : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444]/35 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]'
             }`}
           >
             {notice.text}
@@ -201,19 +195,28 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
               htmlFor="reviewer-name"
               className="block text-xs font-semibold text-[var(--text-ink)]"
             >
-              Tên hiển thị của bạn (2–30 ký tự)
+              Tên hiển thị của bạn
             </label>
             <input
               id="reviewer-name"
               type="text"
               required
-              minLength={2}
-              maxLength={30}
+              maxLength={80}
               value={reviewerName}
               onChange={(e) => setReviewerName(e.target.value)}
               placeholder="Ví dụ: Minh Anh"
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-ink)]"
+              aria-invalid={!nameSecurity.ok}
+              className={`mt-1.5 min-h-[44px] w-full rounded-xl border bg-[var(--bg-canvas)] px-3.5 text-base text-[var(--text-ink)] ${
+                !nameSecurity.ok
+                  ? 'border-[#B91C1C] dark:border-[#EF4444]'
+                  : 'border-[var(--border-hairline)]'
+              }`}
             />
+            {!nameSecurity.ok && (
+              <p role="alert" className="mt-1 text-[11px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+                {nameSecurity.reason}
+              </p>
+            )}
           </div>
 
           <div>
@@ -234,7 +237,7 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
                     <Star
                       className={`h-5 w-5 ${
                         filled
-                          ? 'fill-[#D4AF37] text-[#B45309] dark:text-[#D4AF37]'
+                          ? 'fill-[#D97706] text-[#D97706]'
                           : 'text-[var(--text-muted)]/40'
                       }`}
                     />
@@ -259,8 +262,18 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="Bài học dễ hiểu, phần phát âm chuẩn Bắc Kinh rất hữu ích..."
-              className="mt-1.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 text-sm text-[var(--text-ink)]"
+              aria-invalid={!commentSecurity.ok}
+              className={`mt-1.5 w-full rounded-xl border bg-[var(--bg-canvas)] p-3.5 text-base text-[var(--text-ink)] ${
+                !commentSecurity.ok
+                  ? 'border-[#B91C1C] dark:border-[#EF4444]'
+                  : 'border-[var(--border-hairline)]'
+              }`}
             />
+            {!commentSecurity.ok && (
+              <p role="alert" className="mt-1 text-[11px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+                {commentSecurity.reason}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-1">
@@ -273,16 +286,15 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37]/50 bg-[#0F294A] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E3A8A] disabled:opacity-50 cursor-pointer"
+              disabled={submitting || hasViolation || !reviewerName.trim() || !comment.trim()}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--accent-seal)] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
             >
-              <Send className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <Send className="h-3.5 w-3.5" />
               <span>{submitting ? 'Đang gửi...' : 'Gửi đánh giá'}</span>
             </button>
           </div>
         </form>
       </div>
-    </div>,
-    document.body
+    </div>
   );
 }

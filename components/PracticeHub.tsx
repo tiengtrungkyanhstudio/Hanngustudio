@@ -213,7 +213,7 @@ export function PracticeHub({
               id="practice-lesson-select"
               value={selectedLessonId}
               onChange={(e) => setSelectedLessonId(e.target.value)}
-              className="min-h-[42px] w-full max-w-md rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-ink)]"
+              className="min-h-[44px] w-full max-w-md rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)]"
             >
               <option value="all">
                 {selectedHsk === 'all'

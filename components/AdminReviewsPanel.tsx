@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Pin, PinOff, RefreshCw, Star, Trash2 } from 'lucide-react';
+import { Check, Copy, Pin, PinOff, RefreshCw, ShieldCheck, Star, Trash2 } from 'lucide-react';
+import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import { normalizeSiteReview, type SiteReview } from '@/lib/types';
 
@@ -70,6 +71,10 @@ create policy "Admins can update or delete reviews"
   ));`;
 
 export function AdminReviewsPanel() {
+  const { user, profile } = useAuth();
+  const isAdmin = Boolean(
+    user && isOfficialAdminEmail(user.email) && profile?.role === 'admin'
+  );
   const [reviews, setReviews] = useState<SiteReview[]>([]);
   const [emailByUserId, setEmailByUserId] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -214,6 +219,8 @@ export function AdminReviewsPanel() {
     }
   };
 
+  if (!isAdmin) return null;
+
   const featuredCount = reviews.filter((r) => r.is_featured).length;
   const avgRating =
     reviews.length > 0
@@ -332,6 +339,12 @@ export function AdminReviewsPanel() {
                           <span className="font-semibold text-[var(--text-ink)]">
                             {rev.reviewer_name}
                           </span>
+                          {fullEmail && isOfficialAdminEmail(fullEmail) && (
+                            <span className="inline-flex items-center gap-1 rounded border border-[var(--accent-seal)]/35 bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-seal)] dark:bg-[#991B1B]/25">
+                              <ShieldCheck className="h-3 w-3" />
+                              <span>Quản trị viên</span>
+                            </span>
+                          )}
                           {fullEmail && (
                             <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-ink)]">
                               {fullEmail}

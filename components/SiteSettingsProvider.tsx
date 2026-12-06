@@ -28,6 +28,8 @@ const PLAYBACK_SPEED_STORAGE_KEY = 'han_ngu_playback_speed_v1';
 export const SITE_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS public.site_settings (
   id text PRIMARY KEY DEFAULT 'default',
   site_name text NOT NULL DEFAULT 'Hán Ngữ Studio',
+  key text UNIQUE,
+  value text,
   logo_url text,
   banner_url text DEFAULT '/images/chinese-study-desk.jpg',
   hero_slogan text NOT NULL DEFAULT 'Học tiếng Trung bài bản với bài giảng chuẩn mực và từ vựng Hán tự',
@@ -45,6 +47,8 @@ export const SITE_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS public.site_setting
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS key text;
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS value text;
 ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS zalo_url text;
 ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS facebook_url text;
 ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS youtube_channel_url text;
@@ -88,6 +92,7 @@ interface SiteSettingsContextValue {
   playbackSpeed: PlaybackSpeed;
   setPlaybackSpeed: (speed: PlaybackSpeed) => void;
   saveSettings: (next: SiteSettings) => Promise<SaveSiteSettingsResult>;
+  saveBrandName: (brandName: string) => Promise<SaveSiteSettingsResult>;
   resetSettings: () => Promise<SaveSiteSettingsResult>;
 }
 
@@ -97,6 +102,12 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue>({
   playbackSpeed: 1.0,
   setPlaybackSpeed: () => {},
   saveSettings: async () => ({
+    ok: true,
+    usedLocalFallback: true,
+    missingTable: false,
+    supabaseError: null,
+  }),
+  saveBrandName: async () => ({
     ok: true,
     usedLocalFallback: true,
     missingTable: false,
@@ -195,14 +206,23 @@ export function SiteSettingsProvider({
           const { data, error } = await supabase
             .from('site_settings')
             .select('*')
-            .limit(1)
-            .maybeSingle();
+            .limit(20);
 
           if (!active) return;
 
-          if (!error && data) {
-            const rawRec = data as Record<string, unknown>;
+          if (!error && data && data.length > 0) {
+            const rows = data as Array<Record<string, unknown>>;
+            const rawRec =
+              rows.find((r) => r.id === 'default') ??
+              rows.find((r) => typeof r.site_name === 'string' && r.site_name.trim()) ??
+              rows[0];
             const remote = normalizeSiteSettings(rawRec);
+            const brandRow = rows.find(
+              (r) => r.key === 'brand_name' && typeof r.value === 'string' && r.value.trim()
+            );
+            if (brandRow && typeof brandRow.value === 'string' && brandRow.value.trim()) {
+              remote.site_name = brandRow.value.trim();
+            }
             const merged: SiteSettings = {
               ...remote,
               zalo_url:
@@ -333,6 +353,22 @@ export function SiteSettingsProvider({
           .from('site_settings')
           .upsert(fullPayload, { onConflict: 'id' });
 
+        const syncBrandKeyRow = async () => {
+          try {
+            await supabase.from('site_settings').upsert(
+              {
+                id: 'brand_name',
+                key: 'brand_name',
+                value: normalized.site_name,
+                site_name: normalized.site_name,
+              },
+              { onConflict: 'id' }
+            );
+          } catch {
+            // Ignore if key/value columns do not exist yet; site_name on default row is saved
+          }
+        };
+
         if (error) {
           const msgLower = (error.message ?? '').toLowerCase();
           const missingOptionalCols =
@@ -350,6 +386,7 @@ export function SiteSettingsProvider({
               .upsert(basePayload, { onConflict: 'id' });
 
             if (!fallbackRes.error) {
+              await syncBrandKeyRow();
               return {
                 ok: true,
                 usedLocalFallback: false,
@@ -366,6 +403,8 @@ export function SiteSettingsProvider({
             supabaseError: error.message,
           };
         }
+
+        await syncBrandKeyRow();
 
         return {
           ok: true,
@@ -385,6 +424,17 @@ export function SiteSettingsProvider({
     []
   );
 
+  const saveBrandName = useCallback(
+    async (brandName: string): Promise<SaveSiteSettingsResult> => {
+      const cleaned = brandName.trim() || DEFAULT_SITE_SETTINGS.site_name;
+      return saveSettings({
+        ...settings,
+        site_name: cleaned,
+      });
+    },
+    [saveSettings, settings]
+  );
+
   const resetSettings = useCallback(async () => {
     return saveSettings({ ...DEFAULT_SITE_SETTINGS });
   }, [saveSettings]);
@@ -397,6 +447,7 @@ export function SiteSettingsProvider({
         playbackSpeed,
         setPlaybackSpeed,
         saveSettings,
+        saveBrandName,
         resetSettings,
       }}
     >

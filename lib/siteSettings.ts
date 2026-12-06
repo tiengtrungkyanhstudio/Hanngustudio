@@ -39,6 +39,8 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
   const siteName =
     typeof obj.site_name === 'string' && obj.site_name.trim()
       ? obj.site_name.trim()
+      : obj.key === 'brand_name' && typeof obj.value === 'string' && obj.value.trim()
+      ? obj.value.trim()
       : DEFAULT_SITE_SETTINGS.site_name;
 
   const heroSlogan =
@@ -86,13 +88,24 @@ export async function fetchServerSiteSettings(): Promise<SiteSettings> {
     const { data, error } = await supabase
       .from('site_settings')
       .select('*')
-      .limit(1)
-      .maybeSingle();
+      .limit(20);
 
-    if (error || !data) {
+    if (error || !data || data.length === 0) {
       return { ...DEFAULT_SITE_SETTINGS };
     }
-    return normalizeSiteSettings(data);
+
+    const rows = data as Array<Record<string, unknown>>;
+    const defaultRow =
+      rows.find((r) => r.id === 'default') ??
+      rows.find((r) => typeof r.site_name === 'string' && r.site_name.trim()) ??
+      rows[0];
+
+    const normalized = normalizeSiteSettings(defaultRow);
+    const brandRow = rows.find((r) => r.key === 'brand_name' && typeof r.value === 'string' && r.value.trim());
+    if (brandRow && typeof brandRow.value === 'string' && brandRow.value.trim()) {
+      normalized.site_name = brandRow.value.trim();
+    }
+    return normalized;
   } catch {
     return { ...DEFAULT_SITE_SETTINGS };
   }

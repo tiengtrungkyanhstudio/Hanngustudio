@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Fraunces, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
@@ -8,6 +8,7 @@ import { TopNav } from '@/components/TopNav';
 import { AnnouncementBar } from '@/components/AnnouncementBar';
 import { Footer } from '@/components/Footer';
 import { RealtimeChatWidget } from '@/components/RealtimeChatWidget';
+import { VisitorTracker } from '@/components/VisitorTracker';
 import { getSiteUrl } from '@/lib/types';
 import { darkenHexColor, fetchServerSiteSettings } from '@/lib/siteSettings';
 
@@ -41,6 +42,12 @@ function getMetadataBase(url: string): URL {
     return new URL('http://localhost:3000');
   }
 }
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await fetchServerSiteSettings();
@@ -105,16 +112,17 @@ export default async function RootLayout({
       }
       suppressHydrationWarning
     >
-      <body className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] antialiased transition-colors duration-150">
+      <body className="flex min-h-[100dvh] max-w-full flex-col overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-ink)] antialiased transition-colors duration-150">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <AuthProvider>
           <SiteSettingsProvider initialSettings={initialSettings}>
+            <VisitorTracker />
             <TopNav />
             <AnnouncementBar />
-            <main className="flex-1">{children}</main>
+            <main className="flex-1 max-w-full overflow-x-hidden">{children}</main>
             <Footer />
             <RealtimeChatWidget />
           </SiteSettingsProvider>

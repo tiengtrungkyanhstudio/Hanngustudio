@@ -15,9 +15,10 @@ import {
   Users,
   Youtube,
 } from 'lucide-react';
-import { useAuth } from '@/components/AuthProvider';
+import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { CHAT_DISPLAY_NAME_KEY } from '@/components/RealtimeChatWidget';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { formatPublicDisplayName, validateContentSecurity } from '@/lib/contentFilter';
 import { getBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import {
   COMMUNITY_TOPICS,
@@ -26,13 +27,6 @@ import {
   type CommunityPost,
   type CommunityTopic,
 } from '@/lib/types';
-import {
-  checkProhibitedContent,
-  getPublicDisplayName,
-  isAdminUser,
-  sanitizePublicAuthorName,
-  validateDisplayName,
-} from '@/lib/validation';
 
 const LIKED_POSTS_STORAGE_KEY = 'hanngu_liked_posts_v1';
 
@@ -92,7 +86,9 @@ function formatPostDate(iso: string): string {
 export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHubProps) {
   const { user, profile } = useAuth();
   const { settings } = useSiteSettings();
-  const isAdmin = isAdminUser(profile, user);
+  const isAdmin = Boolean(
+    user && isOfficialAdminEmail(user.email) && profile?.role === 'admin'
+  );
 
   const [posts, setPosts] = useState<CommunityPost[]>(initialPosts);
   const [missingTable, setMissingTable] = useState(initialMissingTable);
@@ -111,21 +107,21 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
   const [formStatus, setFormStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
 
-  // Prefill author name from auth profile or localStorage display name (never raw Gmail)
+  // Prefill author name safely from auth profile (masked if email) or localStorage display name
   useEffect(() => {
     if (user) {
-      setAuthorName(getPublicDisplayName(profile, user));
+      setAuthorName(formatPublicDisplayName(profile?.full_name, user.email));
       return;
     }
     try {
       const stored = window.localStorage.getItem(CHAT_DISPLAY_NAME_KEY);
       if (stored && stored.trim()) {
-        setAuthorName(sanitizePublicAuthorName(stored.trim()));
+        setAuthorName(formatPublicDisplayName(stored.trim()));
       }
     } catch {
       // Ignore storage errors
     }
-  }, [user, profile]);
+  }, [user, profile?.full_name]);
 
   // Restore liked post map from localStorage
   useEffect(() => {
@@ -256,45 +252,49 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
     },
   ];
 
+  const nameSecurity = validateContentSecurity(authorName, { allowEmpty: true });
+  const titleSecurity = validateContentSecurity(title, { allowEmpty: true });
+  const contentSecurity = validateContentSecurity(content, { allowEmpty: true });
+  const hasFilterViolation = !nameSecurity.ok || !titleSecurity.ok || !contentSecurity.ok;
+
   const handleSubmitPost = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormStatus(null);
 
-    const rawAuthor = isAdmin
+    const rawName = isAdmin
       ? authorName || profile?.full_name || 'Quản trị viên'
       : authorName;
-    const nameCheck = validateDisplayName(rawAuthor, { isAdmin });
-    if (!nameCheck.valid) {
-      setFormStatus({
-        type: 'err',
-        text: nameCheck.error || 'Tên hiển thị không hợp lệ.',
-      });
-      return;
-    }
-
-    const trimmedName = nameCheck.normalized;
+    const trimmedName = formatPublicDisplayName(rawName, user?.email);
     const trimmedContent = content.trim();
     const trimmedTitle = title.trim();
 
+    if (!rawName.trim()) {
+      setFormStatus({ type: 'err', text: 'Vui lòng nhập tên hiển thị của bạn.' });
+      return;
+    }
+    const nameCheck = validateContentSecurity(rawName, { fieldLabel: 'tên hiển thị' });
+    if (!nameCheck.ok) {
+      setFormStatus({ type: 'err', text: nameCheck.reason || 'Tên hiển thị không hợp lệ.' });
+      return;
+    }
+    if (trimmedTitle) {
+      const titleCheck = validateContentSecurity(trimmedTitle, { allowEmpty: true });
+      if (!titleCheck.ok) {
+        setFormStatus({ type: 'err', text: titleCheck.reason || 'Tiêu đề không phù hợp.' });
+        return;
+      }
+    }
     if (!trimmedContent) {
       setFormStatus({ type: 'err', text: 'Vui lòng nhập nội dung bài viết.' });
       return;
     }
-
-    const titleModeration = checkProhibitedContent(trimmedTitle);
-    if (!titleModeration.ok) {
+    const contentCheck = validateContentSecurity(trimmedContent, {
+      fieldLabel: 'nội dung bài viết',
+    });
+    if (!contentCheck.ok) {
       setFormStatus({
         type: 'err',
-        text: titleModeration.reason || 'Tiêu đề chứa nội dung không phù hợp.',
-      });
-      return;
-    }
-
-    const contentModeration = checkProhibitedContent(trimmedContent);
-    if (!contentModeration.ok) {
-      setFormStatus({
-        type: 'err',
-        text: contentModeration.reason || 'Nội dung bài viết chứa ngôn từ không phù hợp.',
+        text: contentCheck.reason || 'Nội dung bài viết không phù hợp.',
       });
       return;
     }
@@ -654,7 +654,7 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                     className={`rounded-xl border px-3 py-2.5 text-xs font-medium ${
                       formStatus.type === 'ok'
                         ? 'border-[#166534]/30 bg-[#DCFCE7]/50 text-[#166534] dark:border-[#4ADE80]/30 dark:bg-[#14532D]/30 dark:text-[#86EFAC]'
-                        : 'border-rose-500/35 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
+                        : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444]/40 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]'
                     }`}
                   >
                     {formStatus.text}
@@ -666,19 +666,28 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                     htmlFor="community-author-name"
                     className="block text-xs font-semibold text-[var(--text-ink)]"
                   >
-                    Tên hiển thị của bạn (2–30 ký tự)
+                    Tên hiển thị của bạn
                   </label>
                   <input
                     id="community-author-name"
                     type="text"
                     required
-                    minLength={2}
-                    maxLength={30}
+                    maxLength={50}
                     value={authorName}
                     onChange={(e) => setAuthorName(e.target.value)}
                     placeholder="Ví dụ: Minh Anh"
-                    className="mt-1 min-h-[42px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-ink)]"
+                    aria-invalid={!nameSecurity.ok}
+                    className={`mt-1 min-h-[44px] w-full rounded-lg border bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)] ${
+                      !nameSecurity.ok
+                        ? 'border-[#B91C1C] dark:border-[#EF4444]'
+                        : 'border-[var(--border-hairline)]'
+                    }`}
                   />
+                  {!nameSecurity.ok && (
+                    <p role="alert" className="mt-1 text-[11px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+                      {nameSecurity.reason}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -692,7 +701,7 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                     id="community-topic"
                     value={topic}
                     onChange={(e) => setTopic(e.target.value as CommunityTopic)}
-                    className="mt-1 min-h-[42px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm font-medium text-[var(--text-ink)]"
+                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base font-medium text-[var(--text-ink)]"
                   >
                     {COMMUNITY_TOPICS.map((item) => (
                       <option key={item} value={item}>
@@ -716,8 +725,18 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Ví dụ: Mẹo nhớ bộ thủ Tâm (心 / 忄)"
-                    className="mt-1 min-h-[42px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-ink)]"
+                    aria-invalid={!titleSecurity.ok}
+                    className={`mt-1 min-h-[44px] w-full rounded-lg border bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-ink)] ${
+                      !titleSecurity.ok
+                        ? 'border-[#B91C1C] dark:border-[#EF4444]'
+                        : 'border-[var(--border-hairline)]'
+                    }`}
                   />
+                  {!titleSecurity.ok && (
+                    <p role="alert" className="mt-1 text-[11px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+                      {titleSecurity.reason}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -735,14 +754,24 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     placeholder="Viết chia sẻ, mẹo học chữ Hán hoặc câu hỏi của bạn..."
-                    className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm leading-relaxed text-[var(--text-ink)]"
+                    aria-invalid={!contentSecurity.ok}
+                    className={`mt-1 w-full rounded-lg border bg-[var(--bg-canvas)] p-3 text-base leading-relaxed text-[var(--text-ink)] ${
+                      !contentSecurity.ok
+                        ? 'border-[#B91C1C] dark:border-[#EF4444]'
+                        : 'border-[var(--border-hairline)]'
+                    }`}
                   />
+                  {!contentSecurity.ok && (
+                    <p role="alert" className="mt-1 text-[11px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+                      {contentSecurity.reason}
+                    </p>
+                  )}
                 </div>
 
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-seal)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:opacity-50 cursor-pointer"
+                  disabled={submitting || hasFilterViolation || !authorName.trim() || !content.trim()}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-seal)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                 >
                   <PenSquare className="h-4 w-4" />
                   <span>{submitting ? 'Đang đăng bài...' : 'Đăng bài lên diễn đàn'}</span>
@@ -768,15 +797,15 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                          <span className="font-semibold text-[var(--accent-seal)]">
                             {post.topic}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className="font-semibold text-[var(--text-ink)]">
-                            {sanitizePublicAuthorName(post.author_name)}
+                            {formatPublicDisplayName(post.author_name)}
                           </span>
                           {post.is_admin && (
-                            <span className="inline-flex items-center gap-1 rounded border border-[#D4AF37]/60 bg-[#0F294A] px-1.5 py-0.5 text-[11px] font-semibold text-[#D4AF37]">
+                            <span className="inline-flex items-center gap-1 rounded border border-[var(--accent-seal)]/35 bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-seal)] dark:bg-[#991B1B]/25">
                               <ShieldCheck className="h-3 w-3" />
                               <span>Quản trị viên</span>
                             </span>
@@ -795,7 +824,7 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                                   type="button"
                                   disabled={deletingId === post.id}
                                   onClick={() => void handleDeletePost(post)}
-                                  className="min-h-[32px] rounded-lg bg-rose-700 px-2.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                                  className="min-h-[32px] rounded-lg bg-[#B91C1C] px-2.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                                 >
                                   {deletingId === post.id ? 'Đang xóa...' : 'Xác nhận xóa'}
                                 </button>
@@ -812,7 +841,7 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                                 type="button"
                                 onClick={() => setConfirmDeleteId(post.id)}
                                 aria-label="Xóa bài viết"
-                                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs font-medium text-[var(--text-muted)] hover:border-rose-500/40 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
+                                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs font-medium text-[var(--text-muted)] hover:border-[#B91C1C]/40 hover:text-[#B91C1C] dark:hover:text-[#FCA5A5] cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                                 <span>Xóa</span>
@@ -839,11 +868,11 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                           aria-pressed={liked}
                           className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
                             liked
-                              ? 'border-[#D4AF37]/60 bg-[#FAF8F5] text-[#0F294A] dark:bg-[#0F294A]/40 dark:text-[#D4AF37]'
+                              ? 'border-[var(--accent-seal)]/40 bg-[#FEF2F2] text-[var(--accent-seal)] dark:bg-[#991B1B]/20'
                               : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                           }`}
                         >
-                          <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-[#D4AF37] text-[#D4AF37]' : ''}`} />
+                          <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
                           <span>Thích</span>
                           <span className="font-mono-tabular">({post.likes_count})</span>
                         </button>
