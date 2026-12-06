@@ -39,12 +39,18 @@ export const SITE_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS public.site_setting
   zalo_url text,
   facebook_url text,
   youtube_channel_url text,
+  auth_enable_apple boolean NOT NULL DEFAULT false,
+  auth_enable_phone boolean NOT NULL DEFAULT false,
+  auth_enable_zalo boolean NOT NULL DEFAULT false,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS zalo_url text;
 ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS facebook_url text;
 ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS youtube_channel_url text;
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS auth_enable_apple boolean NOT NULL DEFAULT false;
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS auth_enable_phone boolean NOT NULL DEFAULT false;
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS auth_enable_zalo boolean NOT NULL DEFAULT false;
 
 ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
 
@@ -209,6 +215,18 @@ export function SiteSettingsProvider({
                 'youtube_channel_url' in rawRec
                   ? remote.youtube_channel_url
                   : local?.youtube_channel_url ?? remote.youtube_channel_url,
+              auth_enable_apple:
+                'auth_enable_apple' in rawRec
+                  ? remote.auth_enable_apple
+                  : local?.auth_enable_apple ?? remote.auth_enable_apple,
+              auth_enable_phone:
+                'auth_enable_phone' in rawRec
+                  ? remote.auth_enable_phone
+                  : local?.auth_enable_phone ?? remote.auth_enable_phone,
+              auth_enable_zalo:
+                'auth_enable_zalo' in rawRec
+                  ? remote.auth_enable_zalo
+                  : local?.auth_enable_zalo ?? remote.auth_enable_zalo,
             };
             setSettings(merged);
             writeLocalSettings(merged);
@@ -306,6 +324,9 @@ export function SiteSettingsProvider({
           zalo_url: normalized.zalo_url,
           facebook_url: normalized.facebook_url,
           youtube_channel_url: normalized.youtube_channel_url,
+          auth_enable_apple: normalized.auth_enable_apple,
+          auth_enable_phone: normalized.auth_enable_phone,
+          auth_enable_zalo: normalized.auth_enable_zalo,
         };
 
         const { error } = await supabase
@@ -314,13 +335,16 @@ export function SiteSettingsProvider({
 
         if (error) {
           const msgLower = (error.message ?? '').toLowerCase();
-          const missingCommunityCols =
+          const missingOptionalCols =
             (error.code === '42703' || error.code === 'PGRST204') &&
             (msgLower.includes('zalo_url') ||
               msgLower.includes('facebook_url') ||
-              msgLower.includes('youtube_channel_url'));
+              msgLower.includes('youtube_channel_url') ||
+              msgLower.includes('auth_enable_apple') ||
+              msgLower.includes('auth_enable_phone') ||
+              msgLower.includes('auth_enable_zalo'));
 
-          if (missingCommunityCols) {
+          if (missingOptionalCols) {
             const fallbackRes = await supabase
               .from('site_settings')
               .upsert(basePayload, { onConflict: 'id' });

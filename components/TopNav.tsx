@@ -3,9 +3,10 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X } from 'lucide-react';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { ProfileModal } from '@/components/ProfileModal';
 import { sanitizeMediaUrl } from '@/lib/types';
 
 export function TopNav() {
@@ -14,11 +15,17 @@ export function TopNav() {
   const { user, profile, loading, signOut } = useAuth();
   const { settings } = useSiteSettings();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
   const isAdmin = profile?.role === 'admin';
   const safeLogoUrl = sanitizeMediaUrl(settings.logo_url);
   const showLogo = Boolean(safeLogoUrl && failedLogoUrl !== safeLogoUrl);
+  const safeAvatarUrl = sanitizeMediaUrl(profile?.avatar_url);
+  const showAvatar = Boolean(safeAvatarUrl && failedAvatarUrl !== safeAvatarUrl);
+  const studentDisplayName = profile?.full_name || user?.email || 'Học viên';
+  const avatarInitial = studentDisplayName.trim().charAt(0).toUpperCase() || 'H';
 
   const handleSignOut = async () => {
     await signOut();
@@ -83,21 +90,33 @@ export function TopNav() {
           )}
         </nav>
 
-        {/* Zone 3: Single Primary Action */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Single Primary Action (Login CTA or Student Avatar + Name -> Profile Modal) */}
+        <div className="flex items-center gap-2.5 shrink-0">
           {!loading && user ? (
-            <div className="hidden md:flex items-center gap-3 lg:gap-4">
-              <span className="max-w-[140px] truncate text-xs font-medium text-[var(--text-muted)] lg:max-w-[160px]">
-                {profile?.full_name || user.email}
+            <button
+              type="button"
+              onClick={() => setProfileModalOpen(true)}
+              aria-label="Mở bảng Hồ sơ cá nhân"
+              className="hidden md:inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-1 pl-1.5 pr-3 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer sm:min-h-[40px]"
+            >
+              {showAvatar && safeAvatarUrl ? (
+                <img
+                  src={safeAvatarUrl}
+                  alt={`Ảnh đại diện ${studentDisplayName}`}
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedAvatarUrl(safeAvatarUrl)}
+                  className="h-7 w-7 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-seal)] text-[11px] font-bold text-white shrink-0">
+                  {avatarInitial}
+                </span>
+              )}
+              <span className="max-w-[130px] truncate lg:max-w-[160px]">
+                {studentDisplayName}
               </span>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="min-h-[36px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0 cursor-pointer sm:min-h-[40px] sm:px-4 sm:py-2"
-              >
-                Đăng xuất
-              </button>
-            </div>
+              <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
+            </button>
           ) : (
             <Link
               href="/dang-nhap"
@@ -170,10 +189,31 @@ export function TopNav() {
             )}
             <div className="my-2 border-t border-[var(--border-hairline)]" />
             {user ? (
-              <div className="flex flex-col gap-2 px-3 py-1">
-                <p className="truncate text-xs text-[var(--text-muted)]">
-                  {profile?.full_name || user.email}
-                </p>
+              <div className="flex flex-col gap-2 px-1 py-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    setProfileModalOpen(true);
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-left text-sm font-semibold text-[var(--text-ink)]"
+                >
+                  {showAvatar && safeAvatarUrl ? (
+                    <img
+                      src={safeAvatarUrl}
+                      alt={`Ảnh đại diện ${studentDisplayName}`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedAvatarUrl(safeAvatarUrl)}
+                      className="h-7 w-7 rounded-full object-cover shrink-0"
+                    />
+                  ) : (
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-seal)] text-xs font-bold text-white shrink-0">
+                      {avatarInitial}
+                    </span>
+                  )}
+                  <span className="flex-1 truncate">{studentDisplayName}</span>
+                  <span className="text-xs font-medium text-[var(--accent-seal)]">Hồ sơ</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -203,6 +243,8 @@ export function TopNav() {
           </nav>
         </div>
       )}
+
+      <ProfileModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} />
     </header>
   );
 }

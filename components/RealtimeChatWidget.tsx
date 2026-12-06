@@ -20,12 +20,15 @@ export const CHAT_DISPLAY_NAME_KEY = 'hanngu_chat_display_name_v1';
 
 const CHAT_SETUP_SQL = `CREATE TABLE IF NOT EXISTS public.chat_messages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid,
   sender_name text NOT NULL,
   message text NOT NULL,
   is_admin boolean NOT NULL DEFAULT false,
   is_pinned boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS user_id uuid;
 
 ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
 
@@ -34,6 +37,9 @@ CREATE POLICY "Anyone can read chat messages"
 
 CREATE POLICY "Anyone can send chat messages"
   ON public.chat_messages FOR INSERT WITH CHECK (length(trim(message)) > 0);
+
+CREATE POLICY "Owners can delete own chat messages"
+  ON public.chat_messages FOR DELETE USING (auth.uid() = user_id);
 
 CREATE POLICY "Admins can pin or delete chat messages"
   ON public.chat_messages FOR ALL
@@ -53,7 +59,7 @@ function formatMsgTime(iso: string): string {
 }
 
 export function RealtimeChatWidget() {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const isAdmin = profile?.role === 'admin';
 
   const [isOpen, setIsOpen] = useState(false);
@@ -81,21 +87,27 @@ export function RealtimeChatWidget() {
   }, [isOpen]);
 
   useEffect(() => {
-    if (isAdmin && profile?.full_name) {
-      setDisplayName(profile.full_name.trim());
+    if (user) {
+      const authName =
+        profile?.full_name?.trim() ||
+        user.email?.split('@')[0]?.trim() ||
+        user.phone ||
+        'Học viên';
+      setDisplayName(authName);
+      setEditingName(false);
       return;
     }
     try {
       const saved = window.localStorage.getItem(CHAT_DISPLAY_NAME_KEY);
       if (saved && saved.trim()) {
         setDisplayName(saved.trim());
-      } else if (profile?.full_name?.trim()) {
-        setDisplayName(profile.full_name.trim());
+      } else {
+        setDisplayName('');
       }
     } catch {
       // Ignore storage errors
     }
-  }, [isAdmin, profile?.full_name]);
+  }, [user, profile?.full_name]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -220,16 +232,39 @@ export function RealtimeChatWidget() {
 
     setSending(true);
     try {
-      const { data, error } = await supabase
+      const baseRow: {
+        sender_name: string;
+        message: string;
+        is_admin: boolean;
+        is_pinned: boolean;
+        user_id?: string;
+      } = {
+        sender_name: effectiveName,
+        message: trimmedMsg,
+        is_admin: isAdmin,
+        is_pinned: false,
+      };
+      let { data, error } = await supabase
         .from('chat_messages')
-        .insert({
-          sender_name: effectiveName,
-          message: trimmedMsg,
-          is_admin: isAdmin,
-          is_pinned: false,
-        })
+        .insert(user?.id ? { ...baseRow, user_id: user.id } : baseRow)
         .select('*')
         .single();
+
+      if (
+        error &&
+        user?.id &&
+        (error.code === '42703' ||
+          error.code === 'PGRST204' ||
+          (error.message ?? '').toLowerCase().includes('user_id'))
+      ) {
+        const retry = await supabase
+          .from('chat_messages')
+          .insert(baseRow)
+          .select('*')
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         setErrorText(error.message);
@@ -268,14 +303,15 @@ export function RealtimeChatWidget() {
     }
   };
 
-  const handleDeleteMessage = async (msgId: string) => {
-    if (!isAdmin) return;
+  const handleDeleteMessage = async (msg: ChatMessage) => {
+    const isOwner = Boolean(user?.id && msg.user_id && msg.user_id === user.id);
+    if (!isAdmin && !isOwner) return;
     const supabase = getBrowserSupabaseClient();
     if (!supabase) return;
 
-    const { error } = await supabase.from('chat_messages').delete().eq('id', msgId);
+    const { error } = await supabase.from('chat_messages').delete().eq('id', msg.id);
     if (!error) {
-      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      setMessages((prev) => prev.filter((m) => m.id !== msg.id));
     }
   };
 
@@ -428,24 +464,26 @@ export function RealtimeChatWidget() {
                       </span>
                     </div>
 
-                    {isAdmin && (
+                    {(isAdmin || (Boolean(user?.id) && Boolean(msg.user_id) && msg.user_id === user?.id)) && (
                       <div className="flex items-center gap-1">
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => void handleTogglePin(msg)}
+                            title={msg.is_pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
+                            aria-label={msg.is_pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-seal)] cursor-pointer"
+                          >
+                            {msg.is_pinned ? (
+                              <PinOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Pin className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => void handleTogglePin(msg)}
-                          title={msg.is_pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
-                          aria-label={msg.is_pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
-                          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-seal)] cursor-pointer"
-                        >
-                          {msg.is_pinned ? (
-                            <PinOff className="h-3.5 w-3.5" />
-                          ) : (
-                            <Pin className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteMessage(msg.id)}
+                          onClick={() => void handleDeleteMessage(msg)}
                           title="Xóa tin nhắn"
                           aria-label="Xóa tin nhắn"
                           className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[#FEF2F2] hover:text-[#B91C1C] dark:hover:bg-[#991B1B]/20 cursor-pointer"
@@ -474,7 +512,7 @@ export function RealtimeChatWidget() {
                 </p>
               )}
 
-              {!isAdmin && (editingName || !displayName) ? (
+              {!user && (editingName || !displayName) ? (
                 <form onSubmit={handleSaveName} className="flex items-center gap-1.5">
                   <input
                     type="text"
@@ -494,21 +532,21 @@ export function RealtimeChatWidget() {
                 </form>
               ) : (
                 <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                  <span>
+                  <span className="truncate">
                     Đang chat với tên:{' '}
                     <strong className="font-semibold text-[var(--text-ink)]">
-                      {isAdmin ? displayName || 'Quản trị viên' : displayName}
+                      {displayName || 'Học viên'}
                     </strong>
                     {isAdmin && ' (Quản trị viên)'}
                   </span>
-                  {!isAdmin && (
+                  {!user && (
                     <button
                       type="button"
                       onClick={() => {
                         setNameDraft(displayName);
                         setEditingName(true);
                       }}
-                      className="font-semibold text-[var(--accent-seal)] hover:underline cursor-pointer"
+                      className="font-semibold text-[var(--accent-seal)] hover:underline shrink-0 cursor-pointer"
                     >
                       Đổi tên
                     </button>

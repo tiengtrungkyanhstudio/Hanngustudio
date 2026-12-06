@@ -31,6 +31,7 @@ const LIKED_POSTS_STORAGE_KEY = 'hanngu_liked_posts_v1';
 
 const COMMUNITY_POSTS_SQL = `CREATE TABLE IF NOT EXISTS public.community_posts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid,
   author_name text NOT NULL,
   topic text NOT NULL DEFAULT 'Thảo luận',
   title text NOT NULL DEFAULT '',
@@ -39,6 +40,8 @@ const COMMUNITY_POSTS_SQL = `CREATE TABLE IF NOT EXISTS public.community_posts (
   is_admin boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.community_posts ADD COLUMN IF NOT EXISTS user_id uuid;
 
 ALTER TABLE public.community_posts ENABLE ROW LEVEL SECURITY;
 
@@ -51,9 +54,12 @@ CREATE POLICY "Anyone can publish community posts"
 CREATE POLICY "Anyone can update likes on community posts"
   ON public.community_posts FOR UPDATE USING (true) WITH CHECK (likes_count >= 0);
 
-CREATE POLICY "Admins can delete community posts"
+CREATE POLICY "Owners or Admins can delete community posts"
   ON public.community_posts FOR DELETE
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin'));
+  USING (
+    auth.uid() = user_id
+    OR EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin')
+  );
 
 ALTER PUBLICATION supabase_realtime ADD TABLE public.community_posts;`;
 
@@ -77,7 +83,7 @@ function formatPostDate(iso: string): string {
 }
 
 export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHubProps) {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const { settings } = useSiteSettings();
   const isAdmin = profile?.role === 'admin';
 
@@ -100,21 +106,24 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
 
   // Prefill author name from auth profile or localStorage display name
   useEffect(() => {
-    if (isAdmin && profile?.full_name?.trim()) {
-      setAuthorName(profile.full_name.trim());
+    if (user) {
+      const authName =
+        profile?.full_name?.trim() ||
+        user.email?.split('@')[0]?.trim() ||
+        user.phone ||
+        'Học viên';
+      setAuthorName(authName);
       return;
     }
     try {
       const stored = window.localStorage.getItem(CHAT_DISPLAY_NAME_KEY);
       if (stored && stored.trim()) {
         setAuthorName(stored.trim());
-      } else if (profile?.full_name?.trim()) {
-        setAuthorName(profile.full_name.trim());
       }
     } catch {
       // Ignore storage errors
     }
-  }, [isAdmin, profile?.full_name]);
+  }, [user, profile?.full_name]);
 
   // Restore liked post map from localStorage
   useEffect(() => {
@@ -272,7 +281,7 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
 
     setSubmitting(true);
     try {
-      if (!isAdmin) {
+      if (!user) {
         try {
           window.localStorage.setItem(CHAT_DISPLAY_NAME_KEY, trimmedName);
         } catch {
@@ -280,18 +289,43 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
         }
       }
 
-      const { data, error } = await supabase
+      const baseRow: {
+        author_name: string;
+        topic: CommunityTopic;
+        title: string;
+        content: string;
+        likes_count: number;
+        is_admin: boolean;
+        user_id?: string;
+      } = {
+        author_name: trimmedName,
+        topic,
+        title: trimmedTitle,
+        content: trimmedContent,
+        likes_count: 0,
+        is_admin: isAdmin,
+      };
+      let { data, error } = await supabase
         .from('community_posts')
-        .insert({
-          author_name: trimmedName,
-          topic,
-          title: trimmedTitle,
-          content: trimmedContent,
-          likes_count: 0,
-          is_admin: isAdmin,
-        })
+        .insert(user?.id ? { ...baseRow, user_id: user.id } : baseRow)
         .select('*')
         .single();
+
+      if (
+        error &&
+        user?.id &&
+        (error.code === '42703' ||
+          error.code === 'PGRST204' ||
+          (error.message ?? '').toLowerCase().includes('user_id'))
+      ) {
+        const retry = await supabase
+          .from('community_posts')
+          .insert(baseRow)
+          .select('*')
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         const msg = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
@@ -375,16 +409,17 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
     }
   };
 
-  const handleDeletePost = async (postId: string) => {
-    if (!isAdmin) return;
+  const handleDeletePost = async (post: CommunityPost) => {
+    const isOwner = Boolean(user?.id && post.user_id && post.user_id === user.id);
+    if (!isAdmin && !isOwner) return;
     const supabase = getBrowserSupabaseClient();
     if (!supabase) return;
 
-    setDeletingId(postId);
+    setDeletingId(post.id);
     try {
-      const { error } = await supabase.from('community_posts').delete().eq('id', postId);
+      const { error } = await supabase.from('community_posts').delete().eq('id', post.id);
       if (!error) {
-        setPosts((prev) => prev.filter((item) => item.id !== postId));
+        setPosts((prev) => prev.filter((item) => item.id !== post.id));
         setConfirmDeleteId(null);
       }
     } finally {
@@ -725,14 +760,14 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                           </time>
                         </div>
 
-                        {isAdmin && (
+                        {(isAdmin || (Boolean(user?.id) && Boolean(post.user_id) && post.user_id === user?.id)) && (
                           <div className="flex items-center gap-1.5">
                             {confirmingDelete ? (
                               <>
                                 <button
                                   type="button"
                                   disabled={deletingId === post.id}
-                                  onClick={() => void handleDeletePost(post.id)}
+                                  onClick={() => void handleDeletePost(post)}
                                   className="min-h-[32px] rounded-lg bg-[#B91C1C] px-2.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                                 >
                                   {deletingId === post.id ? 'Đang xóa...' : 'Xác nhận xóa'}
@@ -749,7 +784,7 @@ export function CommunityHub({ initialPosts, initialMissingTable }: CommunityHub
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(post.id)}
-                                aria-label="Xóa bài viết vi phạm"
+                                aria-label="Xóa bài viết"
                                 className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs font-medium text-[var(--text-muted)] hover:border-[#B91C1C]/40 hover:text-[#B91C1C] dark:hover:text-[#FCA5A5] cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />

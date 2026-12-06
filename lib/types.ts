@@ -24,6 +24,7 @@ export interface Profile {
   id: string;
   email: string | null;
   full_name: string | null;
+  avatar_url: string | null;
   role: UserRole;
 }
 
@@ -39,6 +40,7 @@ export interface StudyDocument {
 
 export interface SiteReview {
   id: string;
+  user_id: string | null;
   reviewer_name: string;
   rating: number;
   comment: string;
@@ -70,6 +72,7 @@ export function normalizeSiteReview(raw: Record<string, unknown>): SiteReview | 
 
   return {
     id,
+    user_id: typeof raw.user_id === 'string' && raw.user_id.trim() ? raw.user_id.trim() : null,
     reviewer_name: reviewerName.trim() || 'Học viên',
     rating,
     comment: commentText.trim(),
@@ -88,6 +91,7 @@ export const COMMUNITY_TOPICS: readonly CommunityTopic[] = [
 
 export interface ChatMessage {
   id: string;
+  user_id: string | null;
   sender_name: string;
   message: string;
   is_admin: boolean;
@@ -106,6 +110,7 @@ export function normalizeChatMessage(raw: Record<string, unknown>): ChatMessage 
   if (!msg) return null;
   return {
     id,
+    user_id: typeof raw.user_id === 'string' && raw.user_id.trim() ? raw.user_id.trim() : null,
     sender_name: sender,
     message: msg,
     is_admin: Boolean(raw.is_admin),
@@ -116,6 +121,7 @@ export function normalizeChatMessage(raw: Record<string, unknown>): ChatMessage 
 
 export interface CommunityPost {
   id: string;
+  user_id: string | null;
   author_name: string;
   topic: CommunityTopic;
   title: string;
@@ -143,6 +149,7 @@ export function normalizeCommunityPost(raw: Record<string, unknown>): CommunityP
   const likesNum = Number(raw.likes_count);
   return {
     id,
+    user_id: typeof raw.user_id === 'string' && raw.user_id.trim() ? raw.user_id.trim() : null,
     author_name: author,
     topic: normalizeCommunityTopic(raw.topic),
     title: typeof raw.title === 'string' ? raw.title.trim() : '',
@@ -169,6 +176,9 @@ export interface SiteSettings {
   zalo_url: string | null;
   facebook_url: string | null;
   youtube_channel_url: string | null;
+  auth_enable_apple: boolean;
+  auth_enable_phone: boolean;
+  auth_enable_zalo: boolean;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -185,6 +195,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   zalo_url: null,
   facebook_url: null,
   youtube_channel_url: null,
+  auth_enable_apple: false,
+  auth_enable_phone: false,
+  auth_enable_zalo: false,
 };
 
 export type PlaybackSpeed = 0.7 | 1.0 | 1.2;

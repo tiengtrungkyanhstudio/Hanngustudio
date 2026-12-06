@@ -64,6 +64,9 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
     zalo_url: sanitizeMediaUrl(obj.zalo_url) ?? null,
     facebook_url: sanitizeMediaUrl(obj.facebook_url) ?? null,
     youtube_channel_url: sanitizeMediaUrl(obj.youtube_channel_url) ?? null,
+    auth_enable_apple: Boolean(obj.auth_enable_apple),
+    auth_enable_phone: Boolean(obj.auth_enable_phone),
+    auth_enable_zalo: Boolean(obj.auth_enable_zalo),
   };
 }
 

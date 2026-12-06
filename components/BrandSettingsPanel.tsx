@@ -609,6 +609,57 @@ export function BrandSettingsPanel() {
           </div>
         </div>
 
+        {/* 8. Optional Login Providers on /dang-nhap (Google & Facebook always active) */}
+        <div className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+          <div>
+            <p className="text-xs font-semibold text-[var(--text-ink)]">
+              Phương thức đăng nhập học viên (/dang-nhap)
+            </p>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Mặc định hiển thị Google (Gmail), Facebook và Email/Mật khẩu. Bật thêm các nút dưới
+              đây khi bạn đã cấu hình xong nhà cung cấp tương ứng trong Supabase Auth.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <label className="flex min-h-[36px] items-center gap-2.5 text-xs font-medium text-[var(--text-ink)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={draft.auth_enable_apple}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, auth_enable_apple: e.target.checked }))
+                }
+                className="h-4 w-4 accent-[var(--accent-seal)]"
+              />
+              <span>Hiển thị nút Đăng nhập bằng Apple (Sign in with Apple)</span>
+            </label>
+
+            <label className="flex min-h-[36px] items-center gap-2.5 text-xs font-medium text-[var(--text-ink)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={draft.auth_enable_phone}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, auth_enable_phone: e.target.checked }))
+                }
+                className="h-4 w-4 accent-[var(--accent-seal)]"
+              />
+              <span>Hiển thị đăng nhập bằng Số điện thoại (OTP SMS)</span>
+            </label>
+
+            <label className="flex min-h-[36px] items-center gap-2.5 text-xs font-medium text-[var(--text-ink)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={draft.auth_enable_zalo}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, auth_enable_zalo: e.target.checked }))
+                }
+                className="h-4 w-4 accent-[var(--accent-seal)]"
+              />
+              <span>Hiển thị nút Đăng nhập bằng Zalo</span>
+            </label>
+          </div>
+        </div>
+
         <button
           type="submit"
           disabled={saving}

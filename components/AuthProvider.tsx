@@ -3,7 +3,28 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { getBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
-import type { Profile } from '@/lib/types';
+import { sanitizeMediaUrl, type Profile } from '@/lib/types';
+
+function extractUserAvatar(currentUser: User): string | null {
+  const meta = (currentUser.user_metadata ?? {}) as Record<string, unknown>;
+  return (
+    sanitizeMediaUrl(meta.avatar_url) ??
+    sanitizeMediaUrl(meta.picture) ??
+    sanitizeMediaUrl(meta.photo_url) ??
+    null
+  );
+}
+
+function extractUserDisplayName(currentUser: User): string | null {
+  const meta = (currentUser.user_metadata ?? {}) as Record<string, unknown>;
+  const candidates = [meta.full_name, meta.name, meta.preferred_username, meta.user_name];
+  for (const cand of candidates) {
+    if (typeof cand === 'string' && cand.trim()) {
+      return cand.trim();
+    }
+  }
+  return null;
+}
 
 interface AuthContextValue {
   user: User | null;
@@ -34,6 +55,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile(null);
       return;
     }
+    const avatarUrl = extractUserAvatar(currentUser);
+    const metaName = extractUserDisplayName(currentUser);
+
     const supabase = getBrowserSupabaseClient();
     if (!supabase) {
       setProfile(null);
@@ -50,7 +74,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile({
         id: data.id,
         email: data.email ?? currentUser.email ?? null,
-        full_name: data.full_name ?? (currentUser.user_metadata?.full_name as string | undefined) ?? null,
+        full_name:
+          (typeof data.full_name === 'string' && data.full_name.trim() ? data.full_name.trim() : null) ??
+          metaName,
+        avatar_url: avatarUrl,
         role: data.role === 'admin' ? 'admin' : 'student',
       });
       return;
@@ -60,7 +87,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile({
       id: currentUser.id,
       email: currentUser.email ?? null,
-      full_name: (currentUser.user_metadata?.full_name as string | undefined) ?? null,
+      full_name: metaName,
+      avatar_url: avatarUrl,
       role: 'student',
     });
   }, []);

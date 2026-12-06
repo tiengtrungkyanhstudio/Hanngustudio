@@ -37,6 +37,7 @@ grant execute on function public.increment_views() to anon, authenticated;
 -- 2. Bảng đánh giá & góp ý (site_reviews)
 create table if not exists public.site_reviews (
   id uuid primary key default gen_random_uuid(),
+  user_id uuid,
   reviewer_name text not null,
   rating int not null check (rating >= 1 and rating <= 5),
   comment text not null,
@@ -44,17 +45,23 @@ create table if not exists public.site_reviews (
   created_at timestamptz not null default now()
 );
 
+alter table public.site_reviews add column if not exists user_id uuid;
+
 alter table public.site_reviews enable row level security;
 
 create policy "Anyone can read featured reviews"
   on public.site_reviews for select
-  using (is_featured = true or exists (
+  using (is_featured = true or auth.uid() = user_id or exists (
     select 1 from public.profiles where id = auth.uid() and role = 'admin'
   ));
 
 create policy "Anyone can submit a review"
   on public.site_reviews for insert
   with check (rating >= 1 and rating <= 5 and is_featured = false);
+
+create policy "Owners can delete own reviews"
+  on public.site_reviews for delete
+  using (auth.uid() = user_id);
 
 create policy "Admins can update or delete reviews"
   on public.site_reviews for all

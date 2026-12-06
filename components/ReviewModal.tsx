@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Send, Star, X } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
 import { getBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 
 interface ReviewModalProps {
@@ -11,6 +12,7 @@ interface ReviewModalProps {
 }
 
 export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
+  const { user, profile } = useAuth();
   const [reviewerName, setReviewerName] = useState('');
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState('');
@@ -18,6 +20,20 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
+
+  useEffect(() => {
+    if (!open) return;
+    if (user) {
+      const authName =
+        profile?.full_name?.trim() ||
+        user.email?.split('@')[0]?.trim() ||
+        user.phone ||
+        '';
+      if (authName) {
+        setReviewerName(authName);
+      }
+    }
+  }, [open, user, profile?.full_name]);
 
   useEffect(() => {
     if (!open) return;
@@ -59,12 +75,32 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
 
     setSubmitting(true);
     try {
-      const { error } = await supabase.from('site_reviews').insert({
+      const baseRow: {
+        reviewer_name: string;
+        rating: number;
+        comment: string;
+        is_featured: boolean;
+        user_id?: string;
+      } = {
         reviewer_name: cleanName,
         rating,
         comment: cleanComment,
         is_featured: false,
-      });
+      };
+      let { error } = await supabase
+        .from('site_reviews')
+        .insert(user?.id ? { ...baseRow, user_id: user.id } : baseRow);
+
+      if (
+        error &&
+        user?.id &&
+        (error.code === '42703' ||
+          error.code === 'PGRST204' ||
+          (error.message ?? '').toLowerCase().includes('user_id'))
+      ) {
+        const retry = await supabase.from('site_reviews').insert(baseRow);
+        error = retry.error;
+      }
 
       if (error) {
         setNotice({
@@ -74,7 +110,11 @@ export function ReviewModal({ open, onClose, onSubmitted }: ReviewModalProps) {
         return;
       }
 
-      setReviewerName('');
+      setReviewerName(
+        user
+          ? profile?.full_name?.trim() || user.email?.split('@')[0]?.trim() || ''
+          : ''
+      );
       setRating(5);
       setComment('');
       setNotice({
