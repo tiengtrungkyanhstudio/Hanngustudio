@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from '@/lib/supabase';
 import {
   DEFAULT_SITE_SETTINGS,
+  parseHeroImages,
   sanitizeMediaUrl,
   type SiteSettings,
 } from '@/lib/types';
@@ -64,6 +65,7 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
     site_name: siteName,
     logo_url: logoUrl,
     banner_url: bannerUrl,
+    hero_images: parseHeroImages(obj.hero_images),
     hero_slogan: heroSlogan,
     announcement_enabled: Boolean(obj.announcement_enabled),
     announcement_text:
@@ -101,9 +103,15 @@ export async function fetchServerSiteSettings(): Promise<SiteSettings> {
       rows[0];
 
     const normalized = normalizeSiteSettings(defaultRow);
-    const brandRow = rows.find((r) => r.key === 'brand_name' && typeof r.value === 'string' && r.value.trim());
+    const brandRow = rows.find(
+      (r) => r.key === 'brand_name' && typeof r.value === 'string' && r.value.trim()
+    );
     if (brandRow && typeof brandRow.value === 'string' && brandRow.value.trim()) {
       normalized.site_name = brandRow.value.trim();
+    }
+    const heroImagesRow = rows.find((r) => r.key === 'hero_images');
+    if (heroImagesRow) {
+      normalized.hero_images = parseHeroImages(heroImagesRow.value);
     }
     return normalized;
   } catch {

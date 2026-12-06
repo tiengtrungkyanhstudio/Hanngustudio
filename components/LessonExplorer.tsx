@@ -1,15 +1,16 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, BookOpen, FileAudio, Search, Video } from 'lucide-react';
 import {
+  DEFAULT_HERO_IMAGES,
   HSK_LEVELS,
   extractYouTubeVideoId,
   formatHskLabel,
   normalizeHskLevel,
   normalizeVocabList,
-  sanitizeMediaUrl,
+  resolveActiveHeroImages,
   type Lesson,
 } from '@/lib/types';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
@@ -18,6 +19,8 @@ import { PracticeArena } from '@/components/PracticeArena';
 import { YouTubeEmbed } from '@/components/YouTubeEmbed';
 import { useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
+
+const LAST_HERO_IMAGE_STORAGE_KEY = 'hanngu_last_hero_image_v1';
 
 interface LessonExplorerProps {
   initialLessons: Lesson[];
@@ -37,11 +40,58 @@ export function LessonExplorer({
   const [activeLessonId, setActiveLessonId] = useState<string | null>(
     initialLessons[0]?.id ?? null
   );
+
+  const heroPool = useMemo(
+    () => resolveActiveHeroImages(settings.hero_images),
+    [settings.hero_images]
+  );
+
+  const [activeBannerSrc, setActiveBannerSrc] = useState<string>(
+    () => heroPool[0] ?? DEFAULT_HERO_IMAGES[0]
+  );
+  const activeBannerRef = useRef<string>(activeBannerSrc);
+  const [bannerReady, setBannerReady] = useState(true);
   const [failedBannerUrl, setFailedBannerUrl] = useState<string | null>(null);
 
-  const bannerSrc =
-    sanitizeMediaUrl(settings.banner_url) ?? '/images/chinese-study-desk.jpg';
-  const showBannerImg = Boolean(bannerSrc && failedBannerUrl !== bannerSrc);
+  useEffect(() => {
+    if (heroPool.length === 0) return;
+    let lastUrl: string | null = null;
+    try {
+      lastUrl = window.sessionStorage.getItem(LAST_HERO_IMAGE_STORAGE_KEY);
+    } catch {
+      lastUrl = null;
+    }
+
+    const candidates =
+      heroPool.length > 1 && lastUrl
+        ? heroPool.filter((url) => url !== lastUrl)
+        : heroPool;
+    const poolToPick = candidates.length > 0 ? candidates : heroPool;
+    const picked =
+      poolToPick[Math.floor(Math.random() * poolToPick.length)] ?? heroPool[0];
+
+    try {
+      window.sessionStorage.setItem(LAST_HERO_IMAGE_STORAGE_KEY, picked);
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+
+    setFailedBannerUrl(null);
+    if (picked === activeBannerRef.current) {
+      setBannerReady(true);
+      return;
+    }
+
+    activeBannerRef.current = picked;
+    setBannerReady(false);
+    setActiveBannerSrc(picked);
+    const raf = window.requestAnimationFrame(() => {
+      setBannerReady(true);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [heroPool]);
+
+  const showBannerImg = Boolean(activeBannerSrc && failedBannerUrl !== activeBannerSrc);
 
   const levelCounts = useMemo(() => {
     const counts = new Map<number, number>();
@@ -93,11 +143,11 @@ export function LessonExplorer({
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       {/* Hero Section */}
-      <section className="mb-8 grid grid-cols-1 items-stretch overflow-hidden rounded-2xl border border-[var(--accent-gold)]/40 bg-[var(--bg-surface)] shadow-2xs lg:grid-cols-12">
+      <section className="mb-8 grid grid-cols-1 items-stretch overflow-hidden rounded-2xl border border-[#D4AF37]/50 bg-[var(--bg-surface)] shadow-2xs lg:grid-cols-12">
         <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7">
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-gold)]/45 bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold tracking-wide text-[#B45309] dark:text-[#FBBF24]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-gold)]" aria-hidden="true" />
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/50 bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold tracking-wide text-[#B45309] dark:text-[#FBBF24]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D4AF37]" aria-hidden="true" />
               <span>Chương trình Hán ngữ tiêu chuẩn HSK 3.0 (Cấp 1 – Cấp 9)</span>
             </p>
             <h1 className="font-display mt-3 text-balance text-3xl font-bold tracking-tight text-[var(--text-ink)] sm:text-4xl">
@@ -112,36 +162,41 @@ export function LessonExplorer({
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a
               href="#danh-sach-bai-hoc"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--accent-seal)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#D4AF37]/60 bg-[#0F294A] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0A1D36]"
             >
               <span>Xem bài học công khai</span>
-              <ArrowRight className="h-4 w-4 text-[#FDE68A]" />
+              <ArrowRight className="h-4 w-4 text-[#D4AF37]" />
             </a>
             <Link
               href="/tai-lieu"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--accent-gold)]/45 bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#D4AF37]/50 bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)]"
             >
-              <FileAudio className="h-4 w-4 text-[#B45309] dark:text-[#FBBF24]" />
+              <FileAudio className="h-4 w-4 text-[#B45309] dark:text-[#D4AF37]" />
               <span>Kho tài liệu học viên</span>
             </Link>
           </div>
         </div>
 
-        <div className="relative min-h-[200px] border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] lg:col-span-5 lg:border-l lg:border-t-0">
-          {showBannerImg ? (
-            <img
-              src={bannerSrc}
-              alt={`Ảnh bìa ${settings.site_name}`}
-              referrerPolicy="no-referrer"
-              onError={() => setFailedBannerUrl(bannerSrc)}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full min-h-[220px] flex-col items-center justify-center p-6 text-center">
-              <span className="font-hanzi text-5xl font-semibold text-[var(--text-ink)]">汉语</span>
-              <span className="mt-2 text-xs text-[var(--text-muted)]">Lộ trình HSK 3.0 (Cấp 1 – 9)</span>
-            </div>
-          )}
+        <div className="p-3 sm:p-4 lg:col-span-5 lg:flex lg:items-stretch">
+          <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#D4AF37]/75 bg-[var(--bg-subtle)] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[250px] lg:h-full">
+            {showBannerImg ? (
+              <img
+                src={activeBannerSrc}
+                alt={`Ảnh bìa ${settings.site_name}`}
+                referrerPolicy="no-referrer"
+                onLoad={() => setBannerReady(true)}
+                onError={() => setFailedBannerUrl(activeBannerSrc)}
+                className={`h-full w-full object-cover transition-opacity duration-500 ${
+                  bannerReady ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            ) : (
+              <div className="flex h-full min-h-[210px] flex-col items-center justify-center p-6 text-center">
+                <span className="font-hanzi text-5xl font-semibold text-[var(--text-ink)]">汉语</span>
+                <span className="mt-2 text-xs text-[var(--text-muted)]">Lộ trình HSK 3.0 (Cấp 1 – 9)</span>
+              </div>
+            )}
+          </div>
         </div>
       </section>
 

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { AdminHeroImagesPanel } from '@/components/AdminHeroImagesPanel';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import { formatDurationVi } from '@/lib/tracking';
 import type { TodayAnalyticsReport } from '@/lib/analyticsStore';
@@ -305,6 +306,9 @@ export function AdminAnalyticsPanel() {
           </p>
         )}
       </section>
+
+      {/* Section 1B: Randomized Hero Image Pool (key: "hero_images" in site_settings) */}
+      <AdminHeroImagesPanel />
 
       {/* Section 2: Daily Visitor & Click Analytics Report (UTC+7) */}
       <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6">

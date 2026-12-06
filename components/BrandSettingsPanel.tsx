@@ -22,6 +22,7 @@ import {
   type ThemeMode,
 } from '@/lib/types';
 import { sanitizeHexColor } from '@/lib/siteSettings';
+import { AdminHeroImagesPanel } from '@/components/AdminHeroImagesPanel';
 import {
   SITE_SETTINGS_SQL,
   useSiteSettings,
@@ -201,7 +202,10 @@ export function BrandSettingsPanel() {
   const previewAccent = sanitizeHexColor(draft.primary_color);
 
   return (
-    <div className="split-view-grid">
+    <div className="space-y-6">
+      <AdminHeroImagesPanel />
+
+      <div className="split-view-grid">
       {/* Left Column: Branding & Theme Settings Form */}
       <form
         onSubmit={handleSubmit}
@@ -780,6 +784,7 @@ export function BrandSettingsPanel() {
           </pre>
         </div>
       </aside>
+      </div>
     </div>
   );
 }

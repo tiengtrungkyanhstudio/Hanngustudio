@@ -168,3 +168,71 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
     reader.readAsDataURL(blob);
   });
 }
+
+/**
+ * Client-side canvas compressor for wide homepage hero covers (up to 1280px wide, <= maxBytes).
+ */
+export async function compressHeroImageUnderLimit(
+  file: File,
+  maxBytes = 320 * 1024
+): Promise<{ blob: Blob; contentType: string; ext: string }> {
+  const imageUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Không thể đọc tệp hình ảnh này.'));
+      el.src = imageUrl;
+    });
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Trình duyệt không hỗ trợ xử lý ảnh.');
+    }
+
+    const dimensionSteps = [1280, 960, 720, 540];
+    const qualitySteps = [0.84, 0.72, 0.6, 0.48, 0.36];
+
+    for (const maxDim of dimensionSteps) {
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const targetW = Math.max(1, Math.round(img.width * scale));
+      const targetH = Math.max(1, Math.round(img.height * scale));
+      canvas.width = targetW;
+      canvas.height = targetH;
+      ctx.clearRect(0, 0, targetW, targetH);
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      for (const quality of qualitySteps) {
+        const webpBlob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), 'image/webp', quality)
+        );
+        if (webpBlob && webpBlob.size <= maxBytes) {
+          return { blob: webpBlob, contentType: 'image/webp', ext: 'webp' };
+        }
+        const jpegBlob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), 'image/jpeg', quality)
+        );
+        if (jpegBlob && jpegBlob.size <= maxBytes) {
+          return { blob: jpegBlob, contentType: 'image/jpeg', ext: 'jpg' };
+        }
+      }
+    }
+
+    const scale = Math.min(1, 480 / Math.max(img.width || 1, img.height || 1));
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    const lastBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.4)
+    );
+    if (!lastBlob) {
+      throw new Error('Không thể nén ảnh bìa.');
+    }
+    return { blob: lastBlob, contentType: 'image/jpeg', ext: 'jpg' };
+  } finally {
+    URL.revokeObjectURL(imageUrl);
+  }
+}

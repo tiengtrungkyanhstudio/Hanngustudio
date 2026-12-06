@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   Camera,
   Check,
-  ExternalLink,
   Image as ImageIcon,
   Lock,
   LogOut,
@@ -393,16 +392,20 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
                   <h2 className="font-display text-lg font-bold text-[var(--text-ink)] truncate sm:text-xl">
                     {publicName}
                   </h2>
-                  {isAdmin && (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-seal)]/35 bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-seal)] dark:bg-[#991B1B]/25">
-                      <ShieldCheck className="h-3.5 w-3.5" />
+                  {isAdmin ? (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#D4AF37]/60 bg-[#0F294A] px-2.5 py-0.5 text-[11px] font-bold text-[#FAF8F5]">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#D4AF37]" />
                       <span>Quản trị viên</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#D4AF37]/45 bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F294A] dark:text-[#D4AF37]">
+                      <span>Học viên</span>
                     </span>
                   )}
                 </div>
-                {!isAdmin && (
-                  <p className="text-xs font-medium text-[var(--text-muted)]">Học viên HSK</p>
-                )}
+                <p className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
+                  {isAdmin ? 'Chủ sở hữu Hán Ngữ Studio' : 'Thành viên Hán Ngữ Studio'}
+                </p>
               </div>
             </div>
 
@@ -586,25 +589,14 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
       </div>
 
       {/* Footer Actions */}
-      <div className="space-y-2.5 border-t border-[var(--border-hairline)] pt-4">
-        {mode === 'modal' && (
-          <Link
-            href="/ho-so"
-            onClick={onCloseModal}
-            className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
-          >
-            <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-seal)]" />
-            <span>Mở Trang cá nhân đầy đủ (/ho-so)</span>
-          </Link>
-        )}
-
+      <div className="space-y-3 border-t border-[var(--border-hairline)] pt-5">
         {isAdmin && (
           <Link
             href="/admin"
             onClick={onCloseModal}
-            className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs font-semibold text-[var(--accent-seal)] hover:bg-[var(--bg-subtle)]"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#D4AF37]/50 bg-[var(--bg-canvas)] px-4 text-sm font-semibold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:text-[#D4AF37]"
           >
-            <ShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4 text-[#D4AF37]" />
             <span>Mở trang Quản trị (/admin)</span>
           </Link>
         )}
@@ -612,9 +604,9 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
         <button
           type="button"
           onClick={() => void handleSignOut()}
-          className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer"
+          className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#D4AF37]/70 bg-[#0F294A] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0A1D36] cursor-pointer"
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-4 w-4 text-[#D4AF37]" />
           <span>Đăng xuất</span>
         </button>
 

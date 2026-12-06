@@ -13,6 +13,7 @@ import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
   DEFAULT_SITE_SETTINGS,
   normalizePlaybackSpeed,
+  parseHeroImages,
   type PlaybackSpeed,
   type SiteSettings,
 } from '@/lib/types';
@@ -93,6 +94,7 @@ interface SiteSettingsContextValue {
   setPlaybackSpeed: (speed: PlaybackSpeed) => void;
   saveSettings: (next: SiteSettings) => Promise<SaveSiteSettingsResult>;
   saveBrandName: (brandName: string) => Promise<SaveSiteSettingsResult>;
+  saveHeroImages: (urls: string[]) => Promise<SaveSiteSettingsResult>;
   resetSettings: () => Promise<SaveSiteSettingsResult>;
 }
 
@@ -108,6 +110,12 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue>({
     supabaseError: null,
   }),
   saveBrandName: async () => ({
+    ok: true,
+    usedLocalFallback: true,
+    missingTable: false,
+    supabaseError: null,
+  }),
+  saveHeroImages: async () => ({
     ok: true,
     usedLocalFallback: true,
     missingTable: false,
@@ -223,8 +231,15 @@ export function SiteSettingsProvider({
             if (brandRow && typeof brandRow.value === 'string' && brandRow.value.trim()) {
               remote.site_name = brandRow.value.trim();
             }
+            const heroImagesRow = rows.find((r) => r.key === 'hero_images');
+            const resolvedHeroImages = heroImagesRow
+              ? parseHeroImages(heroImagesRow.value)
+              : 'hero_images' in rawRec
+              ? remote.hero_images
+              : local?.hero_images ?? remote.hero_images;
             const merged: SiteSettings = {
               ...remote,
+              hero_images: resolvedHeroImages,
               zalo_url:
                 'zalo_url' in rawRec ? remote.zalo_url : local?.zalo_url ?? remote.zalo_url,
               facebook_url:
@@ -435,6 +450,64 @@ export function SiteSettingsProvider({
     [saveSettings, settings]
   );
 
+  const saveHeroImages = useCallback(
+    async (urls: string[]): Promise<SaveSiteSettingsResult> => {
+      const cleanUrls = parseHeroImages(urls);
+      const nextSettings: SiteSettings = {
+        ...settings,
+        hero_images: cleanUrls,
+      };
+      setSettings(nextSettings);
+      writeLocalSettings(nextSettings);
+
+      const supabase = getBrowserSupabaseClient();
+      if (!supabase) {
+        return {
+          ok: true,
+          usedLocalFallback: true,
+          missingTable: false,
+          supabaseError: 'Chưa cấu hình kết nối Supabase.',
+        };
+      }
+
+      try {
+        const { error } = await supabase.from('site_settings').upsert(
+          {
+            id: 'hero_images',
+            key: 'hero_images',
+            value: JSON.stringify(cleanUrls),
+            site_name: nextSettings.site_name || DEFAULT_SITE_SETTINGS.site_name,
+          },
+          { onConflict: 'id' }
+        );
+
+        if (error) {
+          return {
+            ok: true,
+            usedLocalFallback: true,
+            missingTable: isMissingTableError(error),
+            supabaseError: error.message,
+          };
+        }
+
+        return {
+          ok: true,
+          usedLocalFallback: false,
+          missingTable: false,
+          supabaseError: null,
+        };
+      } catch (err) {
+        return {
+          ok: true,
+          usedLocalFallback: true,
+          missingTable: false,
+          supabaseError: err instanceof Error ? err.message : 'Lỗi kết nối Supabase.',
+        };
+      }
+    },
+    [settings]
+  );
+
   const resetSettings = useCallback(async () => {
     return saveSettings({ ...DEFAULT_SITE_SETTINGS });
   }, [saveSettings]);
@@ -448,6 +521,7 @@ export function SiteSettingsProvider({
         setPlaybackSpeed,
         saveSettings,
         saveBrandName,
+        saveHeroImages,
         resetSettings,
       }}
     >

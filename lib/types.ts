@@ -163,11 +163,19 @@ export function normalizeCommunityPost(raw: Record<string, unknown>): CommunityP
 
 export type ThemeMode = 'light' | 'dark';
 
+export const DEFAULT_HERO_IMAGES: readonly string[] = [
+  '/images/chinese-study-desk.jpg',
+  '/images/hero-calligraphy-brush.jpg',
+  '/images/hero-hanzi-scroll.jpg',
+  '/images/hero-scholar-library.jpg',
+] as const;
+
 export interface SiteSettings {
   id: string;
   site_name: string;
   logo_url: string | null;
   banner_url: string | null;
+  hero_images: string[];
   hero_slogan: string;
   announcement_enabled: boolean;
   announcement_text: string;
@@ -187,6 +195,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   site_name: 'Hán Ngữ Studio',
   logo_url: null,
   banner_url: '/images/chinese-study-desk.jpg',
+  hero_images: [],
   hero_slogan: 'Học tiếng Trung bài bản với bài giảng chuẩn mực và từ vựng Hán tự',
   announcement_enabled: false,
   announcement_text: '',
@@ -269,6 +278,46 @@ export function sanitizeAvatarUrl(raw: unknown): string | undefined {
     return trimmed;
   }
   return undefined;
+}
+
+export function sanitizeHeroImageUrl(raw: unknown): string | undefined {
+  return sanitizeAvatarUrl(raw);
+}
+
+export function parseHeroImages(raw: unknown): string[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (Array.isArray(parsed)) {
+        list = parsed;
+      }
+    } catch {
+      return [];
+    }
+  } else {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of list) {
+    const clean = sanitizeHeroImageUrl(item);
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    result.push(clean);
+    if (result.length >= 24) break;
+  }
+  return result;
+}
+
+export function resolveActiveHeroImages(customImages: string[] | null | undefined): string[] {
+  const cleaned = parseHeroImages(customImages ?? []);
+  return cleaned.length > 0 ? cleaned : [...DEFAULT_HERO_IMAGES];
 }
 
 export function extractYouTubeVideoId(raw: unknown): string | null {

@@ -624,7 +624,7 @@ export function RealtimeChatWidget() {
                         {draftMsg.length}/{MAX_CHAT_MESSAGE_LENGTH}
                       </span>
                       <Link
-                        href="/ho-so"
+                        href="/tai-khoan"
                         className="font-semibold text-[var(--accent-seal)] hover:underline"
                       >
                         Đổi tên
