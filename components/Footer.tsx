@@ -107,7 +107,7 @@ export function Footer() {
 
   return (
     <>
-      <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-6 transition-colors duration-150">
+      <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] pt-6 pb-16 transition-colors duration-150 sm:pb-6">
         <div className="mx-auto max-w-7xl space-y-3 px-4 text-center sm:px-6 lg:px-8">
           {/* Compact Live Status Bar: Realtime Presence + Total Views + Quick Review CTA */}
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[var(--text-muted)]">

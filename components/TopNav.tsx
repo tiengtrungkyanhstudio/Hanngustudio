@@ -55,7 +55,7 @@ export function TopNav() {
         </Link>
 
         {/* Zone 2: Concise single-line navigation links */}
-        <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-5 lg:gap-6">
+        <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-4 lg:gap-5">
           <Link href="/" className={navLinkClass(pathname === '/' || pathname.startsWith('/bai-hoc'))}>
             Bài học
           </Link>
@@ -67,6 +67,9 @@ export function TopNav() {
           </Link>
           <Link href="/thi-thu" className={navLinkClass(pathname.startsWith('/thi-thu'))}>
             Thi thử
+          </Link>
+          <Link href="/cong-dong" className={navLinkClass(pathname.startsWith('/cong-dong'))}>
+            Cộng đồng
           </Link>
           {isAdmin && (
             <Link href="/admin" className={navLinkClass(pathname.startsWith('/admin'))}>
@@ -148,6 +151,13 @@ export function TopNav() {
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               Thi thử HSK 3.0
+            </Link>
+            <Link
+              href="/cong-dong"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+            >
+              Cộng đồng học viên
             </Link>
             {isAdmin && (
               <Link

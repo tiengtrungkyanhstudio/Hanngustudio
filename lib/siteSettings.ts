@@ -61,6 +61,9 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
     theme_mode: obj.theme_mode === 'dark' ? 'dark' : 'light',
     primary_color: sanitizeHexColor(obj.primary_color),
     footer_text: footerText,
+    zalo_url: sanitizeMediaUrl(obj.zalo_url) ?? null,
+    facebook_url: sanitizeMediaUrl(obj.facebook_url) ?? null,
+    youtube_channel_url: sanitizeMediaUrl(obj.youtube_channel_url) ?? null,
   };
 }
 

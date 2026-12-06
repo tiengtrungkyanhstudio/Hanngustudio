@@ -7,6 +7,7 @@ import { SiteSettingsProvider } from '@/components/SiteSettingsProvider';
 import { TopNav } from '@/components/TopNav';
 import { AnnouncementBar } from '@/components/AnnouncementBar';
 import { Footer } from '@/components/Footer';
+import { RealtimeChatWidget } from '@/components/RealtimeChatWidget';
 import { getSiteUrl } from '@/lib/types';
 import { darkenHexColor, fetchServerSiteSettings } from '@/lib/siteSettings';
 
@@ -115,6 +116,7 @@ export default async function RootLayout({
             <AnnouncementBar />
             <main className="flex-1">{children}</main>
             <Footer />
+            <RealtimeChatWidget />
           </SiteSettingsProvider>
         </AuthProvider>
       </body>

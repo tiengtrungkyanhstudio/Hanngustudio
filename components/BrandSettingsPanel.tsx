@@ -538,6 +538,77 @@ export function BrandSettingsPanel() {
           />
         </div>
 
+        {/* 7. Official Community Links (Zalo, Facebook Group, YouTube) */}
+        <div className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+          <div>
+            <p className="text-xs font-semibold text-[var(--text-ink)]">
+              Liên kết Cộng đồng chính thức (trang /cong-dong)
+            </p>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Tùy chỉnh đường dẫn dẫn tới nhóm Zalo, Facebook Group và kênh YouTube của bạn.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3">
+            <div>
+              <label
+                htmlFor="setting-zalo-url"
+                className="block text-[11px] font-semibold text-[var(--text-ink)]"
+              >
+                Link Nhóm Zalo
+              </label>
+              <input
+                id="setting-zalo-url"
+                type="url"
+                value={draft.zalo_url ?? ''}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, zalo_url: e.target.value || null }))
+                }
+                placeholder="https://zalo.me/g/..."
+                className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="setting-facebook-url"
+                className="block text-[11px] font-semibold text-[var(--text-ink)]"
+              >
+                Link Facebook Group
+              </label>
+              <input
+                id="setting-facebook-url"
+                type="url"
+                value={draft.facebook_url ?? ''}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, facebook_url: e.target.value || null }))
+                }
+                placeholder="https://www.facebook.com/groups/..."
+                className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="setting-youtube-channel-url"
+                className="block text-[11px] font-semibold text-[var(--text-ink)]"
+              >
+                Link Kênh YouTube
+              </label>
+              <input
+                id="setting-youtube-channel-url"
+                type="url"
+                value={draft.youtube_channel_url ?? ''}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, youtube_channel_url: e.target.value || null }))
+                }
+                placeholder="https://www.youtube.com/@..."
+                className="mt-1 min-h-[40px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
+              />
+            </div>
+          </div>
+        </div>
+
         <button
           type="submit"
           disabled={saving}

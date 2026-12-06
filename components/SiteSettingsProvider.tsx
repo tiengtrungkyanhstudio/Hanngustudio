@@ -36,8 +36,15 @@ export const SITE_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS public.site_setting
   theme_mode text NOT NULL DEFAULT 'light',
   primary_color text NOT NULL DEFAULT '#B91C1C',
   footer_text text NOT NULL DEFAULT 'Trang web được tạo bởi Trương Đức Kỳ Anh (张德棋英)',
+  zalo_url text,
+  facebook_url text,
+  youtube_channel_url text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS zalo_url text;
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS facebook_url text;
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS youtube_channel_url text;
 
 ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
 
@@ -188,9 +195,23 @@ export function SiteSettingsProvider({
           if (!active) return;
 
           if (!error && data) {
-            const remote = normalizeSiteSettings(data);
-            setSettings(remote);
-            writeLocalSettings(remote);
+            const rawRec = data as Record<string, unknown>;
+            const remote = normalizeSiteSettings(rawRec);
+            const merged: SiteSettings = {
+              ...remote,
+              zalo_url:
+                'zalo_url' in rawRec ? remote.zalo_url : local?.zalo_url ?? remote.zalo_url,
+              facebook_url:
+                'facebook_url' in rawRec
+                  ? remote.facebook_url
+                  : local?.facebook_url ?? remote.facebook_url,
+              youtube_channel_url:
+                'youtube_channel_url' in rawRec
+                  ? remote.youtube_channel_url
+                  : local?.youtube_channel_url ?? remote.youtube_channel_url,
+            };
+            setSettings(merged);
+            writeLocalSettings(merged);
             setHydrated(true);
             return;
           }
@@ -268,7 +289,7 @@ export function SiteSettingsProvider({
       }
 
       try {
-        const payload = {
+        const basePayload = {
           id: normalized.id || 'default',
           site_name: normalized.site_name,
           logo_url: normalized.logo_url,
@@ -280,12 +301,40 @@ export function SiteSettingsProvider({
           primary_color: normalized.primary_color,
           footer_text: normalized.footer_text,
         };
+        const fullPayload = {
+          ...basePayload,
+          zalo_url: normalized.zalo_url,
+          facebook_url: normalized.facebook_url,
+          youtube_channel_url: normalized.youtube_channel_url,
+        };
 
         const { error } = await supabase
           .from('site_settings')
-          .upsert(payload, { onConflict: 'id' });
+          .upsert(fullPayload, { onConflict: 'id' });
 
         if (error) {
+          const msgLower = (error.message ?? '').toLowerCase();
+          const missingCommunityCols =
+            (error.code === '42703' || error.code === 'PGRST204') &&
+            (msgLower.includes('zalo_url') ||
+              msgLower.includes('facebook_url') ||
+              msgLower.includes('youtube_channel_url'));
+
+          if (missingCommunityCols) {
+            const fallbackRes = await supabase
+              .from('site_settings')
+              .upsert(basePayload, { onConflict: 'id' });
+
+            if (!fallbackRes.error) {
+              return {
+                ok: true,
+                usedLocalFallback: false,
+                missingTable: false,
+                supabaseError: null,
+              };
+            }
+          }
+
           return {
             ok: true,
             usedLocalFallback: true,

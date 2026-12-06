@@ -78,6 +78,81 @@ export function normalizeSiteReview(raw: Record<string, unknown>): SiteReview | 
   };
 }
 
+export type CommunityTopic = 'Thảo luận' | 'Mẹo nhớ chữ Hán' | 'Hỏi đáp bài tập';
+
+export const COMMUNITY_TOPICS: readonly CommunityTopic[] = [
+  'Thảo luận',
+  'Mẹo nhớ chữ Hán',
+  'Hỏi đáp bài tập',
+];
+
+export interface ChatMessage {
+  id: string;
+  sender_name: string;
+  message: string;
+  is_admin: boolean;
+  is_pinned: boolean;
+  created_at: string;
+}
+
+export function normalizeChatMessage(raw: Record<string, unknown>): ChatMessage | null {
+  const id = typeof raw.id === 'string' ? raw.id : String(raw.id ?? '');
+  if (!id) return null;
+  const sender =
+    typeof raw.sender_name === 'string' && raw.sender_name.trim()
+      ? raw.sender_name.trim()
+      : 'Học viên';
+  const msg = typeof raw.message === 'string' ? raw.message.trim() : '';
+  if (!msg) return null;
+  return {
+    id,
+    sender_name: sender,
+    message: msg,
+    is_admin: Boolean(raw.is_admin),
+    is_pinned: Boolean(raw.is_pinned),
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : new Date().toISOString(),
+  };
+}
+
+export interface CommunityPost {
+  id: string;
+  author_name: string;
+  topic: CommunityTopic;
+  title: string;
+  content: string;
+  likes_count: number;
+  is_admin: boolean;
+  created_at: string;
+}
+
+export function normalizeCommunityTopic(raw: unknown): CommunityTopic {
+  if (raw === 'Mẹo nhớ chữ Hán') return 'Mẹo nhớ chữ Hán';
+  if (raw === 'Hỏi đáp bài tập') return 'Hỏi đáp bài tập';
+  return 'Thảo luận';
+}
+
+export function normalizeCommunityPost(raw: Record<string, unknown>): CommunityPost | null {
+  const id = typeof raw.id === 'string' ? raw.id : String(raw.id ?? '');
+  if (!id) return null;
+  const author =
+    typeof raw.author_name === 'string' && raw.author_name.trim()
+      ? raw.author_name.trim()
+      : 'Học viên';
+  const content = typeof raw.content === 'string' ? raw.content.trim() : '';
+  if (!content) return null;
+  const likesNum = Number(raw.likes_count);
+  return {
+    id,
+    author_name: author,
+    topic: normalizeCommunityTopic(raw.topic),
+    title: typeof raw.title === 'string' ? raw.title.trim() : '',
+    content,
+    likes_count: Number.isFinite(likesNum) && likesNum >= 0 ? Math.floor(likesNum) : 0,
+    is_admin: Boolean(raw.is_admin),
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : new Date().toISOString(),
+  };
+}
+
 export type ThemeMode = 'light' | 'dark';
 
 export interface SiteSettings {
@@ -91,6 +166,9 @@ export interface SiteSettings {
   theme_mode: ThemeMode;
   primary_color: string;
   footer_text: string;
+  zalo_url: string | null;
+  facebook_url: string | null;
+  youtube_channel_url: string | null;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -104,6 +182,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   theme_mode: 'light',
   primary_color: '#B91C1C',
   footer_text: 'Trang web được tạo bởi Trương Đức Kỳ Anh (张德棋英)',
+  zalo_url: null,
+  facebook_url: null,
+  youtube_channel_url: null,
 };
 
 export type PlaybackSpeed = 0.7 | 1.0 | 1.2;
