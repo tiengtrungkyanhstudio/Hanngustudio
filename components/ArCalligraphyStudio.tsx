@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import HanziWriter from 'hanzi-writer';
+import type HanziWriter from 'hanzi-writer';
 import {
   ArrowLeft,
   BookOpen,
@@ -30,11 +30,7 @@ import {
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
-import {
-  getHanziEntry,
-  searchHanziDictionary,
-  type HanziDictEntry,
-} from '@/lib/hanziDictionary';
+import type { HanziDictEntry } from '@/lib/hanziDictionary';
 import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
 type GridType = 'mi' | 'tian' | 'none';
@@ -219,14 +215,26 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     points: [],
   });
 
+  const [dictApi, setDictApi] = useState<typeof import('@/lib/hanziDictionary') | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void import('@/lib/hanziDictionary').then((mod) => {
+      if (active) setDictApi(mod);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const parsedInputChars = useMemo(() => extractHanziList(searchQuery), [searchQuery]);
   const searchResults = useMemo(
-    () => searchHanziDictionary(searchQuery, 10),
-    [searchQuery]
+    () => (dictApi ? dictApi.searchHanziDictionary(searchQuery, 10) : []),
+    [dictApi, searchQuery]
   );
   const dictEntry: HanziDictEntry | null = useMemo(
-    () => getHanziEntry(activeChar),
-    [activeChar]
+    () => (dictApi ? dictApi.getHanziEntry(activeChar) : null),
+    [dictApi, activeChar]
   );
 
   const selectedColor = useMemo(
@@ -483,45 +491,56 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
         ? 'rgba(15, 41, 74, 0.22)'
         : initColor.outlineHex;
 
-    try {
-      const writer = HanziWriter.create(container, activeChar, {
-        width: initSize,
-        height: initSize,
-        padding,
-        showOutline: true,
-        showCharacter: practiceMode === 'ar-trace',
-        strokeColor: effectiveStrokeColor,
-        outlineColor: effectiveOutlineColor,
-        radicalColor: effectiveStrokeColor,
-        highlightColor: '#D4AF37',
-        strokeAnimationSpeed: 1.15,
-        delayBetweenStrokes: 260,
-        onLoadCharDataSuccess: (data) => {
-          if (cancelled) return;
-          const strokeCount = Array.isArray(data?.strokes) ? data.strokes.length : 0;
-          setTotalStrokes(strokeCount);
-          setWriterStatus('ready');
-          if (practiceMode === 'stroke-order' && strokeCount > 0) {
-            setCurrentStrokeStep(strokeCount);
-            void writer.animateCharacter({
-              onComplete: () => {
-                if (!cancelled) {
-                  setCurrentStrokeStep(strokeCount);
-                }
-              },
-            });
-          }
-        },
-        onLoadCharDataError: () => {
-          if (cancelled) return;
-          setWriterStatus('error');
-        },
-      });
+    void (async () => {
+      try {
+        const { default: HanziWriterLib } = await import('hanzi-writer');
+        if (cancelled || !writerContainerRef.current) return;
 
-      writerRef.current = writer;
-    } catch {
-      setWriterStatus('error');
-    }
+        const writer = HanziWriterLib.create(container, activeChar, {
+          width: initSize,
+          height: initSize,
+          padding,
+          showOutline: true,
+          showCharacter: practiceMode === 'ar-trace',
+          strokeColor: effectiveStrokeColor,
+          outlineColor: effectiveOutlineColor,
+          radicalColor: effectiveStrokeColor,
+          highlightColor: '#D4AF37',
+          strokeAnimationSpeed: 1.15,
+          delayBetweenStrokes: 260,
+          onLoadCharDataSuccess: (data) => {
+            if (cancelled) return;
+            const strokeCount = Array.isArray(data?.strokes) ? data.strokes.length : 0;
+            setTotalStrokes(strokeCount);
+            setWriterStatus('ready');
+            if (practiceMode === 'stroke-order' && strokeCount > 0) {
+              setCurrentStrokeStep(strokeCount);
+              void writer.animateCharacter({
+                onComplete: () => {
+                  if (!cancelled) {
+                    setCurrentStrokeStep(strokeCount);
+                  }
+                },
+              });
+            }
+          },
+          onLoadCharDataError: () => {
+            if (cancelled) return;
+            setWriterStatus('error');
+          },
+        });
+
+        if (cancelled) {
+          container.innerHTML = '';
+          return;
+        }
+        writerRef.current = writer;
+      } catch {
+        if (!cancelled) {
+          setWriterStatus('error');
+        }
+      }
+    })();
 
     return () => {
       cancelled = true;

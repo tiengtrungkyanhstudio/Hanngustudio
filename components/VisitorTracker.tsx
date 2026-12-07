@@ -117,18 +117,38 @@ export function VisitorTracker() {
       });
     }
 
-    const heartbeatTimer = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      sendTrackPayload({
-        kind: 'heartbeat',
-        sessionId,
-        durationSeconds: getElapsedSeconds(),
-        path: pathnameRef.current,
-      });
-    }, HEARTBEAT_INTERVAL_MS);
+    let heartbeatTimer: number | null = null;
+
+    const stopHeartbeat = () => {
+      if (heartbeatTimer !== null) {
+        window.clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    };
+
+    const startHeartbeat = () => {
+      if (heartbeatTimer !== null || document.visibilityState !== 'visible') return;
+      heartbeatTimer = window.setInterval(() => {
+        if (document.visibilityState !== 'visible') {
+          stopHeartbeat();
+          return;
+        }
+        sendTrackPayload({
+          kind: 'heartbeat',
+          sessionId,
+          durationSeconds: getElapsedSeconds(),
+          path: pathnameRef.current,
+        });
+      }, HEARTBEAT_INTERVAL_MS);
+    };
+
+    if (document.visibilityState === 'visible') {
+      startHeartbeat();
+    }
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
+        stopHeartbeat();
         if (activeStartMsRef.current !== null) {
           accumulatedMsRef.current += Math.max(0, Date.now() - activeStartMsRef.current);
           activeStartMsRef.current = null;
@@ -146,10 +166,12 @@ export function VisitorTracker() {
         if (activeStartMsRef.current === null) {
           activeStartMsRef.current = Date.now();
         }
+        startHeartbeat();
       }
     };
 
     const handlePageHide = () => {
+      stopHeartbeat();
       if (activeStartMsRef.current !== null) {
         accumulatedMsRef.current += Math.max(0, Date.now() - activeStartMsRef.current);
         activeStartMsRef.current = null;
@@ -181,7 +203,7 @@ export function VisitorTracker() {
     document.addEventListener('click', handleDocumentClick, { capture: true, passive: true });
 
     return () => {
-      window.clearInterval(heartbeatTimer);
+      stopHeartbeat();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', handlePageHide);
       document.removeEventListener('click', handleDocumentClick, { capture: true });

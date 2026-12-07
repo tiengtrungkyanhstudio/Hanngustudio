@@ -170,7 +170,7 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 /**
- * Client-side canvas compressor for wide homepage hero covers (up to 1280px wide, <= maxBytes).
+ * Client-side canvas compressor for wide homepage hero covers (up to 1400px wide, quality 0.82 WebP/JPEG, <= maxBytes).
  */
 export async function compressHeroImageUnderLimit(
   file: File,
@@ -191,8 +191,8 @@ export async function compressHeroImageUnderLimit(
       throw new Error('Trình duyệt không hỗ trợ xử lý ảnh.');
     }
 
-    const dimensionSteps = [1280, 960, 720, 540];
-    const qualitySteps = [0.84, 0.72, 0.6, 0.48, 0.36];
+    const dimensionSteps = [1400, 1120, 880, 640];
+    const qualitySteps = [0.82, 0.72, 0.6, 0.48];
 
     for (const maxDim of dimensionSteps) {
       const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));

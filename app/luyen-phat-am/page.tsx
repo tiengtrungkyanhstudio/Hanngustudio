@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import { AiSpeakingStudio } from '@/components/AiSpeakingStudio';
+import { AiSpeakingLoader } from '@/components/AiSpeakingLoader';
 
 export const metadata: Metadata = {
   title: 'AI Luyện Nói, Sửa Ngữ Pháp & Chấm Phát Âm Từng Chữ',
@@ -16,5 +16,5 @@ export default async function LuyenPhatAmPage({ searchParams }: LuyenPhatAmPageP
   const params = searchParams ? await searchParams : undefined;
   const initialText = typeof params?.text === 'string' ? params.text : undefined;
 
-  return <AiSpeakingStudio initialText={initialText} />;
+  return <AiSpeakingLoader initialText={initialText} />;
 }

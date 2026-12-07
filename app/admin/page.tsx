@@ -1243,6 +1243,8 @@ export default function AdminPage() {
                               <img
                                 src={safeImgPreview}
                                 alt={`Xem trước ${row.hanzi || 'từ vựng'}`}
+                                loading="lazy"
+                                decoding="async"
                                 referrerPolicy="no-referrer"
                                 className="h-9 w-9 rounded-lg border border-[var(--border-hairline)] object-cover shrink-0"
                               />

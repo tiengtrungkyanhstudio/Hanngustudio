@@ -528,6 +528,8 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                     <img
                       src={currentCardImg}
                       alt={`Minh họa ${currentCard.hanzi}`}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() =>
                         setFailedFlashImg((prev) => ({ ...prev, [cardIndex]: true }))
@@ -758,6 +760,8 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                                   <img
                                     src={optImg}
                                     alt={opt.meaning}
+                                    loading="lazy"
+                                    decoding="async"
                                     referrerPolicy="no-referrer"
                                     className="h-11 w-11 rounded-lg border border-[var(--border-hairline)] object-cover shrink-0"
                                   />
@@ -933,6 +937,8 @@ export function PracticeArena({ vocabList, compact = false }: PracticeArenaProps
                             <img
                               src={sanitizeMediaUrl(currentStep.item.image_url)}
                               alt={`Minh họa ${currentStep.item.hanzi}`}
+                              loading="lazy"
+                              decoding="async"
                               referrerPolicy="no-referrer"
                               onError={() =>
                                 setFailedStepImg((prev) => ({

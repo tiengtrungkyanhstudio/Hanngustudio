@@ -258,6 +258,8 @@ export function QuizTab({ vocabList, allPoolVocab, playbackSpeed }: QuizTabProps
               <img
                 src={imgUrl}
                 alt={`Minh họa ${currentQuestion.item.hanzi}`}
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() =>
                   setFailedImg((prev) => ({ ...prev, [currentQuestion.id]: true }))

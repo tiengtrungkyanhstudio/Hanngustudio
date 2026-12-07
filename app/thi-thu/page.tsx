@@ -595,6 +595,8 @@ export default function MockExamPage() {
                           <img
                             src={sanitizeMediaUrl(currentQuestion.item.image_url)}
                             alt={currentQuestion.item.hanzi}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className="mt-3 h-20 w-20 rounded-xl border border-[var(--border-hairline)] object-cover"
                           />

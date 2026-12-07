@@ -125,6 +125,8 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
                         <img
                           src={safeImageUrl}
                           alt={`Minh họa ${item.hanzi}`}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           onError={() =>
                             setFailedImages((prev) => ({ ...prev, [idx]: true }))

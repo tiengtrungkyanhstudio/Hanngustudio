@@ -232,7 +232,7 @@ export function AdminHeroImagesPanel() {
           className={`mt-4 rounded-xl border px-4 py-3 text-xs font-medium ${
             notice.type === 'success'
               ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF]/35 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]'
-              : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444]/35 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]'
+              : 'border-[#B45309]/35 bg-[#FFFBEB] text-[#9A3412] dark:border-[#D4AF37]/45 dark:bg-[#78350F]/25 dark:text-[#FCD34D]'
           }`}
         >
           {notice.text}
@@ -312,6 +312,8 @@ export function AdminHeroImagesPanel() {
                   <img
                     src={url}
                     alt={`Ảnh bìa tùy chỉnh số ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
                   />
@@ -327,7 +329,7 @@ export function AdminHeroImagesPanel() {
                     type="button"
                     onClick={() => handleRemoveImage(idx)}
                     aria-label={`Xóa ảnh bìa số ${idx + 1}`}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-2.5 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEE2E2] dark:bg-[#991B1B]/25 dark:text-[#FCA5A5] shrink-0 cursor-pointer"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#B45309]/35 bg-[#FFFBEB] px-2.5 text-xs font-semibold text-[#B45309] transition-colors hover:bg-[#FEF3C7] dark:border-[#D4AF37]/40 dark:bg-[#78350F]/25 dark:text-[#FCD34D] shrink-0 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>Xóa</span>
@@ -347,6 +349,8 @@ export function AdminHeroImagesPanel() {
                   <img
                     src={src}
                     alt={`Ảnh bìa mặc định số ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                   <span className="absolute left-2 top-2 rounded-md bg-[#0F294A]/80 px-2 py-0.5 text-[10px] font-semibold text-[#FAF8F5]">

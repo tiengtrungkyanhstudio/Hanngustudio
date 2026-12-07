@@ -365,6 +365,8 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
                   <img
                     src={avatarUrl}
                     alt={`Ảnh đại diện ${publicName}`}
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={() => setFailedAvatar(true)}
                     className="h-20 w-20 rounded-full border-4 border-[var(--bg-canvas)] bg-[var(--bg-surface)] object-cover shadow-md"

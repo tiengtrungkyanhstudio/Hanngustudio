@@ -72,6 +72,8 @@ export function FlashcardTab({ vocabList, lessonLabel, playbackSpeed }: Flashcar
         <img
           src={imgUrl}
           alt={`Minh họa ${currentCard.hanzi}`}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailedImg((prev) => ({ ...prev, [cardIndex]: true }))}
           className="mb-3 h-16 w-16 rounded-xl border border-[var(--border-hairline)] object-cover sm:h-20 sm:w-20"

@@ -3,18 +3,19 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, Mic, ShieldCheck, X } from 'lucide-react';
+import { Menu, Mic, ShieldCheck, Users, X } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { useOnlinePresence } from '@/components/OnlinePresenceContext';
 import { formatPublicDisplayName } from '@/lib/contentFilter';
 import { sanitizeAvatarUrl, sanitizeMediaUrl } from '@/lib/types';
-import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 
 export function TopNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, profile, loading, signOut } = useAuth();
   const { settings } = useSiteSettings();
+  const { onlineCount } = useOnlinePresence();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
@@ -37,31 +38,44 @@ export function TopNav() {
   const navLinkClass = (active: boolean) =>
     `whitespace-nowrap shrink-0 text-sm font-medium transition-colors duration-150 ${
       active
-        ? 'text-[var(--accent-seal)] underline decoration-[var(--accent-seal)] underline-offset-4'
+        ? 'text-[var(--accent-seal)] underline decoration-[#D4AF37] decoration-2 underline-offset-4'
         : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
     }`;
 
   return (
     <header className="site-header sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm transition-colors duration-150">
-      <div className="site-topbar-inner mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6 lg:px-8">
-        {/* Zone 1: Single-line Brand Wordmark + Optional Logo */}
-        <Link
-          href="/"
-          className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-[var(--text-ink)] whitespace-nowrap shrink-0 sm:text-lg"
-        >
-          {showLogo && safeLogoUrl && (
-            <img
-              src={safeLogoUrl}
-              alt={`Logo ${settings.site_name}`}
-              referrerPolicy="no-referrer"
-              onError={() => setFailedLogoUrl(safeLogoUrl)}
-              className="h-6 w-6 rounded-md border border-[var(--border-hairline)] object-cover shrink-0 sm:h-7 sm:w-7"
-            />
-          )}
-          <span className="max-w-[180px] truncate sm:max-w-none">{settings.site_name}</span>
-        </Link>
+      <div className="site-topbar-inner mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:gap-5 sm:px-6 lg:px-8">
+        {/* Zone 1: Brand Wordmark + Compact Online Indicator */}
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <Link
+            href="/"
+            className="flex min-w-0 items-center gap-2 font-display text-base font-bold tracking-tight text-[var(--text-ink)] whitespace-nowrap shrink-0 sm:text-lg"
+          >
+            {showLogo && safeLogoUrl && (
+              <img
+                src={safeLogoUrl}
+                alt={`Logo ${settings.site_name}`}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setFailedLogoUrl(safeLogoUrl)}
+                className="h-7 w-7 rounded-md border border-[#D4AF37]/60 object-cover shrink-0"
+              />
+            )}
+            <span className="max-w-[155px] truncate sm:max-w-[220px]">{settings.site_name}</span>
+          </Link>
 
-        {/* Zone 2: Concise single-line navigation links */}
+          <span
+            aria-label="Số người đang trực tuyến"
+            title="Số học viên đang trực tuyến"
+            className="inline-flex items-center gap-1 rounded-md border border-[#D4AF37]/40 bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-ink)] whitespace-nowrap shrink-0"
+          >
+            <Users className="h-3 w-3 text-[#0F766E] dark:text-[#2DD4BF]" />
+            <span className="hidden lg:inline text-[var(--text-muted)]">Đang trực tuyến:</span>
+            <strong className="font-mono-tabular">{onlineCount !== null ? onlineCount : 1}</strong>
+          </span>
+        </div>
+
+        {/* Zone 2: Concise single-line desktop navigation links */}
         <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-4 lg:gap-5">
           <Link href="/" className={navLinkClass(pathname === '/' || pathname.startsWith('/bai-hoc'))}>
             Bài học
@@ -112,35 +126,32 @@ export function TopNav() {
               Quản trị
             </Link>
           )}
-          {!user && !loading && (
-            <Link href="/dang-ky" className={navLinkClass(pathname.startsWith('/dang-ky'))}>
-              Đăng ký
-            </Link>
-          )}
         </nav>
 
-        {/* Zone 3: Single Primary Action (Login CTA or Student Avatar + Name -> /tai-khoan) */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Zone 3: Single Primary Account Action + Mobile Menu Trigger */}
+        <div className="flex items-center gap-2 shrink-0">
           {!loading && user ? (
             <Link
               href="/tai-khoan"
               aria-label="Mở trang Thông tin cá nhân"
-              className="hidden md:inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[#D4AF37]/55 bg-[var(--bg-surface)] py-1 pl-1.5 pr-3 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] sm:min-h-[40px]"
+              className="hidden md:inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#D4AF37]/55 bg-[var(--bg-surface)] py-1 pl-1.5 pr-3 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)]"
             >
               {showAvatar && safeAvatarUrl ? (
                 <img
                   src={safeAvatarUrl}
                   alt={`Ảnh đại diện ${studentDisplayName}`}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setFailedAvatarUrl(safeAvatarUrl)}
-                  className="h-7 w-7 rounded-full object-cover shrink-0"
+                  className="h-7 w-7 rounded-md object-cover shrink-0"
                 />
               ) : (
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-seal)] text-[11px] font-bold text-white shrink-0">
+                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--accent-seal)] text-[11px] font-bold text-white shrink-0">
                   {avatarInitial}
                 </span>
               )}
-              <span className="max-w-[130px] truncate lg:max-w-[160px]">
+              <span className="max-w-[120px] truncate lg:max-w-[150px]">
                 {studentDisplayName}
               </span>
               {isAdmin && (
@@ -153,13 +164,12 @@ export function TopNav() {
           ) : (
             <Link
               href="/dang-nhap"
-              className="hidden md:inline-flex min-h-[36px] items-center justify-center rounded-lg bg-[var(--accent-seal)] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] whitespace-nowrap shrink-0 sm:min-h-[40px] sm:px-4 sm:py-2"
+              className="hidden md:inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[var(--accent-seal)] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-seal-hover)] whitespace-nowrap shrink-0"
             >
               Đăng nhập
             </Link>
           )}
 
-          {/* Mobile portrait/narrow-landscape drawer trigger */}
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
@@ -188,7 +198,7 @@ export function TopNav() {
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
-              AR Luyện Viết Chữ Đẹp
+              AR Luyện Viết Chữ Hán
             </Link>
             <Link
               href="/luyen-phat-am"
@@ -206,35 +216,35 @@ export function TopNav() {
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
-              Flashcard Từ Vựng 3D
+              Flashcard Từ Vựng
             </Link>
             <Link
               href="/luyen-tap"
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
-              Luyện tập &amp; Thi thử HSK
+              Luyện Tập &amp; Thi Thử HSK
             </Link>
             <Link
               href="/video-bai-giang"
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
-              Video bài giảng YouTube
+              Video Bài Giảng
             </Link>
             <Link
               href="/tai-lieu"
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
-              Kho tài liệu PDF & MP3
+              Kho tài liệu PDF &amp; MP3
             </Link>
             <Link
               href="/cong-dong"
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
-              Cộng đồng học viên
+              Cộng Đồng &amp; Đánh Giá
             </Link>
             {isAdmin && (
               <Link
@@ -242,7 +252,7 @@ export function TopNav() {
                 onClick={() => setMobileOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-[var(--accent-seal)] hover:bg-[var(--bg-subtle)]"
               >
-                Quản trị nội dung
+                Quản trị
               </Link>
             )}
             <div className="my-2 border-t border-[var(--border-hairline)]" />
@@ -257,12 +267,14 @@ export function TopNav() {
                     <img
                       src={safeAvatarUrl}
                       alt={`Ảnh đại diện ${studentDisplayName}`}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => setFailedAvatarUrl(safeAvatarUrl)}
-                      className="h-7 w-7 rounded-full object-cover shrink-0"
+                      className="h-7 w-7 rounded-md object-cover shrink-0"
                     />
                   ) : (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-seal)] text-xs font-bold text-white shrink-0">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--accent-seal)] text-xs font-bold text-white shrink-0">
                       {avatarInitial}
                     </span>
                   )}
@@ -300,8 +312,6 @@ export function TopNav() {
           </nav>
         </div>
       )}
-      {/* Slim Global Beijing Voice & Speed Control Bar */}
-      <PlaybackSpeedControl variant="header" />
     </header>
   );
 }

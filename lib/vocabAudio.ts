@@ -97,10 +97,11 @@ const PREFERRED_MAINLAND_VOICE_NAMES = [
 
 const SENTENCE_PAUSE_MS = 280;
 const MAX_CHUNK_CHARS = 140;
-const MAX_BLOB_CACHE_ENTRIES = 240;
+const MAX_BLOB_CACHE_ENTRIES = 30;
 
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let voiceListenerAttached = false;
+let blobCacheCleanupAttached = false;
 
 let activeDefaultVoice: VoiceGender = 'female';
 let activeDefaultSpeed: PlaybackSpeed = 1.0;
@@ -380,9 +381,37 @@ export function stopBeijingTTS(): void {
   }
 }
 
+export function clearVocabAudioCache(): void {
+  for (const objectUrl of audioBlobUrlCache.values()) {
+    try {
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      // Ignore revoke errors
+    }
+  }
+  audioBlobUrlCache.clear();
+}
+
+function attachBlobCacheCleanup(): void {
+  if (blobCacheCleanupAttached || typeof window === 'undefined') return;
+  blobCacheCleanupAttached = true;
+  window.addEventListener('pagehide', clearVocabAudioCache, { passive: true });
+}
+
 function setCacheEntry(cacheKey: string, objectUrl: string) {
-  if (audioBlobUrlCache.has(cacheKey)) return;
-  if (audioBlobUrlCache.size >= MAX_BLOB_CACHE_ENTRIES) {
+  attachBlobCacheCleanup();
+
+  if (audioBlobUrlCache.has(cacheKey)) {
+    const prevUrl = audioBlobUrlCache.get(cacheKey);
+    audioBlobUrlCache.delete(cacheKey);
+    if (prevUrl && prevUrl !== objectUrl) {
+      try {
+        URL.revokeObjectURL(prevUrl);
+      } catch {
+        // Ignore revoke errors
+      }
+    }
+  } else if (audioBlobUrlCache.size >= MAX_BLOB_CACHE_ENTRIES) {
     const oldestKey = audioBlobUrlCache.keys().next().value;
     if (oldestKey) {
       const oldUrl = audioBlobUrlCache.get(oldestKey);
@@ -396,6 +425,7 @@ function setCacheEntry(cacheKey: string, objectUrl: string) {
       }
     }
   }
+
   audioBlobUrlCache.set(cacheKey, objectUrl);
 }
 
@@ -407,7 +437,12 @@ async function fetchNeuralChunkBlobUrl(
 ): Promise<string> {
   const cacheKey = `${chunkText}::${voice}::${rate}`;
   const cached = audioBlobUrlCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    // Refresh insertion order for true LRU eviction
+    audioBlobUrlCache.delete(cacheKey);
+    audioBlobUrlCache.set(cacheKey, cached);
+    return cached;
+  }
 
   const existingPromise = inflightBlobRequests.get(cacheKey);
   if (existingPromise) {

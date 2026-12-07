@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import { ArCalligraphyStudio } from '@/components/ArCalligraphyStudio';
+import { ArStudioLoader } from '@/components/ArStudioLoader';
 
 export const metadata: Metadata = {
   title: 'AR Luyện Viết Chữ Hán',
@@ -16,5 +16,5 @@ export default async function ArLuyenVietPage({ searchParams }: ArLuyenVietPageP
   const params = searchParams ? await searchParams : undefined;
   const initialChar = typeof params?.char === 'string' ? params.char : undefined;
 
-  return <ArCalligraphyStudio initialChar={initialChar} />;
+  return <ArStudioLoader initialChar={initialChar} />;
 }

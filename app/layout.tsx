@@ -4,6 +4,7 @@ import { Fraunces, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import { SiteSettingsProvider } from '@/components/SiteSettingsProvider';
+import { OnlinePresenceProvider } from '@/components/OnlinePresenceContext';
 import { TopNav } from '@/components/TopNav';
 import { AnnouncementBar } from '@/components/AnnouncementBar';
 import { Footer } from '@/components/Footer';
@@ -119,12 +120,14 @@ export default async function RootLayout({
         />
         <AuthProvider>
           <SiteSettingsProvider initialSettings={initialSettings}>
-            <VisitorTracker />
-            <TopNav />
-            <AnnouncementBar />
-            <main className="flex-1 max-w-full overflow-x-hidden">{children}</main>
-            <Footer />
-            <RealtimeChatWidget />
+            <OnlinePresenceProvider>
+              <VisitorTracker />
+              <TopNav />
+              <AnnouncementBar />
+              <main className="flex-1 max-w-full overflow-x-hidden">{children}</main>
+              <Footer />
+              <RealtimeChatWidget />
+            </OnlinePresenceProvider>
           </SiteSettingsProvider>
         </AuthProvider>
       </body>

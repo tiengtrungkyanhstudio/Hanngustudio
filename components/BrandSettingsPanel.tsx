@@ -22,6 +22,7 @@ import {
   type ThemeMode,
 } from '@/lib/types';
 import { sanitizeHexColor } from '@/lib/siteSettings';
+import { compressHeroImageUnderLimit } from '@/lib/profileCovers';
 import { AdminHeroImagesPanel } from '@/components/AdminHeroImagesPanel';
 import {
   SITE_SETTINGS_SQL,
@@ -32,7 +33,7 @@ import {
 const COLOR_PRESETS = [
   { label: 'Xanh Lam Đậm', hex: '#0F294A' },
   { label: 'Vàng Kim', hex: '#D4AF37' },
-  { label: 'Đỏ Son', hex: '#B91C1C' },
+  { label: 'Gốm Nung', hex: '#9A3412' },
   { label: 'Ngọc Bích', hex: '#0F766E' },
   { label: 'Hổ Phách', hex: '#B45309' },
 ];
@@ -80,7 +81,6 @@ export function BrandSettingsPanel() {
       const cleanName =
         slugifyVietnamese(file.name.replace(/\.[^/.]+$/, '')) ||
         (kind === 'logo' ? 'site-logo' : 'site-banner');
-      const storagePath = `branding/${kind}-${Date.now()}-${cleanName}.${ext}`;
 
       const fallbackMime =
         ext === 'png'
@@ -91,10 +91,23 @@ export function BrandSettingsPanel() {
           ? 'image/svg+xml'
           : 'image/jpeg';
 
+      let uploadBody: Blob | File = file;
+      let uploadExt = ext;
+      let uploadContentType = file.type || fallbackMime;
+
+      if (kind === 'banner' && ext !== 'svg') {
+        const compressed = await compressHeroImageUnderLimit(file, 320 * 1024);
+        uploadBody = compressed.blob;
+        uploadExt = compressed.ext;
+        uploadContentType = compressed.contentType;
+      }
+
+      const storagePath = `branding/${kind}-${Date.now()}-${cleanName}.${uploadExt}`;
+
       const { error: uploadError } = await supabase.storage
         .from('vocab-media')
-        .upload(storagePath, file, {
-          contentType: file.type || fallbackMime,
+        .upload(storagePath, uploadBody, {
+          contentType: uploadContentType,
           upsert: false,
         });
 
@@ -238,7 +251,7 @@ export function BrandSettingsPanel() {
             className={`rounded-lg border p-3 text-xs font-medium ${
               notice.type === 'success'
                 ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF]/35 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]'
-                : 'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444]/35 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]'
+                : 'border-[#B45309]/35 bg-[#FFFBEB] text-[#9A3412] dark:border-[#D4AF37]/45 dark:bg-[#78350F]/25 dark:text-[#FCD34D]'
             }`}
           >
             {notice.text}
@@ -322,7 +335,7 @@ export function BrandSettingsPanel() {
                 <button
                   type="button"
                   onClick={() => setDraft((prev) => ({ ...prev, logo_url: null }))}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5] cursor-pointer"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[#B45309] dark:text-[#FCD34D] cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span>Xóa</span>
@@ -336,6 +349,8 @@ export function BrandSettingsPanel() {
               <img
                 src={previewLogoUrl}
                 alt="Xem trước Logo"
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="h-11 w-11 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] object-cover shrink-0"
               />
@@ -402,6 +417,8 @@ export function BrandSettingsPanel() {
             <img
               src={previewBannerUrl}
               alt="Xem trước ảnh bìa"
+              loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="h-32 w-full rounded-lg border border-[var(--border-hairline)] object-cover"
             />
@@ -701,6 +718,8 @@ export function BrandSettingsPanel() {
                   <img
                     src={previewLogoUrl}
                     alt="Logo xem trước"
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="h-5 w-5 rounded object-cover"
                   />
