@@ -186,6 +186,13 @@ export function HskPracticeExamHub() {
     rebuildPracticeDeck(levelFilter, typeFilter);
   }, [levelFilter, typeFilter, rebuildPracticeDeck]);
 
+  const stopSpeech = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingId(null);
+  }, []);
+
   const handlePlayAudio = useCallback(
     (id: string, text: string | null | undefined) => {
       const clean = (text ?? '').trim();
@@ -277,6 +284,7 @@ export function HskPracticeExamHub() {
   };
 
   const handleSubmitExam = () => {
+    stopSpeech();
     setExamPhase('submitted');
   };
 
@@ -354,7 +362,10 @@ export function HskPracticeExamHub() {
             type="button"
             role="tab"
             aria-selected={mode === 'practice'}
-            onClick={() => setMode('practice')}
+            onClick={() => {
+              stopSpeech();
+              setMode('practice');
+            }}
             className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'practice'
                 ? 'border border-[#D4AF37]/80 bg-[#0F294A] text-white shadow-xs'
@@ -369,7 +380,10 @@ export function HskPracticeExamHub() {
             type="button"
             role="tab"
             aria-selected={mode === 'exam'}
-            onClick={() => setMode('exam')}
+            onClick={() => {
+              stopSpeech();
+              setMode('exam');
+            }}
             className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'exam'
                 ? 'border border-[#D4AF37]/80 bg-[#0F294A] text-white shadow-xs'

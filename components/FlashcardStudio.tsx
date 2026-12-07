@@ -222,7 +222,9 @@ export function FlashcardStudio() {
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLButtonElement ||
+        e.target instanceof HTMLAnchorElement
       ) {
         return;
       }
@@ -452,12 +454,12 @@ export function FlashcardStudio() {
                   setIsFlipped((prev) => !prev);
                 }
               }}
-              className={`preserve-3d relative min-h-[340px] w-full cursor-pointer transition-transform duration-500 sm:min-h-[380px] ${
+              className={`preserve-3d grid w-full cursor-pointer transition-transform duration-500 ${
                 isFlipped ? 'rotate-y-180' : ''
               }`}
             >
               {/* FRONT FACE */}
-              <div className="backface-hidden absolute inset-0 flex flex-col items-center justify-between rounded-2xl border-2 border-[#D4AF37]/75 bg-[var(--bg-surface)] p-6 shadow-sm sm:p-8">
+              <div className="backface-hidden col-start-1 row-start-1 flex min-h-[340px] flex-col items-center justify-between rounded-2xl border-2 border-[#D4AF37]/75 bg-[var(--bg-surface)] p-6 shadow-sm sm:min-h-[380px] sm:p-8">
                 <div className="flex w-full items-center justify-between text-xs text-[var(--text-muted)]">
                   <span>Mặt trước · HSK {activeCard.hsk_level}</span>
                   <span className="inline-flex items-center gap-1 font-medium text-[#B45309] dark:text-[#D4AF37]">
@@ -466,7 +468,7 @@ export function FlashcardStudio() {
                   </span>
                 </div>
 
-                <div className="my-auto flex flex-col items-center text-center">
+                <div className="my-auto flex flex-col items-center py-6 text-center">
                   <span className="font-hanzi text-6xl font-semibold tracking-wide text-[#0F294A] dark:text-[#FAF8F5] sm:text-7xl">
                     {activeCard.hanzi}
                   </span>
@@ -493,7 +495,7 @@ export function FlashcardStudio() {
               </div>
 
               {/* BACK FACE */}
-              <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between overflow-y-auto rounded-2xl border-2 border-[#D4AF37] bg-[#FAF8F5] p-6 shadow-sm dark:bg-[#171A21] sm:p-8">
+              <div className="backface-hidden rotate-y-180 col-start-1 row-start-1 flex min-h-[340px] flex-col justify-between rounded-2xl border-2 border-[#D4AF37] bg-[#FAF8F5] p-6 shadow-sm dark:bg-[#171A21] sm:min-h-[380px] sm:p-8">
                 <div className="flex w-full items-center justify-between text-xs text-[var(--text-muted)]">
                   <span>Mặt sau · Chi tiết từ vựng</span>
                   <span className="inline-flex items-center gap-1 font-medium text-[#B45309] dark:text-[#D4AF37]">
