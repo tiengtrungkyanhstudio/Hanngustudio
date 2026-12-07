@@ -5,7 +5,10 @@ import Link from 'next/link';
 import HanziWriter from 'hanzi-writer';
 import {
   ArrowLeft,
+  BookOpen,
   Camera,
+  ChevronDown,
+  ChevronUp,
   Eraser,
   Flashlight,
   FlashlightOff,
@@ -17,13 +20,19 @@ import {
   PenTool,
   Play,
   RotateCcw,
+  Search,
   StepForward,
   Undo2,
   Unlock,
   Volume2,
   X,
 } from 'lucide-react';
-import { playVocabAudio } from '@/lib/vocabAudio';
+import {
+  getHanziEntry,
+  searchHanziDictionary,
+  type HanziDictEntry,
+} from '@/lib/hanziDictionary';
+import { speakBeijingMandarin, warmUpMandarinVoices } from '@/lib/vocabAudio';
 
 type GridType = 'mi' | 'tian' | 'none';
 type PracticeMode = 'ar-trace' | 'stroke-order';
@@ -42,12 +51,24 @@ const SUGGESTED_CHARACTERS = [
   '福',
   '安',
   '心',
-  '人',
-  '大',
-  '中',
-  '国',
+  '道',
   '书',
+  '和',
+  '春',
+  '茶',
 ] as const;
+
+const SIZE_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  size: number;
+  note: string;
+}> = [
+  { id: 'small', label: 'Ô ly nhỏ', size: 90, note: '1.5cm' },
+  { id: 'standard', label: 'Ô ly chuẩn', size: 140, note: '2cm' },
+  { id: 'large', label: 'Ô ly lớn', size: 210, note: '3cm' },
+  { id: 'grand', label: 'Đại tự', size: 320, note: 'Bút lông' },
+];
 
 const STROKE_COLOR_OPTIONS: ReadonlyArray<{
   id: string;
@@ -64,18 +85,11 @@ const STROKE_COLOR_OPTIONS: ReadonlyArray<{
     paperInkHex: '#0F294A',
   },
   {
-    id: 'vermilion',
-    label: 'Đỏ son nghiên bút',
-    hex: '#B91C1C',
-    outlineHex: 'rgba(185, 28, 28, 0.28)',
-    paperInkHex: '#B91C1C',
-  },
-  {
-    id: 'white',
-    label: 'Trắng sáng',
-    hex: '#FFFFFF',
-    outlineHex: 'rgba(255, 255, 255, 0.36)',
-    paperInkHex: '#1C1917',
+    id: 'ink',
+    label: 'Đen mực tàu',
+    hex: '#1E293B',
+    outlineHex: 'rgba(30, 41, 59, 0.28)',
+    paperInkHex: '#1E293B',
   },
   {
     id: 'gold',
@@ -83,6 +97,13 @@ const STROKE_COLOR_OPTIONS: ReadonlyArray<{
     hex: '#D4AF37',
     outlineHex: 'rgba(212, 175, 55, 0.35)',
     paperInkHex: '#9A7B16',
+  },
+  {
+    id: 'white',
+    label: 'Trắng sáng',
+    hex: '#FFFFFF',
+    outlineHex: 'rgba(255, 255, 255, 0.36)',
+    paperInkHex: '#1E293B',
   },
 ];
 
@@ -105,16 +126,21 @@ interface ArCalligraphyStudioProps {
 
 export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
   const initialExtracted = extractHanziList(initialChar || '');
-  const [charInput, setCharInput] = useState<string>(initialExtracted[0] || '永');
-  const [activeChar, setActiveChar] = useState<string>(initialExtracted[0] || '永');
+  const defaultChar = initialExtracted[0] || '永';
+
+  const [searchQuery, setSearchQuery] = useState<string>(defaultChar);
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [activeChar, setActiveChar] = useState<string>(defaultChar);
 
   const [practiceMode, setPracticeMode] = useState<PracticeMode>('ar-trace');
   const [gridType, setGridType] = useState<GridType>('mi');
   const [templateOpacity, setTemplateOpacity] = useState<number>(45);
-  const [charSize, setCharSize] = useState<number>(220);
+  const [charSize, setCharSize] = useState<number>(140);
   const [strokeColorId, setStrokeColorId] = useState<string>('navy');
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
+  const [dictExpanded, setDictExpanded] = useState<boolean>(true);
+  const [speakingTag, setSpeakingTag] = useState<string | null>(null);
 
   // Drag offset for character grid positioning
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -134,6 +160,17 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     originY: 0,
   });
 
+  // Two-finger pinch-to-zoom state
+  const pinchStateRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startSize: number;
+  }>({
+    active: false,
+    startDist: 0,
+    startSize: 140,
+  });
+
   // Camera & Torch states
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -146,13 +183,13 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
   const [torchOn, setTorchOn] = useState<boolean>(false);
   const [torchMessage, setTorchMessage] = useState<string | null>(null);
 
-  // Stage size measurement for responsive clamping on compact phones
-  const [maxStageSquare, setMaxStageSquare] = useState<number>(340);
+  // Stage size measurement for responsive clamping
+  const [maxStageSquare, setMaxStageSquare] = useState<number>(420);
 
   // HanziWriter state
   const writerContainerRef = useRef<HTMLDivElement | null>(null);
   const writerRef = useRef<HanziWriter | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const [totalStrokes, setTotalStrokes] = useState<number>(0);
   const [currentStrokeStep, setCurrentStrokeStep] = useState<number>(0);
   const [writerStatus, setWriterStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -171,7 +208,16 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     points: [],
   });
 
-  const parsedInputChars = useMemo(() => extractHanziList(charInput), [charInput]);
+  const parsedInputChars = useMemo(() => extractHanziList(searchQuery), [searchQuery]);
+  const searchResults = useMemo(
+    () => searchHanziDictionary(searchQuery, 10),
+    [searchQuery]
+  );
+  const dictEntry: HanziDictEntry | null = useMemo(
+    () => getHanziEntry(activeChar),
+    [activeChar]
+  );
+
   const selectedColor = useMemo(
     () =>
       STROKE_COLOR_OPTIONS.find((opt) => opt.id === strokeColorId) ??
@@ -179,12 +225,36 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     [strokeColorId]
   );
 
-  const effectiveCharSize = Math.max(120, Math.min(charSize, maxStageSquare));
+  const effectiveCharSize = Math.max(60, Math.min(charSize, maxStageSquare));
   const effectiveCharSizeRef = useRef<number>(effectiveCharSize);
   const selectedColorRef = useRef(selectedColor);
+  const isLockedRef = useRef<boolean>(isLocked);
+  const charSizeRef = useRef<number>(charSize);
+
   effectiveCharSizeRef.current = effectiveCharSize;
   selectedColorRef.current = selectedColor;
+  isLockedRef.current = isLocked;
+  charSizeRef.current = charSize;
 
+  useEffect(() => {
+    warmUpMandarinVoices();
+  }, []);
+
+  // Close search dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(event.target as Node)
+      ) {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Measure stage dimensions so large presets (210/320/420px) stay unclipped on compact phones
   useEffect(() => {
     const stageEl = stageRef.current;
     if (!stageEl) return;
@@ -192,8 +262,8 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     const measure = () => {
       const rect = stageEl.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        const usable = Math.floor(Math.min(rect.width - 24, rect.height - 24));
-        setMaxStageSquare(Math.max(160, Math.min(340, usable)));
+        const usable = Math.floor(Math.min(rect.width - 20, rect.height - 20));
+        setMaxStageSquare(Math.max(120, Math.min(420, usable)));
       }
     };
 
@@ -205,6 +275,65 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     }
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
+  }, []);
+
+  // Native two-finger pinch-to-zoom handler on the AR/Paper stage
+  useEffect(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl) return;
+
+    const getTouchDist = (t1: Touch, t2: Touch) =>
+      Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2 && !isLockedRef.current) {
+        e.preventDefault();
+        dragStateRef.current.active = false;
+        dragStateRef.current.pointerId = null;
+        activeDrawRef.current.drawing = false;
+        activeDrawRef.current.pointerId = null;
+        activeDrawRef.current.points = [];
+
+        pinchStateRef.current = {
+          active: true,
+          startDist: Math.max(10, getTouchDist(e.touches[0], e.touches[1])),
+          startSize: charSizeRef.current,
+        };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!pinchStateRef.current.active) return;
+      if (isLockedRef.current || e.touches.length < 2) {
+        pinchStateRef.current.active = false;
+        return;
+      }
+      e.preventDefault();
+      const dist = getTouchDist(e.touches[0], e.touches[1]);
+      const scale = dist / pinchStateRef.current.startDist;
+      const nextSize = Math.round(
+        Math.max(60, Math.min(420, pinchStateRef.current.startSize * scale))
+      );
+      setCharSize(nextSize);
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        pinchStateRef.current.active = false;
+      }
+    };
+
+    stageEl.addEventListener('touchstart', onTouchStart, { passive: false });
+    stageEl.addEventListener('touchmove', onTouchMove, { passive: false });
+    stageEl.addEventListener('touchend', onTouchEnd);
+    stageEl.addEventListener('touchcancel', onTouchEnd);
+
+    return () => {
+      stageEl.removeEventListener('touchstart', onTouchStart);
+      stageEl.removeEventListener('touchmove', onTouchMove);
+      stageEl.removeEventListener('touchend', onTouchEnd);
+      stageEl.removeEventListener('touchcancel', onTouchEnd);
+    };
   }, []);
 
   const stopCameraStream = useCallback(() => {
@@ -286,7 +415,6 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     };
   }, [startCamera, stopCameraStream]);
 
-  // Keep video element synced whenever switching back to camera surface
   useEffect(() => {
     if (surfaceMode === 'camera' && videoRef.current && streamRef.current) {
       videoRef.current.srcObject = streamRef.current;
@@ -296,7 +424,6 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     }
   }, [surfaceMode]);
 
-  // Toggle Camera Torch
   const handleToggleTorch = async () => {
     setTorchMessage(null);
     if (surfaceMode !== 'camera' || !streamRef.current) {
@@ -335,7 +462,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
 
     const initSize = effectiveCharSizeRef.current;
     const initColor = selectedColorRef.current;
-    const padding = Math.max(10, Math.round(initSize * 0.08));
+    const padding = Math.max(6, Math.round(initSize * 0.08));
     const effectiveStrokeColor =
       surfaceMode === 'paper' && initColor.id === 'white'
         ? '#0F294A'
@@ -394,18 +521,16 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     };
   }, [activeChar, practiceMode, surfaceMode]);
 
-  // Instantaneous resize without reloading stroke JSON
   useEffect(() => {
     const writer = writerRef.current;
     if (!writer || writerStatus !== 'ready') return;
     writer.updateDimensions({
       width: effectiveCharSize,
       height: effectiveCharSize,
-      padding: Math.max(10, Math.round(effectiveCharSize * 0.08)),
+      padding: Math.max(6, Math.round(effectiveCharSize * 0.08)),
     });
   }, [effectiveCharSize, writerStatus]);
 
-  // Instantaneous stroke color change without reloading stroke JSON
   useEffect(() => {
     const writer = writerRef.current;
     if (!writer || writerStatus !== 'ready') return;
@@ -455,10 +580,18 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
     await writer.animateStroke(strokeIdx);
   };
 
+  const handleSpeak = (text: string, rate: number, tag: string) => {
+    speakBeijingMandarin(
+      text,
+      rate,
+      () => setSpeakingTag(tag),
+      () => setSpeakingTag((prev) => (prev === tag ? null : prev))
+    );
+  };
+
   // Drag-to-reposition handlers for the centered character frame
   const handleFramePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (isLocked) return;
-    // In Paper Mode, dragging on the frame handle moves the frame; drawing canvas handles ink inside frame
+    if (isLocked || pinchStateRef.current.active) return;
     if (surfaceMode === 'paper') return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
 
@@ -474,7 +607,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
   };
 
   const handleMoveHandlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (isLocked) return;
+    if (isLocked || pinchStateRef.current.active) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     dragStateRef.current = {
@@ -488,6 +621,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
   };
 
   const handleFramePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (pinchStateRef.current.active) return;
     const st = dragStateRef.current;
     if (!st.active || st.pointerId !== e.pointerId || isLocked) return;
 
@@ -561,7 +695,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
       }
 
       if (activePoints && activePoints.length > 0) {
-        drawPath(activePoints, selectedColor.paperInkHex, 8);
+        drawPath(activePoints, selectedColor.paperInkHex, 7);
       }
 
       ctx.restore();
@@ -572,7 +706,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
   useEffect(() => {
     if (surfaceMode !== 'paper') return;
     redrawPaperCanvas(inkStrokes);
-  }, [surfaceMode, inkStrokes, redrawPaperCanvas, charSize]);
+  }, [surfaceMode, inkStrokes, redrawPaperCanvas, effectiveCharSize]);
 
   useEffect(() => {
     if (surfaceMode !== 'paper') return;
@@ -590,7 +724,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (surfaceMode !== 'paper') return;
+    if (surfaceMode !== 'paper' || pinchStateRef.current.active) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const pt = getCanvasPoint(e);
@@ -603,6 +737,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
   };
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (pinchStateRef.current.active) return;
     const draw = activeDrawRef.current;
     if (!draw.drawing || draw.pointerId !== e.pointerId) return;
     const pt = getCanvasPoint(e);
@@ -621,20 +756,25 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
         ...prev,
         {
           color: selectedColor.paperInkHex,
-          width: 8,
+          width: 7,
           points: finishedPoints,
         },
       ]);
     }
   };
 
-  const handleSelectCharacter = (ch: string) => {
+  const handleSelectCharacter = (ch: string, updateInput = false) => {
     setActiveChar(ch);
     setInkStrokes([]);
+    if (updateInput) {
+      setSearchQuery(ch);
+    }
+    setSearchOpen(false);
   };
 
-  const handleCharInputChange = (val: string) => {
-    setCharInput(val);
+  const handleSearchInputChange = (val: string) => {
+    setSearchQuery(val);
+    setSearchOpen(true);
     const extracted = extractHanziList(val);
     if (extracted.length > 0 && !extracted.includes(activeChar)) {
       setActiveChar(extracted[0]);
@@ -647,7 +787,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
 
   return (
     <div
-      className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-4 px-3 pb-24 pt-3 sm:px-6 sm:pb-8 sm:pt-5 lg:px-8"
+      className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-4 px-3 pb-24 pt-3 sm:px-6 sm:pb-10 sm:pt-5 lg:px-8"
       style={{
         paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
         paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
@@ -679,9 +819,13 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => playVocabAudio({ hanzi: activeChar, audioRef })}
+            onClick={() => handleSpeak(activeChar, 1.0, 'header')}
             aria-label={`Nghe phát âm chữ ${activeChar}`}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer"
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              speakingTag === 'header'
+                ? 'border-[#D4AF37] bg-[#0F294A] text-white'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+            }`}
           >
             <Volume2 className="h-4 w-4 text-[#D4AF37]" />
             <span className="font-hanzi text-sm font-bold">{activeChar}</span>
@@ -722,9 +866,9 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
         </div>
       </header>
 
-      {/* Main Split Workspace: Left/Top AR Stage (65%) + Right/Bottom Control Deck (35%) */}
+      {/* Main Split Workspace: Left/Top AR Stage + Right/Bottom Control Deck */}
       <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-        {/* Interactive AR Camera / Paper Stage */}
+        {/* Interactive AR Camera / Paper Stage + Integrated Dictionary */}
         <section
           aria-label="Không gian luyện viết chữ Hán AR"
           className="flex flex-col gap-3 lg:col-span-7 xl:col-span-8"
@@ -796,9 +940,9 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                     type="button"
                     disabled={inkStrokes.length === 0}
                     onClick={() => setInkStrokes([])}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-40 dark:text-[#FCA5A5] cursor-pointer"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/45 bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[#0F294A] hover:bg-[var(--bg-subtle)] disabled:opacity-40 dark:text-[#FAF8F5] cursor-pointer"
                   >
-                    <Eraser className="h-3.5 w-3.5" />
+                    <Eraser className="h-3.5 w-3.5 text-[#D4AF37]" />
                     <span>Xóa nét</span>
                   </button>
                 </>
@@ -830,7 +974,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
           {/* Main 100dvh-aware AR Camera / Ivory Paper Viewport */}
           <div
             ref={stageRef}
-            className={`relative flex h-[56dvh] min-h-[340px] max-h-[640px] w-full items-center justify-center overflow-hidden rounded-2xl border-2 border-[#D4AF37] shadow-sm select-none sm:h-[62dvh] lg:h-[66dvh] ${
+            className={`relative flex h-[54dvh] min-h-[340px] max-h-[640px] w-full items-center justify-center overflow-hidden rounded-2xl border-2 border-[#D4AF37] shadow-sm select-none sm:h-[60dvh] lg:h-[64dvh] ${
               surfaceMode === 'camera' ? 'bg-[#091526]' : 'bg-[#FAF8F5]'
             }`}
           >
@@ -865,9 +1009,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                 touchAction: isLocked ? 'auto' : 'none',
               }}
               className={`relative flex items-center justify-center rounded-xl border-2 border-[#D4AF37] shadow-[0_0_0_1px_rgba(15,41,74,0.2)] transition-shadow ${
-                surfaceMode === 'camera'
-                  ? 'bg-transparent'
-                  : 'bg-[#FAF8F5]/65'
+                surfaceMode === 'camera' ? 'bg-transparent' : 'bg-[#FAF8F5]/65'
               } ${
                 !isLocked && surfaceMode === 'camera' ? 'cursor-grab active:cursor-grabbing' : ''
               }`}
@@ -927,7 +1069,9 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                 ref={writerContainerRef}
                 style={{
                   opacity:
-                    practiceMode === 'ar-trace' ? templateOpacity / 100 : Math.max(0.75, templateOpacity / 100),
+                    practiceMode === 'ar-trace'
+                      ? templateOpacity / 100
+                      : Math.max(0.75, templateOpacity / 100),
                 }}
                 className="pointer-events-none relative z-10 flex items-center justify-center"
               />
@@ -963,7 +1107,6 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                 </div>
               )}
 
-              {/* Explicit Move Handle in Paper Mode (or always visible subtle handle when unlocked) */}
               {!isLocked && surfaceMode === 'paper' && (
                 <button
                   type="button"
@@ -983,10 +1126,15 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
 
               {!isLocked && surfaceMode === 'camera' && (
                 <span className="pointer-events-none absolute -bottom-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#D4AF37]/80 bg-[#0F294A]/90 px-2.5 py-0.5 text-[10px] font-semibold text-[#FAF8F5]">
-                  Kéo khung để căn giấy
+                  Kéo khung để căn · Chụm 2 ngón thu phóng
                 </span>
               )}
             </div>
+
+            {/* Live Size Badge */}
+            <span className="pointer-events-none absolute right-3 top-3 rounded-md border border-[#D4AF37]/60 bg-[#0F294A]/85 px-2 py-0.5 font-mono-tabular text-[11px] font-semibold text-[#FAF8F5]">
+              {effectiveCharSize}px
+            </span>
 
             {/* Locked Status Indicator + Quick Unlock inside Stage */}
             {isLocked && (
@@ -1001,13 +1149,12 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
             )}
           </div>
 
-          {/* Stroke-Order Playback Controls (visible clearly under stage when in stroke-order mode or always quick-accessible) */}
+          {/* Stroke-Order Playback Controls */}
           <div
             className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 transition-opacity duration-200 ${
               isLocked ? 'opacity-45 hover:opacity-100' : 'opacity-100'
             }`}
           >
-            {/* 2 Mode Switcher: Xem thứ tự nét vs Tô chữ AR */}
             <div
               role="group"
               aria-label="Chế độ hiển thị chữ mẫu"
@@ -1063,6 +1210,151 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
               </div>
             )}
           </div>
+
+          {/* 3. Integrated Collapsible Hanzi Dictionary & Beijing Pronunciation Card */}
+          <section
+            aria-label="Từ điển Hán tự và Phát âm chuẩn Bắc Kinh"
+            className="rounded-2xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-4 sm:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <BookOpen className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                <h2 className="font-display text-sm font-bold text-[var(--text-ink)] sm:text-base">
+                  Từ điển Hán tự &amp; Phát âm
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDictExpanded((prev) => !prev)}
+                aria-expanded={dictExpanded}
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                <span>{dictExpanded ? 'Thu gọn' : 'Mở rộng'}</span>
+                {dictExpanded ? (
+                  <ChevronUp className="h-3.5 w-3.5 text-[#D4AF37]" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 text-[#D4AF37]" />
+                )}
+              </button>
+            </div>
+
+            {dictExpanded && (
+              <div className="mt-3.5 space-y-4 border-t border-[var(--border-hairline)] pt-3.5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[#D4AF37]/70 bg-[#FAF8F5] font-hanzi text-4xl font-bold text-[#0F294A] dark:bg-[#0F294A] dark:text-[#FAF8F5]">
+                      {activeChar}
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                        <span className="text-base font-bold text-[#0F294A] dark:text-[#D4AF37]">
+                          {dictEntry ? dictEntry.pinyin : 'Chữ Hán mở rộng'}
+                        </span>
+                        {dictEntry && (
+                          <span className="text-xs font-semibold text-[#B45309] dark:text-[#FCD34D]">
+                            Hán Việt: {dictEntry.hanViet}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 text-xs text-[var(--text-muted)]">
+                        <span className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-0.5 font-mono-tabular font-medium text-[var(--text-ink)]">
+                          Số nét: {totalStrokes > 0 ? `${totalStrokes} nét` : 'Đang tải'}
+                        </span>
+                        <span className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-0.5 font-medium text-[var(--text-ink)]">
+                          Bộ thủ: {dictEntry ? dictEntry.radical : 'Tra cứu mở rộng'}
+                        </span>
+                      </div>
+
+                      <p className="text-sm leading-relaxed text-[var(--text-ink)]">
+                        {dictEntry
+                          ? dictEntry.meaning
+                          : 'Chữ này nằm ngoài bộ từ điển rút gọn 800 chữ cốt lõi, nhưng vẫn hỗ trợ đầy đủ thứ tự nét và phát âm Bắc Kinh.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Two Beijing Mandarin Pronunciation Buttons */}
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSpeak(activeChar, 1.0, 'normal')}
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                        speakingTag === 'normal'
+                          ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0F294A]'
+                          : 'border-[#D4AF37]/70 bg-[#0F294A] text-white hover:bg-[#0A1D36]'
+                      }`}
+                    >
+                      <Volume2 className="h-4 w-4 text-[#D4AF37]" />
+                      <span>Nghe chuẩn</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSpeak(activeChar, 0.65, 'slow')}
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                        speakingTag === 'slow'
+                          ? 'border-[#D4AF37] bg-[#0F294A] text-white'
+                          : 'border-[#D4AF37]/50 bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <Volume2 className="h-4 w-4 text-[#D4AF37]" />
+                      <span>Đọc chậm</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Compound Word Examples (clickable to hear full word) */}
+                {dictEntry && dictEntry.examples.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold text-[var(--text-muted)]">
+                      Từ ghép ví dụ (chạm để nghe cả từ):
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {dictEntry.examples.map((ex) => {
+                        const tag = `ex-${ex.word}`;
+                        const activeSpeak = speakingTag === tag;
+                        return (
+                          <button
+                            key={ex.word}
+                            type="button"
+                            onClick={() => handleSpeak(ex.word, 1.0, tag)}
+                            className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+                              activeSpeak
+                                ? 'border-[#D4AF37] bg-[#0F294A] text-white'
+                                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:border-[#D4AF37]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="font-hanzi text-base font-bold">{ex.word}</span>
+                                <span
+                                  className={`text-xs font-medium ${
+                                    activeSpeak ? 'text-[#FCD34D]' : 'text-[var(--text-muted)]'
+                                  }`}
+                                >
+                                  {ex.pinyin}
+                                </span>
+                              </div>
+                              <p
+                                className={`truncate text-xs ${
+                                  activeSpeak ? 'text-[#FAF8F5]/90' : 'text-[var(--text-muted)]'
+                                }`}
+                              >
+                                {ex.meaning}
+                              </p>
+                            </div>
+                            <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
         </section>
 
         {/* Right / Bottom Control Deck */}
@@ -1072,23 +1364,90 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
             isLocked ? 'opacity-40 pointer-events-none select-none' : 'opacity-100'
           }`}
         >
-          {/* 1. Hanzi Character Picker & Text Input */}
-          <div className="space-y-2.5">
+          {/* 1. Smart Pinyin / Hanzi Search & Suggestions */}
+          <div ref={searchBoxRef} className="relative space-y-2.5">
             <label
-              htmlFor="ar-hanzi-input"
+              htmlFor="ar-hanzi-search"
               className="block text-xs font-semibold text-[var(--text-ink)]"
             >
-              Nhập hoặc dán chữ Hán (từ/câu ngắn)
+              Tìm chữ theo Pinyin hoặc nhập Chữ Hán
             </label>
-            <input
-              id="ar-hanzi-input"
-              type="text"
-              value={charInput}
-              onChange={(e) => handleCharInputChange(e.target.value)}
-              placeholder="Ví dụ: 永 hoặc 学而时习之"
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 font-hanzi text-lg text-[var(--text-ink)]"
-            />
 
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#D4AF37]" />
+              <input
+                id="ar-hanzi-search"
+                type="text"
+                value={searchQuery}
+                onFocus={() => setSearchOpen(true)}
+                onChange={(e) => handleSearchInputChange(e.target.value)}
+                placeholder="Gõ xue, xué, xue2, hao hoặc dán chữ Hán..."
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-10 text-base text-[var(--text-ink)] placeholder:text-sm"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSearchOpen(true);
+                  }}
+                  aria-label="Xóa ô tìm kiếm"
+                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Smart Pinyin / Hanzi Suggestion Dropdown */}
+            {searchOpen && searchQuery.trim().length > 0 && (
+              <div
+                role="listbox"
+                aria-label="Gợi ý chữ Hán theo Pinyin"
+                className="absolute left-0 right-0 z-40 mt-1 max-h-64 overflow-y-auto rounded-xl border border-[#D4AF37]/70 bg-[var(--bg-surface)] shadow-xl"
+              >
+                {searchResults.length > 0 ? (
+                  searchResults.map((item) => {
+                    const isSelected = activeChar === item.char;
+                    return (
+                      <button
+                        key={item.char}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => handleSelectCharacter(item.char, true)}
+                        className={`flex min-h-[46px] w-full items-center gap-3 border-b border-[var(--border-hairline)] px-3 py-2 text-left last:border-b-0 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#0F294A] text-white'
+                            : 'hover:bg-[var(--bg-subtle)] text-[var(--text-ink)]'
+                        }`}
+                      >
+                        <span className="font-hanzi text-2xl font-bold leading-none text-[#D4AF37]">
+                          {item.char}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-xs sm:text-sm">
+                          <strong className="font-semibold">{item.pinyin}</strong>
+                          <span
+                            className={
+                              isSelected ? 'text-[#FAF8F5]/85' : 'text-[var(--text-muted)]'
+                            }
+                          >
+                            {' '}
+                            — {item.hanViet} · {item.meaning}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="px-3.5 py-3 text-xs text-[var(--text-muted)]">
+                    Không tìm thấy từ khớp &ldquo;{searchQuery}&rdquo;. Bạn vẫn có thể dán trực tiếp chữ Hán vào ô trên để luyện viết.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Multi-character string quick switcher */}
             {parsedInputChars.length > 1 && (
               <div className="space-y-1.5 pt-1">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
@@ -1101,7 +1460,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                       <button
                         key={`${ch}-${idx}`}
                         type="button"
-                        onClick={() => handleSelectCharacter(ch)}
+                        onClick={() => handleSelectCharacter(ch, false)}
                         className={`flex h-11 min-w-[44px] items-center justify-center rounded-xl border font-hanzi text-lg font-bold transition-colors cursor-pointer ${
                           selected
                             ? 'border-[#D4AF37] bg-[#0F294A] text-white'
@@ -1116,6 +1475,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
               </div>
             )}
 
+            {/* Quick Signature Hanzi Samples */}
             <div className="pt-1">
               <p className="mb-1.5 text-[11px] font-medium text-[var(--text-muted)]">
                 Chữ mẫu luyện nét đẹp gợi ý:
@@ -1127,10 +1487,7 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                     <button
                       key={ch}
                       type="button"
-                      onClick={() => {
-                        setCharInput(ch);
-                        handleSelectCharacter(ch);
-                      }}
+                      onClick={() => handleSelectCharacter(ch, true)}
                       className={`flex min-h-[44px] items-center justify-center rounded-xl border font-hanzi text-lg font-bold transition-colors cursor-pointer ${
                         selected
                           ? 'border-[#D4AF37] bg-[#0F294A] text-white shadow-xs'
@@ -1145,7 +1502,70 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
             </div>
           </div>
 
-          {/* 2. Grid Selector (Ô Mễ Tự / Ô Điền Tự / Không lưới) */}
+          {/* 2. Notebook Grid Size Presets (Ô ly) + Free Slider (60px - 420px) */}
+          <div className="space-y-3 border-t border-[var(--border-hairline)] pt-3.5">
+            <div className="flex items-center justify-between text-xs">
+              <label
+                htmlFor="ar-size-slider"
+                className="font-semibold text-[var(--text-ink)]"
+              >
+                Kích cỡ chữ theo vở ô ly
+              </label>
+              <span className="font-mono-tabular font-bold text-[#B45309] dark:text-[#D4AF37]">
+                {charSize}px
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-2">
+              {SIZE_PRESETS.map((preset) => {
+                const active = charSize === preset.size;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setCharSize(preset.size)}
+                    className={`flex min-h-[44px] flex-col items-center justify-center rounded-xl border px-2 py-1 text-center transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[#D4AF37] bg-[#0F294A] text-white'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:border-[#D4AF37]'
+                    }`}
+                  >
+                    <span className="text-xs font-semibold leading-tight whitespace-nowrap">
+                      {preset.label}
+                    </span>
+                    <span
+                      className={`font-mono-tabular text-[10px] ${
+                        active ? 'text-[#D4AF37]' : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {preset.size}px · {preset.note}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div>
+              <input
+                id="ar-size-slider"
+                type="range"
+                min={60}
+                max={420}
+                step={2}
+                value={charSize}
+                disabled={isLocked}
+                onChange={(e) => setCharSize(Number(e.target.value))}
+                className="h-2.5 w-full cursor-pointer accent-[#0F294A]"
+              />
+              <div className="mt-1 flex justify-between font-mono-tabular text-[10px] text-[var(--text-muted)]">
+                <span>60px</span>
+                <span>Chụm 2 ngón trên khung để thu phóng</span>
+                <span>420px</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Grid Selector (Ô Mễ Tự / Ô Điền Tự / Không lưới) */}
           <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3.5">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-ink)]">
               <Grid className="h-3.5 w-3.5 text-[#D4AF37]" />
@@ -1178,60 +1598,33 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
             </div>
           </div>
 
-          {/* 3. Sliders: Opacity (10%-100%, default 45%) & Size (120px-340px) */}
-          <div className="space-y-3.5 border-t border-[var(--border-hairline)] pt-3.5">
-            <div>
-              <div className="mb-1 flex items-center justify-between text-xs">
-                <label
-                  htmlFor="ar-opacity-slider"
-                  className="font-semibold text-[var(--text-ink)]"
-                >
-                  Độ mờ chữ mẫu
-                </label>
-                <span className="font-mono-tabular font-bold text-[#B45309] dark:text-[#D4AF37]">
-                  {templateOpacity}%
-                </span>
-              </div>
-              <input
-                id="ar-opacity-slider"
-                type="range"
-                min={10}
-                max={100}
-                step={5}
-                value={templateOpacity}
-                disabled={isLocked}
-                onChange={(e) => setTemplateOpacity(Number(e.target.value))}
-                className="h-2.5 w-full cursor-pointer accent-[#0F294A]"
-              />
+          {/* 4. Opacity Slider */}
+          <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-3.5">
+            <div className="flex items-center justify-between text-xs">
+              <label
+                htmlFor="ar-opacity-slider"
+                className="font-semibold text-[var(--text-ink)]"
+              >
+                Độ mờ chữ mẫu
+              </label>
+              <span className="font-mono-tabular font-bold text-[#B45309] dark:text-[#D4AF37]">
+                {templateOpacity}%
+              </span>
             </div>
-
-            <div>
-              <div className="mb-1 flex items-center justify-between text-xs">
-                <label
-                  htmlFor="ar-size-slider"
-                  className="font-semibold text-[var(--text-ink)]"
-                >
-                  Kích thước chữ
-                </label>
-                <span className="font-mono-tabular font-bold text-[#B45309] dark:text-[#D4AF37]">
-                  {charSize}px
-                </span>
-              </div>
-              <input
-                id="ar-size-slider"
-                type="range"
-                min={120}
-                max={340}
-                step={10}
-                value={charSize}
-                disabled={isLocked}
-                onChange={(e) => setCharSize(Number(e.target.value))}
-                className="h-2.5 w-full cursor-pointer accent-[#0F294A]"
-              />
-            </div>
+            <input
+              id="ar-opacity-slider"
+              type="range"
+              min={10}
+              max={100}
+              step={5}
+              value={templateOpacity}
+              disabled={isLocked}
+              onChange={(e) => setTemplateOpacity(Number(e.target.value))}
+              className="h-2.5 w-full cursor-pointer accent-[#0F294A]"
+            />
           </div>
 
-          {/* 4. Stroke Color Swatches */}
+          {/* 5. Stroke Color Swatches (Brand-aligned, zero bright red) */}
           <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3.5">
             <div className="flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-ink)]">
@@ -1313,9 +1706,9 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                 <strong>15–20cm</strong>.
               </li>
               <li>
-                <strong>2. Căn chữ &amp; độ mờ:</strong> Chỉnh thanh <em>Kích thước chữ</em> vừa với
-                ô ly trên giấy, kéo khung chữ vào đúng vị trí rồi đặt <em>Độ mờ</em> khoảng 35–50% để
-                nhìn rõ đầu bút bên dưới.
+                <strong>2. Chọn cỡ ô ly &amp; độ mờ:</strong> Bấm nhanh <em>Ô ly chuẩn (140px)</em>{' '}
+                hoặc chụm 2 ngón tay trên khung để căn khớp đúng vở tập viết, đặt <em>Độ mờ</em>{' '}
+                khoảng 35–50% để nhìn rõ đầu bút bên dưới.
               </li>
               <li>
                 <strong>3. Khóa khung hình:</strong> Bấm nút <strong>Khóa khung hình</strong> để

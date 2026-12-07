@@ -192,6 +192,62 @@ function speakWithSynthesis(
   window.speechSynthesis.speak(utterance);
 }
 
+export function speakBeijingMandarin(
+  text: string,
+  rate = 1.0,
+  onStart?: () => void,
+  onEnd?: () => void
+) {
+  const clean = text.trim();
+  const safeRate = Number.isFinite(rate) ? Math.max(0.5, Math.min(1.5, rate)) : 1.0;
+  if (!clean || typeof window === 'undefined') {
+    onEnd?.();
+    return;
+  }
+
+  if ('speechSynthesis' in window) {
+    try {
+      warmUpMandarinVoices();
+      const availableVoices =
+        cachedVoices.length > 0 ? cachedVoices : window.speechSynthesis.getVoices();
+      const preferredVoice = selectBeijingMandarinVoice(availableVoices);
+
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.lang = 'zh-CN';
+      if (preferredVoice) {
+        utterance.voice = preferredVoice;
+      }
+      utterance.rate = safeRate;
+      utterance.pitch = 1.0;
+
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        onEnd?.();
+      };
+
+      utterance.onend = finish;
+      utterance.onerror = finish;
+      onStart?.();
+      window.speechSynthesis.speak(utterance);
+      return;
+    } catch {
+      // Fall through to /api/tts fallback if speechSynthesis throws
+    }
+  }
+
+  const audio = new Audio(`/api/tts?text=${encodeURIComponent(clean)}`);
+  audio.playbackRate = safeRate;
+  onStart?.();
+  audio.onended = () => onEnd?.();
+  audio.onerror = () => onEnd?.();
+  void audio.play().catch(() => onEnd?.());
+}
+
 function playTtsEndpoint(
   text: string,
   rate: PlaybackSpeed,
