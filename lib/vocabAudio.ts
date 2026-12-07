@@ -170,6 +170,10 @@ function speakWithSynthesis(
     cachedVoices.length > 0 ? cachedVoices : window.speechSynthesis.getVoices();
   const preferredVoice = selectBeijingMandarinVoice(availableVoices);
 
+  if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+    window.speechSynthesis.cancel();
+  }
+
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'zh-CN';
   if (preferredVoice) {
@@ -188,7 +192,6 @@ function speakWithSynthesis(
   utterance.onend = finish;
   utterance.onerror = finish;
   onStart?.();
-  // Do NOT call speechSynthesis.cancel() before speak() so iOS Safari plays reliably
   window.speechSynthesis.speak(utterance);
 }
 
@@ -241,7 +244,7 @@ export function speakBeijingMandarin(
   }
 
   const audio = new Audio(`/api/tts?text=${encodeURIComponent(clean)}`);
-  audio.playbackRate = safeRate;
+  applyAudioPlaybackRate(audio, normalizePlaybackSpeed(safeRate));
   onStart?.();
   audio.onended = () => onEnd?.();
   audio.onerror = () => onEnd?.();
@@ -314,11 +317,24 @@ export function playVocabAudio({
     onStart?.();
     audio.onended = () => onEnd?.();
     audio.onerror = () => {
-      playTtsEndpoint(hanzi, safeRate, audioRef, onStart, onEnd);
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        speakBeijingMandarin(hanzi, safeRate, onStart, onEnd);
+      } else {
+        playTtsEndpoint(hanzi, safeRate, audioRef, onStart, onEnd);
+      }
     };
     void audio.play().catch(() => {
-      playTtsEndpoint(hanzi, safeRate, audioRef, onStart, onEnd);
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        speakBeijingMandarin(hanzi, safeRate, onStart, onEnd);
+      } else {
+        playTtsEndpoint(hanzi, safeRate, audioRef, onStart, onEnd);
+      }
     });
+    return;
+  }
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    speakBeijingMandarin(hanzi, safeRate, onStart, onEnd);
     return;
   }
 

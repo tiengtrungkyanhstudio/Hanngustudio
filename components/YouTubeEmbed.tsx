@@ -1,5 +1,5 @@
 import React from 'react';
-import { extractYouTubeVideoId } from '@/lib/types';
+import { getYouTubeEmbedUrl } from '@/lib/types';
 
 interface YouTubeEmbedProps {
   url: string | null | undefined;
@@ -8,14 +8,12 @@ interface YouTubeEmbedProps {
 }
 
 export function YouTubeEmbed({ url, title, className = '' }: YouTubeEmbedProps) {
-  const videoId = extractYouTubeVideoId(url);
-  if (!videoId) return null;
-
-  const embedSrc = `https://www.youtube.com/embed/${videoId}?rel=0`;
+  const embedSrc = getYouTubeEmbedUrl(url);
+  if (!embedSrc) return null;
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-black ${className}`}
+      className={`overflow-hidden rounded-xl border border-[#D4AF37]/45 bg-black ${className}`}
     >
       <div className="aspect-video w-full">
         <iframe

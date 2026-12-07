@@ -210,22 +210,24 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   auth_enable_zalo: false,
 };
 
-export type PlaybackSpeed = 0.7 | 1.0 | 1.2;
+export type PlaybackSpeed = 0.5 | 0.75 | 1.0 | 1.25;
 
 export const PLAYBACK_SPEED_OPTIONS: ReadonlyArray<{
   value: PlaybackSpeed;
   shortLabel: string;
   label: string;
 }> = [
-  { value: 0.7, shortLabel: '0.7x', label: 'Chậm' },
+  { value: 0.5, shortLabel: '0.5x', label: 'Chậm' },
+  { value: 0.75, shortLabel: '0.75x', label: 'Vừa' },
   { value: 1.0, shortLabel: '1.0x', label: 'Chuẩn' },
-  { value: 1.2, shortLabel: '1.2x', label: 'Nhanh' },
+  { value: 1.25, shortLabel: '1.25x', label: 'Nhanh' },
 ];
 
 export function normalizePlaybackSpeed(raw: unknown): PlaybackSpeed {
   const num = typeof raw === 'number' ? raw : Number(raw);
-  if (num === 0.7) return 0.7;
-  if (num === 1.2) return 1.2;
+  if (num === 0.5) return 0.5;
+  if (num === 0.75 || num === 0.7) return 0.75;
+  if (num === 1.25 || num === 1.2) return 1.25;
   return 1.0;
 }
 
@@ -362,6 +364,155 @@ export function extractYouTubeVideoId(raw: unknown): string | null {
   if (!candidateId) return null;
   const cleanId = candidateId.trim();
   return /^[A-Za-z0-9_-]{11}$/.test(cleanId) ? cleanId : null;
+}
+
+export function getYouTubeEmbedUrl(raw: unknown): string | null {
+  const videoId = extractYouTubeVideoId(raw);
+  if (!videoId) return null;
+  return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&playsinline=1`;
+}
+
+export interface FlashcardRecord {
+  id: string;
+  hanzi: string;
+  pinyin: string;
+  han_viet: string;
+  meaning: string;
+  example_sentence: string;
+  example_pinyin: string;
+  example_meaning: string;
+  hsk_level: number;
+  source?: 'default' | 'supabase';
+  created_at?: string;
+}
+
+export type HskQuestionType = 'listening' | 'vocab' | 'grammar';
+
+export interface HskQuestionRecord {
+  id: string;
+  hsk_level: number;
+  question_type: HskQuestionType;
+  question_text: string;
+  audio_text: string | null;
+  options: [string, string, string, string];
+  correct_answer: string;
+  explanation: string;
+  source?: 'default' | 'supabase';
+  created_at?: string;
+}
+
+export interface YouTubeLessonRecord {
+  id: string;
+  title: string;
+  youtube_url: string;
+  hsk_level: number;
+  description: string;
+  source?: 'default' | 'supabase';
+  created_at?: string;
+}
+
+export function normalizeFlashcardRecord(raw: Record<string, unknown>): FlashcardRecord | null {
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : String(raw.id ?? '');
+  const hanzi = typeof raw.hanzi === 'string' ? raw.hanzi.trim() : '';
+  const meaning = typeof raw.meaning === 'string' ? raw.meaning.trim() : '';
+  if (!id || !hanzi || !meaning) return null;
+  const lvl = normalizeHskLevel(raw.hsk_level as number | string | null | undefined) ?? 1;
+  return {
+    id,
+    hanzi,
+    pinyin: typeof raw.pinyin === 'string' ? raw.pinyin.trim() : '',
+    han_viet: typeof raw.han_viet === 'string' ? raw.han_viet.trim() : '',
+    meaning,
+    example_sentence:
+      typeof raw.example_sentence === 'string' ? raw.example_sentence.trim() : '',
+    example_pinyin:
+      typeof raw.example_pinyin === 'string' ? raw.example_pinyin.trim() : '',
+    example_meaning:
+      typeof raw.example_meaning === 'string' ? raw.example_meaning.trim() : '',
+    hsk_level: Math.max(1, Math.min(9, lvl)),
+    source: 'supabase',
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : undefined,
+  };
+}
+
+export function normalizeHskQuestionType(raw: unknown): HskQuestionType {
+  if (raw === 'listening') return 'listening';
+  if (raw === 'grammar') return 'grammar';
+  return 'vocab';
+}
+
+export function normalizeHskQuestionRecord(
+  raw: Record<string, unknown>
+): HskQuestionRecord | null {
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : String(raw.id ?? '');
+  const questionText =
+    typeof raw.question_text === 'string' ? raw.question_text.trim() : '';
+  const correctAnswer =
+    typeof raw.correct_answer === 'string' ? raw.correct_answer.trim() : '';
+
+  let rawOptions: unknown[] = [];
+  if (Array.isArray(raw.options)) {
+    rawOptions = raw.options;
+  } else if (typeof raw.options === 'string') {
+    try {
+      const parsed = JSON.parse(raw.options) as unknown;
+      if (Array.isArray(parsed)) rawOptions = parsed;
+    } catch {
+      rawOptions = [];
+    }
+  }
+
+  const cleanOptions = rawOptions
+    .map((opt) => (typeof opt === 'string' ? opt.trim() : String(opt ?? '').trim()))
+    .filter(Boolean);
+
+  if (!id || !questionText || cleanOptions.length < 4 || !correctAnswer) return null;
+  const fourOptions: [string, string, string, string] = [
+    cleanOptions[0],
+    cleanOptions[1],
+    cleanOptions[2],
+    cleanOptions[3],
+  ];
+  const resolvedCorrect = fourOptions.includes(correctAnswer)
+    ? correctAnswer
+    : fourOptions[0];
+  const lvl = normalizeHskLevel(raw.hsk_level as number | string | null | undefined) ?? 1;
+
+  return {
+    id,
+    hsk_level: Math.max(1, Math.min(9, lvl)),
+    question_type: normalizeHskQuestionType(raw.question_type),
+    question_text: questionText,
+    audio_text:
+      typeof raw.audio_text === 'string' && raw.audio_text.trim()
+        ? raw.audio_text.trim()
+        : null,
+    options: fourOptions,
+    correct_answer: resolvedCorrect,
+    explanation: typeof raw.explanation === 'string' ? raw.explanation.trim() : '',
+    source: 'supabase',
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : undefined,
+  };
+}
+
+export function normalizeYouTubeLessonRecord(
+  raw: Record<string, unknown>
+): YouTubeLessonRecord | null {
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : String(raw.id ?? '');
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  const youtubeUrl = typeof raw.youtube_url === 'string' ? raw.youtube_url.trim() : '';
+  if (!id || !title || !extractYouTubeVideoId(youtubeUrl)) return null;
+  const lvl = normalizeHskLevel(raw.hsk_level as number | string | null | undefined) ?? 0;
+
+  return {
+    id,
+    title,
+    youtube_url: youtubeUrl,
+    hsk_level: Math.max(0, Math.min(9, lvl)),
+    description: typeof raw.description === 'string' ? raw.description.trim() : '',
+    source: 'supabase',
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : undefined,
+  };
 }
 
 export function normalizeVocabList(raw: unknown): VocabItem[] {

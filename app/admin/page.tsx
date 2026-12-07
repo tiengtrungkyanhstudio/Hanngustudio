@@ -5,8 +5,10 @@ import Link from 'next/link';
 import {
   BarChart3,
   BookOpen,
+  ClipboardCheck,
   FileJson,
   Image as ImageIcon,
+  Layers,
   MessageSquareHeart,
   Paintbrush,
   Pencil,
@@ -25,6 +27,9 @@ import { BrandSettingsPanel } from '@/components/BrandSettingsPanel';
 import { AdminMembersPanel } from '@/components/AdminMembersPanel';
 import { AdminReviewsPanel } from '@/components/AdminReviewsPanel';
 import { AdminAnalyticsPanel } from '@/components/AdminAnalyticsPanel';
+import { AdminYoutubePanel } from '@/components/AdminYoutubePanel';
+import { AdminFlashcardsPanel } from '@/components/AdminFlashcardsPanel';
+import { AdminHskQuestionsPanel } from '@/components/AdminHskQuestionsPanel';
 import { YouTubeEmbed } from '@/components/YouTubeEmbed';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
@@ -41,7 +46,15 @@ import {
   type VocabItem,
 } from '@/lib/types';
 
-type AdminTab = 'analytics' | 'content' | 'branding' | 'reviews' | 'members';
+type AdminTab =
+  | 'analytics'
+  | 'content'
+  | 'youtube'
+  | 'flashcards'
+  | 'hsk-questions'
+  | 'branding'
+  | 'reviews'
+  | 'members';
 
 const BASE_LESSON_COLUMNS =
   'id, slug, title, hsk_level, summary, content_markdown, vocab_list, is_published';
@@ -745,6 +758,12 @@ export default function AdminPage() {
               ? 'Thống kê truy cập & Thương hiệu'
               : activeTab === 'content'
               ? 'Quản lý bài học & Kho tài liệu'
+              : activeTab === 'youtube'
+              ? 'Quản lý Video YouTube'
+              : activeTab === 'flashcards'
+              ? 'Quản lý Flashcard từ vựng'
+              : activeTab === 'hsk-questions'
+              ? 'Quản lý Câu hỏi luyện thi HSK'
               : activeTab === 'branding'
               ? 'Giao diện & Thương hiệu'
               : activeTab === 'members'
@@ -787,6 +806,51 @@ export default function AdminPage() {
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span>Bài học &amp; Tài liệu</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'youtube'}
+            onClick={() => setActiveTab('youtube')}
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'youtube'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <Video className="h-3.5 w-3.5" />
+            <span>Quản lý Video YouTube</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'flashcards'}
+            onClick={() => setActiveTab('flashcards')}
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'flashcards'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            <span>Quản lý Flashcard</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'hsk-questions'}
+            onClick={() => setActiveTab('hsk-questions')}
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'hsk-questions'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <ClipboardCheck className="h-3.5 w-3.5" />
+            <span>Quản lý Câu hỏi HSK</span>
           </button>
 
           <button
@@ -838,6 +902,12 @@ export default function AdminPage() {
 
       {activeTab === 'analytics' ? (
         <AdminAnalyticsPanel />
+      ) : activeTab === 'youtube' ? (
+        <AdminYoutubePanel />
+      ) : activeTab === 'flashcards' ? (
+        <AdminFlashcardsPanel />
+      ) : activeTab === 'hsk-questions' ? (
+        <AdminHskQuestionsPanel />
       ) : activeTab === 'branding' ? (
         <BrandSettingsPanel />
       ) : activeTab === 'reviews' ? (

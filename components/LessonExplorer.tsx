@@ -2,7 +2,17 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BookOpen, Camera, FileAudio, PenTool, Search, Video } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Camera,
+  ClipboardCheck,
+  FileAudio,
+  Layers,
+  PenTool,
+  Search,
+  Video,
+} from 'lucide-react';
 import {
   DEFAULT_HERO_IMAGES,
   HSK_LEVELS,
@@ -200,44 +210,173 @@ export function LessonExplorer({
         </div>
       </section>
 
-      {/* Highlighted Learning Tools Strip: AR Luyện Viết Chữ Đẹp */}
-      <section aria-label="Công cụ học tập nổi bật" className="mb-8">
-        <Link
-          href="/ar-luyen-viet"
-          data-track-type="button"
-          data-track-key="/ar-luyen-viet"
-          data-track-label="AR Luyện Viết Chữ Đẹp"
-          className="group flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#D4AF37]/80 bg-[var(--bg-surface)] p-5 shadow-2xs transition-colors hover:border-[#D4AF37] hover:bg-[var(--bg-subtle)]/40 sm:flex-row sm:items-center sm:p-6"
-        >
-          <div className="flex items-start gap-4 sm:items-center">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] text-white shadow-xs">
-              <Camera className="h-5 w-5 text-[#D4AF37]" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                <span className="inline-flex items-center gap-1 font-semibold text-[#B45309] dark:text-[#D4AF37]">
-                  <PenTool className="h-3.5 w-3.5" />
-                  <span>Công cụ thực hành trực quan</span>
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>Camera AR &amp; Bảng Giấy Mô Phỏng</span>
-              </div>
-              <h2 className="font-display mt-1 text-lg font-bold text-[var(--text-ink)] sm:text-xl">
-                AR Luyện Viết Chữ Đẹp
-              </h2>
-              <p className="mt-0.5 text-sm text-[var(--text-muted)]">
-                Chiếu mẫu chữ Hán và thứ tự nét chuẩn trực tiếp qua camera xuống mặt giấy để đồ
-                nét hoặc tô ngay trên màn hình.
-              </p>
-            </div>
+      {/* Highlighted Learning Tools Strip: 4 Core Studio Tools */}
+      <section aria-label="Công cụ học tập nổi bật" className="mb-8 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-bold text-[var(--text-ink)] sm:text-xl">
+              Công cụ học tập &amp; luyện thi nổi bật
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Thực hành viết chữ Hán qua AR, lật thẻ Flashcard 3D, thi thử HSK và xem video bài giảng
+            </p>
           </div>
+        </div>
 
-          <span className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-sm font-semibold text-white transition-colors group-hover:bg-[#0A1D36] whitespace-nowrap shrink-0">
-            <Camera className="h-4 w-4 text-[#D4AF37]" />
-            <span>Mở AR Luyện Viết</span>
-            <ArrowRight className="h-4 w-4 text-[#D4AF37]" />
-          </span>
-        </Link>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {/* 1. AR Luyện Viết Chữ Đẹp */}
+          <Link
+            href="/ar-luyen-viet"
+            data-track-type="button"
+            data-track-key="/ar-luyen-viet"
+            data-track-label="AR Luyện Viết Chữ Đẹp"
+            className="group flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#D4AF37]/75 bg-[var(--bg-surface)] p-5 shadow-2xs transition-colors hover:border-[#D4AF37] hover:bg-[var(--bg-subtle)]/40"
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] text-white shadow-xs">
+                <Camera className="h-5 w-5 text-[#D4AF37]" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                    <PenTool className="h-3.5 w-3.5" />
+                    <span>Camera AR &amp; Bảng Giấy</span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>Ô ly tập viết</span>
+                </div>
+                <h3 className="font-display mt-1 text-lg font-bold text-[var(--text-ink)]">
+                  AR Luyện Viết Chữ Đẹp
+                </h3>
+                <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                  Chiếu mẫu chữ Hán và thứ tự nét chuẩn trực tiếp xuống mặt giấy hoặc đồ nét ngay
+                  trên màn hình.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <span className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#0A1D36] whitespace-nowrap">
+                <span>Mở AR Luyện Viết</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#D4AF37]" />
+              </span>
+            </div>
+          </Link>
+
+          {/* 2. Flashcard Từ Vựng 3D */}
+          <Link
+            href="/flashcard"
+            data-track-type="button"
+            data-track-key="/flashcard"
+            data-track-label="Flashcard Từ Vựng HSK"
+            className="group flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#D4AF37]/60 bg-[var(--bg-surface)] p-5 shadow-2xs transition-colors hover:border-[#D4AF37] hover:bg-[var(--bg-subtle)]/40"
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] text-white shadow-xs">
+                <Layers className="h-5 w-5 text-[#D4AF37]" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                    Thẻ lật 3D tương tác
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>Phát âm 4 tốc độ</span>
+                </div>
+                <h3 className="font-display mt-1 text-lg font-bold text-[var(--text-ink)]">
+                  Flashcard Từ Vựng HSK
+                </h3>
+                <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                  Hơn 45 thẻ từ vựng HSK 1–3 kèm Pinyin, âm Hán Việt, câu ví dụ phát âm chuẩn Bắc
+                  Kinh và lưu tiến độ thuộc lòng.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <span className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37]/80 bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#0A1D36] whitespace-nowrap">
+                <span>Học Flashcard ngay</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#D4AF37]" />
+              </span>
+            </div>
+          </Link>
+
+          {/* 3. Luyện Tập & Thi Thử HSK */}
+          <Link
+            href="/luyen-tap"
+            data-track-type="button"
+            data-track-key="/luyen-tap"
+            data-track-label="Luyện Tập & Thi Thử HSK"
+            className="group flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#D4AF37]/60 bg-[var(--bg-surface)] p-5 shadow-2xs transition-colors hover:border-[#D4AF37] hover:bg-[var(--bg-subtle)]/40"
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] text-white shadow-xs">
+                <ClipboardCheck className="h-5 w-5 text-[#D4AF37]" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                    Nghe · Từ vựng · Ngữ pháp
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>Xáo đề ngẫu nhiên</span>
+                </div>
+                <h3 className="font-display mt-1 text-lg font-bold text-[var(--text-ink)]">
+                  Luyện Tập &amp; Thi Thử HSK
+                </h3>
+                <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                  Luyện tập chấm điểm tức thì hoặc thi thử HSK 1–4 tính giờ theo thang 300 điểm với
+                  giải thích chi tiết từng câu.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <span className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37]/80 bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#0A1D36] whitespace-nowrap">
+                <span>Vào phòng luyện thi</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#D4AF37]" />
+              </span>
+            </div>
+          </Link>
+
+          {/* 4. Video Bài Giảng YouTube */}
+          <Link
+            href="/video-bai-giang"
+            data-track-type="button"
+            data-track-key="/video-bai-giang"
+            data-track-label="Video Bài Giảng YouTube"
+            className="group flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#D4AF37]/60 bg-[var(--bg-surface)] p-5 shadow-2xs transition-colors hover:border-[#D4AF37] hover:bg-[var(--bg-subtle)]/40"
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] text-white shadow-xs">
+                <Video className="h-5 w-5 text-[#D4AF37]" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                    Kho video chọn lọc
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>Nhập môn – HSK 4</span>
+                </div>
+                <h3 className="font-display mt-1 text-lg font-bold text-[var(--text-ink)]">
+                  Video Bài Giảng
+                </h3>
+                <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                  Xem trực tiếp các bài giảng thanh điệu, quy tắc viết nét và giao tiếp HSK phân
+                  cấp ngay trên website.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <span className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37]/80 bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#0A1D36] whitespace-nowrap">
+                <span>Xem Video bài giảng</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#D4AF37]" />
+              </span>
+            </div>
+          </Link>
+        </div>
       </section>
 
       {/* Supabase configuration notice if env vars are missing */}

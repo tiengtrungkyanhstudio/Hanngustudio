@@ -65,14 +65,27 @@ export function TopNav() {
           <Link href="/" className={navLinkClass(pathname === '/' || pathname.startsWith('/bai-hoc'))}>
             Bài học
           </Link>
-          <Link href="/bai-tap" className={navLinkClass(pathname.startsWith('/bai-tap'))}>
-            Bài Tập
+          <Link href="/flashcard" className={navLinkClass(pathname.startsWith('/flashcard'))}>
+            Flashcard
+          </Link>
+          <Link
+            href="/luyen-tap"
+            className={navLinkClass(
+              pathname.startsWith('/luyen-tap') ||
+                pathname.startsWith('/bai-tap') ||
+                pathname.startsWith('/thi-thu')
+            )}
+          >
+            Luyện tập
+          </Link>
+          <Link
+            href="/video-bai-giang"
+            className={navLinkClass(pathname.startsWith('/video-bai-giang'))}
+          >
+            Video
           </Link>
           <Link href="/tai-lieu" className={navLinkClass(pathname.startsWith('/tai-lieu'))}>
             Tài liệu
-          </Link>
-          <Link href="/thi-thu" className={navLinkClass(pathname.startsWith('/thi-thu'))}>
-            Thi thử
           </Link>
           <Link href="/cong-dong" className={navLinkClass(pathname.startsWith('/cong-dong'))}>
             Cộng đồng
@@ -154,11 +167,32 @@ export function TopNav() {
               Bài học HSK
             </Link>
             <Link
-              href="/bai-tap"
+              href="/ar-luyen-viet"
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
-              Bài Tập tương tác
+              AR Luyện Viết Chữ Đẹp
+            </Link>
+            <Link
+              href="/flashcard"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+            >
+              Flashcard Từ Vựng 3D
+            </Link>
+            <Link
+              href="/luyen-tap"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+            >
+              Luyện tập &amp; Thi thử HSK
+            </Link>
+            <Link
+              href="/video-bai-giang"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+            >
+              Video bài giảng YouTube
             </Link>
             <Link
               href="/tai-lieu"
@@ -166,13 +200,6 @@ export function TopNav() {
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               Kho tài liệu PDF & MP3
-            </Link>
-            <Link
-              href="/thi-thu"
-              onClick={() => setMobileOpen(false)}
-              className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
-            >
-              Thi thử HSK 3.0
             </Link>
             <Link
               href="/cong-dong"
