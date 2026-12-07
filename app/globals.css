@@ -192,6 +192,44 @@
   transform: rotateY(180deg);
 }
 
+/* Soundwave Animation for Active Beijing Neural TTS Buttons */
+@keyframes ttsWavePulse {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.tts-wave-bar {
+  display: inline-block;
+  width: 2.5px;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transform-origin: center bottom;
+  animation: ttsWavePulse 0.78s ease-in-out infinite;
+}
+
+.tts-wave-bar-delay-1 {
+  animation-delay: 0.16s;
+}
+
+.tts-wave-bar-delay-2 {
+  animation-delay: 0.32s;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

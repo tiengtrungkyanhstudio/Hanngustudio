@@ -15,10 +15,11 @@ import {
   RotateCcw,
   Shuffle,
   Sparkles,
-  Volume2,
+  Square,
 } from 'lucide-react';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
-import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
+import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import { DEFAULT_HSK_QUESTIONS, shuffleFisherYates } from '@/lib/learningData';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
@@ -26,7 +27,7 @@ import {
   type HskQuestionRecord,
   type HskQuestionType,
 } from '@/lib/types';
-import { speakBeijingMandarin, warmUpMandarinVoices } from '@/lib/vocabAudio';
+import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
 type HubMode = 'practice' | 'exam';
 type LevelFilter = 'all' | 1 | 2 | 3 | 4 | 'extra';
@@ -65,7 +66,15 @@ function prepareDeck(items: readonly HskQuestionRecord[]): PreparedQuestion[] {
 }
 
 export function HskPracticeExamHub() {
-  const { playbackSpeed } = useSiteSettings();
+  const {
+    playbackSpeed,
+    isLoading: ttsLoading,
+    isPlaying: ttsPlaying,
+    isActive: ttsActive,
+    activeTag: ttsTag,
+    speak,
+    stop: stopSpeech,
+  } = useBeijingTTS();
   const [mode, setMode] = useState<HubMode>('practice');
   const [supabaseQuestions, setSupabaseQuestions] = useState<HskQuestionRecord[]>([]);
 
@@ -89,21 +98,17 @@ export function HskPracticeExamHub() {
   const [examRemainingSeconds, setExamRemainingSeconds] = useState<number>(0);
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
 
-  // Shared speech state
-  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const examTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     warmUpMandarinVoices();
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeech();
       if (examTimerRef.current !== null) {
         window.clearInterval(examTimerRef.current);
       }
     };
-  }, []);
+  }, [stopSpeech]);
 
   // Load admin-created questions from Supabase and merge cleanly with built-in HSK 1–4 bank
   useEffect(() => {
@@ -186,25 +191,16 @@ export function HskPracticeExamHub() {
     rebuildPracticeDeck(levelFilter, typeFilter);
   }, [levelFilter, typeFilter, rebuildPracticeDeck]);
 
-  const stopSpeech = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    setSpeakingId(null);
-  }, []);
-
   const handlePlayAudio = useCallback(
     (id: string, text: string | null | undefined) => {
       const clean = (text ?? '').trim();
       if (!clean) return;
-      speakBeijingMandarin(
-        clean,
-        playbackSpeed,
-        () => setSpeakingId(id),
-        () => setSpeakingId((prev) => (prev === id ? null : prev))
-      );
+      speak(clean, {
+        tag: id,
+        rate: playbackSpeed,
+      });
     },
-    [playbackSpeed]
+    [playbackSpeed, speak]
   );
 
   // Practice statistics
@@ -596,28 +592,47 @@ export function HskPracticeExamHub() {
                         : 'Nghe phát âm mẫu của câu/từ trong đề:'}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handlePlayAudio(
-                        `practice-${currentPracticeItem.question.id}`,
-                        currentPracticeItem.question.audio_text ||
-                          currentPracticeItem.question.question_text
-                      )
-                    }
-                    className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                      speakingId === `practice-${currentPracticeItem.question.id}`
-                        ? 'border-[#D4AF37] bg-[#0F294A] text-white'
-                        : 'border-[#D4AF37]/70 bg-[var(--bg-surface)] text-[#0F294A] hover:bg-[#0F294A] hover:text-white dark:text-[#D4AF37]'
-                    }`}
-                  >
-                    <Volume2 className="h-4 w-4" />
-                    <span>
-                      {speakingId === `practice-${currentPracticeItem.question.id}`
-                        ? `Đang đọc (${playbackSpeed}x)...`
-                        : `Nghe câu hỏi (${playbackSpeed}x)`}
-                    </span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePlayAudio(
+                          `practice-${currentPracticeItem.question.id}`,
+                          currentPracticeItem.question.audio_text ||
+                            currentPracticeItem.question.question_text
+                        )
+                      }
+                      className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        ttsActive && ttsTag === `practice-${currentPracticeItem.question.id}`
+                          ? 'border-[#D4AF37] bg-[#0F294A] text-white'
+                          : 'border-[#D4AF37]/70 bg-[var(--bg-surface)] text-[#0F294A] hover:bg-[#0F294A] hover:text-white dark:text-[#D4AF37]'
+                      }`}
+                    >
+                      <SpeakerWaveIcon
+                        active={ttsPlaying && ttsTag === `practice-${currentPracticeItem.question.id}`}
+                        loading={ttsLoading && ttsTag === `practice-${currentPracticeItem.question.id}`}
+                        className="h-4 w-4 text-[#D4AF37]"
+                      />
+                      <span>
+                        {ttsLoading && ttsTag === `practice-${currentPracticeItem.question.id}`
+                          ? 'Đang tải giọng Bắc Kinh...'
+                          : ttsPlaying && ttsTag === `practice-${currentPracticeItem.question.id}`
+                          ? `Đang đọc (${playbackSpeed}x)...`
+                          : `Nghe câu hỏi (${playbackSpeed}x)`}
+                      </span>
+                    </button>
+
+                    {ttsActive && ttsTag === `practice-${currentPracticeItem.question.id}` && (
+                      <button
+                        type="button"
+                        onClick={stopSpeech}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#D4AF37] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37] cursor-pointer"
+                      >
+                        <Square className="h-3.5 w-3.5 fill-current" />
+                        <span>Dừng</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -709,7 +724,11 @@ export function HskPracticeExamHub() {
                         }
                         className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-current/30 bg-white/70 px-3 py-1 text-xs font-semibold dark:bg-black/20 cursor-pointer"
                       >
-                        <Volume2 className="h-3.5 w-3.5" />
+                        <SpeakerWaveIcon
+                          active={ttsPlaying && ttsTag === `explain-${currentPracticeItem.question.id}`}
+                          loading={ttsLoading && ttsTag === `explain-${currentPracticeItem.question.id}`}
+                          className="h-3.5 w-3.5"
+                        />
                         <span>Nghe lại mẫu câu</span>
                       </button>
                     )}
@@ -885,24 +904,43 @@ export function HskPracticeExamHub() {
                         <Headphones className="h-4 w-4 text-[#0F294A] dark:text-[#D4AF37]" />
                         <span>Nghe audio bài thi (tốc độ {playbackSpeed}x)</span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handlePlayAudio(
-                            `exam-${currentExamItem.question.id}`,
-                            currentExamItem.question.audio_text ||
-                              currentExamItem.question.question_text
-                          )
-                        }
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D4AF37]/70 bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-                      >
-                        <Volume2 className="h-4 w-4 text-[#D4AF37]" />
-                        <span>
-                          {speakingId === `exam-${currentExamItem.question.id}`
-                            ? 'Đang phát...'
-                            : 'Nghe câu hỏi'}
-                        </span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handlePlayAudio(
+                              `exam-${currentExamItem.question.id}`,
+                              currentExamItem.question.audio_text ||
+                                currentExamItem.question.question_text
+                            )
+                          }
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D4AF37]/70 bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          <SpeakerWaveIcon
+                            active={ttsPlaying && ttsTag === `exam-${currentExamItem.question.id}`}
+                            loading={ttsLoading && ttsTag === `exam-${currentExamItem.question.id}`}
+                            className="h-4 w-4 text-[#D4AF37]"
+                          />
+                          <span>
+                            {ttsLoading && ttsTag === `exam-${currentExamItem.question.id}`
+                              ? 'Đang tải...'
+                              : ttsPlaying && ttsTag === `exam-${currentExamItem.question.id}`
+                              ? 'Đang phát...'
+                              : 'Nghe câu hỏi'}
+                          </span>
+                        </button>
+
+                        {ttsActive && ttsTag === `exam-${currentExamItem.question.id}` && (
+                          <button
+                            type="button"
+                            onClick={stopSpeech}
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#D4AF37] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37] cursor-pointer"
+                          >
+                            <Square className="h-3.5 w-3.5 fill-current" />
+                            <span>Dừng</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
 
@@ -1186,7 +1224,11 @@ export function HskPracticeExamHub() {
                             }
                             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/60 bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37] cursor-pointer"
                           >
-                            <Volume2 className="h-3.5 w-3.5" />
+                            <SpeakerWaveIcon
+                              active={ttsPlaying && ttsTag === `review-${item.question.id}`}
+                              loading={ttsLoading && ttsTag === `review-${item.question.id}`}
+                              className="h-3.5 w-3.5"
+                            />
                             <span>Nghe lại audio ({playbackSpeed}x)</span>
                           </button>
                         </div>

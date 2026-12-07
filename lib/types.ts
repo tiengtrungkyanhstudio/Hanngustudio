@@ -210,6 +210,32 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   auth_enable_zalo: false,
 };
 
+export type VoiceGender = 'female' | 'male';
+
+export const VOICE_GENDER_OPTIONS: ReadonlyArray<{
+  value: VoiceGender;
+  label: string;
+  shortLabel: string;
+  neuralVoice: string;
+}> = [
+  {
+    value: 'female',
+    label: 'Nữ Bắc Kinh',
+    shortLabel: 'Nữ',
+    neuralVoice: 'zh-CN-XiaoxiaoNeural',
+  },
+  {
+    value: 'male',
+    label: 'Nam Bắc Kinh',
+    shortLabel: 'Nam',
+    neuralVoice: 'zh-CN-YunxiNeural',
+  },
+];
+
+export function normalizeVoiceGender(raw: unknown): VoiceGender {
+  return raw === 'male' ? 'male' : 'female';
+}
+
 export type PlaybackSpeed = 0.5 | 0.75 | 1.0 | 1.25;
 
 export const PLAYBACK_SPEED_OPTIONS: ReadonlyArray<{

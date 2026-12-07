@@ -11,14 +11,15 @@ import {
   RotateCcw,
   RotateCw,
   Shuffle,
-  Volume2,
+  Square,
 } from 'lucide-react';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
-import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
+import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import { DEFAULT_FLASHCARDS, shuffleFisherYates } from '@/lib/learningData';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import { normalizeFlashcardRecord, type FlashcardRecord } from '@/lib/types';
-import { speakBeijingMandarin, warmUpMandarinVoices } from '@/lib/vocabAudio';
+import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
 type CardStatus = 'mastered' | 'review';
 type LevelFilter = 'all' | 1 | 2 | 3 | 4 | 'extra';
@@ -55,7 +56,15 @@ function writeProgress(map: Record<string, CardStatus>) {
 }
 
 export function FlashcardStudio() {
-  const { playbackSpeed } = useSiteSettings();
+  const {
+    playbackSpeed,
+    isLoading,
+    isPlaying,
+    isActive,
+    activeTag,
+    speak,
+    stop,
+  } = useBeijingTTS();
   const [supabaseCards, setSupabaseCards] = useState<FlashcardRecord[]>([]);
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -63,7 +72,6 @@ export function FlashcardStudio() {
   const [deckOrder, setDeckOrder] = useState<FlashcardRecord[]>(() => [...DEFAULT_FLASHCARDS]);
   const [currentIdx, setCurrentIdx] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
-  const [speakingTarget, setSpeakingTarget] = useState<'word' | 'example' | null>(null);
 
   useEffect(() => {
     warmUpMandarinVoices();
@@ -162,14 +170,12 @@ export function FlashcardStudio() {
   const handleSpeak = useCallback(
     (text: string, target: 'word' | 'example') => {
       if (!text.trim()) return;
-      speakBeijingMandarin(
-        text,
-        playbackSpeed,
-        () => setSpeakingTarget(target),
-        () => setSpeakingTarget((prev) => (prev === target ? null : prev))
-      );
+      speak(text, {
+        tag: `flashcard-${target}`,
+        rate: playbackSpeed,
+      });
     },
-    [playbackSpeed]
+    [playbackSpeed, speak]
   );
 
   const handleMarkStatus = (status: CardStatus) => {
@@ -479,13 +485,25 @@ export function FlashcardStudio() {
                       handleSpeak(activeCard.hanzi, 'word');
                     }}
                     className={`mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
-                      speakingTarget === 'word'
+                      isActive && activeTag === 'flashcard-word'
                         ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0F294A]'
                         : 'border-[#D4AF37]/70 bg-[#0F294A] text-white hover:bg-[#0A1D36]'
                     }`}
                   >
-                    <Volume2 className="h-4 w-4 text-[#D4AF37]" />
-                    <span>Nghe phát âm ({playbackSpeed}x)</span>
+                    <SpeakerWaveIcon
+                      active={isPlaying && activeTag === 'flashcard-word'}
+                      loading={isLoading && activeTag === 'flashcard-word'}
+                      className={`h-4 w-4 ${
+                        isActive && activeTag === 'flashcard-word'
+                          ? 'text-[#0F294A]'
+                          : 'text-[#D4AF37]'
+                      }`}
+                    />
+                    <span>
+                      {isLoading && activeTag === 'flashcard-word'
+                        ? 'Đang tải giọng Bắc Kinh...'
+                        : `Nghe phát âm (${playbackSpeed}x)`}
+                    </span>
                   </button>
                 </div>
 
@@ -546,28 +564,59 @@ export function FlashcardStudio() {
                           )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSpeak(activeCard.example_sentence, 'example');
-                          }}
-                          aria-label="Nghe câu ví dụ"
-                          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                            speakingTarget === 'example'
-                              ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0F294A]'
-                              : 'border-[#D4AF37]/60 bg-[#0F294A] text-white hover:bg-[#0A1D36]'
-                          }`}
-                        >
-                          <Volume2 className="h-4 w-4 text-[#D4AF37]" />
-                          <span className="hidden sm:inline">Nghe câu</span>
-                        </button>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSpeak(activeCard.example_sentence, 'example');
+                            }}
+                            aria-label="Nghe câu ví dụ"
+                            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                              isActive && activeTag === 'flashcard-example'
+                                ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0F294A]'
+                                : 'border-[#D4AF37]/60 bg-[#0F294A] text-white hover:bg-[#0A1D36]'
+                            }`}
+                          >
+                            <SpeakerWaveIcon
+                              active={isPlaying && activeTag === 'flashcard-example'}
+                              loading={isLoading && activeTag === 'flashcard-example'}
+                              className={`h-4 w-4 ${
+                                isActive && activeTag === 'flashcard-example'
+                                  ? 'text-[#0F294A]'
+                                  : 'text-[#D4AF37]'
+                              }`}
+                            />
+                            <span className="hidden sm:inline">
+                              {isLoading && activeTag === 'flashcard-example'
+                                ? 'Đang tải...'
+                                : isPlaying && activeTag === 'flashcard-example'
+                                ? 'Đang đọc'
+                                : 'Nghe câu'}
+                            </span>
+                          </button>
+
+                          {isActive && activeTag === 'flashcard-example' && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                stop();
+                              }}
+                              aria-label="Dừng đọc câu ví dụ"
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#D4AF37] bg-[var(--bg-canvas)] px-2.5 py-2 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37] cursor-pointer"
+                            >
+                              <Square className="h-3.5 w-3.5 fill-current" />
+                              <span className="hidden sm:inline">Dừng</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center justify-center">
+                <div className="flex items-center justify-center gap-4">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -576,7 +625,11 @@ export function FlashcardStudio() {
                     }}
                     className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[#0F294A] hover:underline dark:text-[#D4AF37] cursor-pointer"
                   >
-                    <Volume2 className="h-3.5 w-3.5" />
+                    <SpeakerWaveIcon
+                      active={isPlaying && activeTag === 'flashcard-word'}
+                      loading={isLoading && activeTag === 'flashcard-word'}
+                      className="h-3.5 w-3.5"
+                    />
                     <span>Đọc lại từ vựng ({playbackSpeed}x)</span>
                   </button>
                 </div>

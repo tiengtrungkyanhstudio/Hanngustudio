@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Volume2, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { sanitizeMediaUrl, type VocabItem } from '@/lib/types';
-import { playVocabAudio } from '@/lib/vocabAudio';
-import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
+import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 
 interface VocabTableProps {
   vocabList: VocabItem[];
@@ -13,10 +13,9 @@ interface VocabTableProps {
 }
 
 export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
-  const { playbackSpeed } = useSiteSettings();
+  const { playbackSpeed, playVocab, isActive, isLoading, isPlaying, activeTag } = useBeijingTTS();
   const [hidePinyin, setHidePinyin] = useState(false);
   const [hideMeaning, setHideMeaning] = useState(false);
-  const [playingIdx, setPlayingIdx] = useState<number | null>(null);
   const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -30,13 +29,12 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
   }, []);
 
   const handlePlayVocab = (item: VocabItem, idx: number) => {
-    playVocabAudio({
+    playVocab({
       hanzi: item.hanzi,
       audioUrl: item.audio_url,
       rate: playbackSpeed,
+      tag: `vocab-${idx}-${item.hanzi}`,
       audioRef,
-      onStart: () => setPlayingIdx(idx),
-      onEnd: () => setPlayingIdx((curr) => (curr === idx ? null : curr)),
     });
   };
 
@@ -110,7 +108,8 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
             {vocabList.map((item, idx) => {
               const safeImageUrl = sanitizeMediaUrl(item.image_url);
               const showImage = Boolean(safeImageUrl && !failedImages[idx]);
-              const isPlaying = playingIdx === idx;
+              const rowTag = `vocab-${idx}-${item.hanzi}`;
+              const isRowActive = isActive && activeTag === rowTag;
 
               return (
                 <tr
@@ -169,12 +168,16 @@ export function VocabTable({ vocabList, compact = false }: VocabTableProps) {
                           : `Đọc phát âm ${item.hanzi}`
                       }
                       className={`inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                        isPlaying
-                          ? 'bg-[var(--accent-seal)] text-white'
-                          : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-seal)]'
+                        isRowActive
+                          ? 'bg-[#0F294A] text-[#D4AF37]'
+                          : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[#0F294A] dark:hover:text-[#D4AF37]'
                       }`}
                     >
-                      <Volume2 className="h-4 w-4" />
+                      <SpeakerWaveIcon
+                        active={isPlaying && activeTag === rowTag}
+                        loading={isLoading && activeTag === rowTag}
+                        className="h-4 w-4"
+                      />
                     </button>
                   </td>
                 </tr>

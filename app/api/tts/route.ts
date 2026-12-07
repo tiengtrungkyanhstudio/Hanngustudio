@@ -1,65 +1,139 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { normalizeVoiceGender, type VoiceGender } from '@/lib/types';
 
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
-  const rawText = request.nextUrl.searchParams.get('text') ?? '';
-  const text = rawText.trim();
+const MAX_TTS_TEXT_LENGTH = 800;
 
-  if (!text) {
-    return NextResponse.json(
-      { error: 'Missing required "text" query parameter.' },
-      { status: 400 }
-    );
-  }
+const NEURAL_VOICE_BY_GENDER: Record<VoiceGender, string> = {
+  female: 'zh-CN-XiaoxiaoNeural',
+  male: 'zh-CN-YunxiNeural',
+};
 
-  if (text.length > 200) {
-    return NextResponse.json(
-      { error: 'Text exceeds maximum length of 200 characters.' },
-      { status: 400 }
-    );
-  }
+function sanitizeTtsInput(raw: string): string {
+  return raw
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[*_`~#<>[\]]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-  // Strictly request Mainland China Putonghua (zh-CN) audio stream
-  const ttsUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=zh-CN&hl=zh-CN&q=${encodeURIComponent(
-    text
-  )}`;
+function escapeXmlForSsml(input: string): string {
+  return input
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function formatSsmlRate(rawRate: number): string {
+  const safeRate = Number.isFinite(rawRate) ? Math.max(0.5, Math.min(1.5, rawRate)) : 1.0;
+  const pct = Math.round((safeRate - 1.0) * 100);
+  return pct >= 0 ? `+${pct}%` : `${pct}%`;
+}
+
+async function synthesizeEdgeNeuralMp3(
+  cleanText: string,
+  voiceGender: VoiceGender,
+  rawRate: number
+): Promise<Buffer> {
+  const voiceName = NEURAL_VOICE_BY_GENDER[voiceGender];
+  const rateStr = formatSsmlRate(rawRate);
+  const safeXmlText = escapeXmlForSsml(cleanText);
+
+  const tts = new MsEdgeTTS({
+    connectionTimeoutMs: 7000,
+    synthesisTimeoutMs: 12000,
+  });
 
   try {
-    const upstream = await fetch(ttsUrl, {
-      method: 'GET',
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-        Accept: 'audio/mpeg, audio/*;q=0.9, */*;q=0.8',
-        'Accept-Language': 'zh-CN,zh;q=0.9',
-      },
-      cache: 'force-cache',
+    await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(safeXmlText, {
+      rate: rateStr,
+      pitch: '+0Hz',
     });
 
-    if (!upstream.ok) {
-      return NextResponse.json(
-        { error: 'Upstream TTS service unavailable.' },
-        { status: 502 }
-      );
+    const chunks: Buffer[] = [];
+    await new Promise<void>((resolve, reject) => {
+      audioStream.on('data', (chunk: Buffer) => {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      });
+      audioStream.on('end', () => resolve());
+      audioStream.on('close', () => resolve());
+      audioStream.on('error', (err: Error) => reject(err));
+    });
+
+    const buffer = Buffer.concat(chunks);
+    if (buffer.byteLength === 0) {
+      throw new Error('Empty audio stream received.');
     }
+    return buffer;
+  } finally {
+    try {
+      tts.close();
+    } catch {
+      // Ignore close cleanup errors
+    }
+  }
+}
 
-    const audioBuffer = await upstream.arrayBuffer();
+async function handleTtsRequest(rawText: string, rawVoice: unknown, rawRateInput: unknown) {
+  const cleanText = sanitizeTtsInput(rawText);
+  if (!cleanText) {
+    return NextResponse.json(
+      { error: 'Missing required "text" parameter.' },
+      { status: 400 }
+    );
+  }
 
-    return new NextResponse(audioBuffer, {
+  if (cleanText.length > MAX_TTS_TEXT_LENGTH) {
+    return NextResponse.json(
+      { error: `Text exceeds maximum length of ${MAX_TTS_TEXT_LENGTH} characters.` },
+      { status: 400 }
+    );
+  }
+
+  const voiceGender = normalizeVoiceGender(rawVoice);
+  const parsedRate = Number(rawRateInput);
+  const safeRate = Number.isFinite(parsedRate) ? Math.max(0.5, Math.min(1.5, parsedRate)) : 1.0;
+
+  try {
+    const mp3Buffer = await synthesizeEdgeNeuralMp3(cleanText, voiceGender, safeRate);
+    return new NextResponse(new Uint8Array(mp3Buffer), {
       status: 200,
       headers: {
         'Content-Type': 'audio/mpeg',
-        'Content-Length': String(audioBuffer.byteLength),
+        'Content-Length': String(mp3Buffer.byteLength),
         'Accept-Ranges': 'bytes',
         'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
         'X-Content-Type-Options': 'nosniff',
+        'X-TTS-Voice': NEURAL_VOICE_BY_GENDER[voiceGender],
       },
     });
   } catch {
     return NextResponse.json(
-      { error: 'Failed to fetch TTS audio stream.' },
+      { error: 'Neural TTS upstream temporarily unavailable.', fallback: true },
       { status: 502 }
     );
+  }
+}
+
+export async function GET(request: NextRequest) {
+  const rawText = request.nextUrl.searchParams.get('text') ?? '';
+  const rawVoice = request.nextUrl.searchParams.get('voice') ?? 'female';
+  const rawRate = request.nextUrl.searchParams.get('rate') ?? '1';
+  return handleTtsRequest(rawText, rawVoice, rawRate);
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const rawText = typeof body.text === 'string' ? body.text : '';
+    return handleTtsRequest(rawText, body.voice, body.rate);
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
 }

@@ -21,18 +21,21 @@ import {
   Play,
   RotateCcw,
   Search,
+  Square,
   StepForward,
   Undo2,
   Unlock,
-  Volume2,
   X,
 } from 'lucide-react';
+import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
+import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
+import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import {
   getHanziEntry,
   searchHanziDictionary,
   type HanziDictEntry,
 } from '@/lib/hanziDictionary';
-import { speakBeijingMandarin, warmUpMandarinVoices } from '@/lib/vocabAudio';
+import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
 type GridType = 'mi' | 'tian' | 'none';
 type PracticeMode = 'ar-trace' | 'stroke-order';
@@ -140,7 +143,15 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
   const [dictExpanded, setDictExpanded] = useState<boolean>(true);
-  const [speakingTag, setSpeakingTag] = useState<string | null>(null);
+  const {
+    playbackSpeed,
+    isLoading: ttsLoading,
+    isPlaying: ttsPlaying,
+    isActive: ttsActive,
+    activeTag: speakingTag,
+    speak,
+    stop: stopSpeech,
+  } = useBeijingTTS();
 
   // Drag offset for character grid positioning
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -581,12 +592,10 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
   };
 
   const handleSpeak = (text: string, rate: number, tag: string) => {
-    speakBeijingMandarin(
-      text,
+    speak(text, {
       rate,
-      () => setSpeakingTag(tag),
-      () => setSpeakingTag((prev) => (prev === tag ? null : prev))
-    );
+      tag: `ar-${tag}`,
+    });
   };
 
   // Drag-to-reposition handlers for the centered character frame
@@ -819,15 +828,19 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => handleSpeak(activeChar, 1.0, 'header')}
+            onClick={() => handleSpeak(activeChar, playbackSpeed, 'header')}
             aria-label={`Nghe phát âm chữ ${activeChar}`}
             className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-              speakingTag === 'header'
+              ttsActive && speakingTag === 'ar-header'
                 ? 'border-[#D4AF37] bg-[#0F294A] text-white'
                 : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
-            <Volume2 className="h-4 w-4 text-[#D4AF37]" />
+            <SpeakerWaveIcon
+              active={ttsPlaying && speakingTag === 'ar-header'}
+              loading={ttsLoading && speakingTag === 'ar-header'}
+              className="h-4 w-4 text-[#D4AF37]"
+            />
             <span className="font-hanzi text-sm font-bold">{activeChar}</span>
           </button>
 
@@ -1279,30 +1292,58 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => handleSpeak(activeChar, 1.0, 'normal')}
+                      onClick={() => handleSpeak(activeChar, playbackSpeed, 'normal')}
                       className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                        speakingTag === 'normal'
+                        ttsActive && speakingTag === 'ar-normal'
                           ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0F294A]'
                           : 'border-[#D4AF37]/70 bg-[#0F294A] text-white hover:bg-[#0A1D36]'
                       }`}
                     >
-                      <Volume2 className="h-4 w-4 text-[#D4AF37]" />
-                      <span>Nghe chuẩn</span>
+                      <SpeakerWaveIcon
+                        active={ttsPlaying && speakingTag === 'ar-normal'}
+                        loading={ttsLoading && speakingTag === 'ar-normal'}
+                        className={`h-4 w-4 ${
+                          ttsActive && speakingTag === 'ar-normal'
+                            ? 'text-[#0F294A]'
+                            : 'text-[#D4AF37]'
+                        }`}
+                      />
+                      <span>Nghe chuẩn ({playbackSpeed}x)</span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => handleSpeak(activeChar, 0.65, 'slow')}
+                      onClick={() => handleSpeak(activeChar, 0.5, 'slow')}
                       className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                        speakingTag === 'slow'
+                        ttsActive && speakingTag === 'ar-slow'
                           ? 'border-[#D4AF37] bg-[#0F294A] text-white'
                           : 'border-[#D4AF37]/50 bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
-                      <Volume2 className="h-4 w-4 text-[#D4AF37]" />
-                      <span>Đọc chậm</span>
+                      <SpeakerWaveIcon
+                        active={ttsPlaying && speakingTag === 'ar-slow'}
+                        loading={ttsLoading && speakingTag === 'ar-slow'}
+                        className="h-4 w-4 text-[#D4AF37]"
+                      />
+                      <span>Đọc chậm (0.5x)</span>
                     </button>
+
+                    {ttsActive && (
+                      <button
+                        type="button"
+                        onClick={stopSpeech}
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#D4AF37] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37] cursor-pointer"
+                      >
+                        <Square className="h-3.5 w-3.5 fill-current" />
+                        <span>Dừng</span>
+                      </button>
+                    )}
                   </div>
+                </div>
+
+                {/* Inline Voice & Speed Control */}
+                <div className="pt-1">
+                  <PlaybackSpeedControl compact />
                 </div>
 
                 {/* Compound Word Examples (clickable to hear full word) */}
@@ -1314,12 +1355,12 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       {dictEntry.examples.map((ex) => {
                         const tag = `ex-${ex.word}`;
-                        const activeSpeak = speakingTag === tag;
+                        const activeSpeak = ttsActive && speakingTag === `ar-${tag}`;
                         return (
                           <button
                             key={ex.word}
                             type="button"
-                            onClick={() => handleSpeak(ex.word, 1.0, tag)}
+                            onClick={() => handleSpeak(ex.word, playbackSpeed, tag)}
                             className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
                               activeSpeak
                                 ? 'border-[#D4AF37] bg-[#0F294A] text-white'
@@ -1345,7 +1386,11 @@ export function ArCalligraphyStudio({ initialChar }: ArCalligraphyStudioProps) {
                                 {ex.meaning}
                               </p>
                             </div>
-                            <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                            <SpeakerWaveIcon
+                              active={ttsPlaying && speakingTag === `ar-${tag}`}
+                              loading={ttsLoading && speakingTag === `ar-${tag}`}
+                              className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]"
+                            />
                           </button>
                         );
                       })}

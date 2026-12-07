@@ -8,6 +8,7 @@ import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 import { formatPublicDisplayName } from '@/lib/contentFilter';
 import { sanitizeAvatarUrl, sanitizeMediaUrl } from '@/lib/types';
+import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 
 export function TopNav() {
   const pathname = usePathname();
@@ -272,6 +273,8 @@ export function TopNav() {
           </nav>
         </div>
       )}
+      {/* Slim Global Beijing Voice & Speed Control Bar */}
+      <PlaybackSpeedControl variant="header" />
     </header>
   );
 }

@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, HelpCircle, RotateCcw, Shuffle, Volume2, X } from 'lucide-react';
+import { Check, HelpCircle, RotateCcw, Shuffle, Square, X } from 'lucide-react';
 import type { Lesson, PlaybackSpeed } from '@/lib/types';
 import { playVocabAudio } from '@/lib/vocabAudio';
+import { useBeijingTTS } from '@/hooks/useBeijingTTS';
+import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { extractClozeSentences, shuffleArray, type ClozeQuestion } from '@/lib/practiceUtils';
 
 interface ListeningClozeTabProps {
@@ -35,6 +37,8 @@ export function ListeningClozeTab({
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
   const [speakingMode, setSpeakingMode] = useState<'normal' | 'slow' | null>(null);
+  const { isLoading: ttsLoading, isPlaying: ttsPlaying, isActive: ttsActive, stop: stopSpeech } =
+    useBeijingTTS();
 
   useEffect(() => {
     setQuestions(baseQuestions);
@@ -80,10 +84,11 @@ export function ListeningClozeTab({
   const speakSentence = (rateOverride?: PlaybackSpeed) => {
     if (!currentQuestion) return;
     const rateToUse = rateOverride ?? playbackSpeed;
-    const modeTag = rateOverride === 0.7 ? 'slow' : 'normal';
+    const modeTag = rateOverride === 0.5 ? 'slow' : 'normal';
     playVocabAudio({
       hanzi: currentQuestion.fullSentence,
       rate: rateToUse,
+      tag: `cloze-${modeTag}`,
       audioRef,
       onStart: () => setSpeakingMode(modeTag),
       onEnd: () => setSpeakingMode(null),
@@ -128,7 +133,7 @@ export function ListeningClozeTab({
   const correctBannerClass =
     'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF]/35 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]';
   const wrongBannerClass =
-    'border-[#B91C1C]/30 bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444]/35 dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]';
+    'border-[#B45309]/35 bg-[#FEF3C7]/70 text-[#92400E] dark:border-[#F59E0B]/40 dark:bg-[#B45309]/20 dark:text-[#FCD34D]';
 
   if (finished) {
     return (
@@ -243,22 +248,41 @@ export function ListeningClozeTab({
               speakingMode === 'normal' ? 'bg-[var(--accent-seal)] text-white' : neutralCtaClass
             }`}
           >
-            <Volume2 className="h-4 w-4" />
+            <SpeakerWaveIcon
+              active={speakingMode === 'normal' && ttsPlaying}
+              loading={speakingMode === 'normal' && ttsLoading}
+              className="h-4 w-4 text-[#D4AF37]"
+            />
             <span>Nghe cả câu ({playbackSpeed}x)</span>
           </button>
 
           <button
             type="button"
-            onClick={() => speakSentence(0.7)}
+            onClick={() => speakSentence(0.5)}
             className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               speakingMode === 'slow'
                 ? 'border-[var(--accent-seal)] bg-[var(--accent-seal)] text-white'
                 : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
-            <Volume2 className="h-4 w-4 text-[var(--accent-seal)]" />
-            <span>Nghe chậm 0.7x</span>
+            <SpeakerWaveIcon
+              active={speakingMode === 'slow' && ttsPlaying}
+              loading={speakingMode === 'slow' && ttsLoading}
+              className="h-4 w-4 text-[#D4AF37]"
+            />
+            <span>Nghe chậm 0.5x</span>
           </button>
+
+          {ttsActive && (
+            <button
+              type="button"
+              onClick={stopSpeech}
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#D4AF37] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+              <span>Dừng</span>
+            </button>
+          )}
 
           {currentQuestion.sentenceMeaning && (
             <button
@@ -295,7 +319,7 @@ export function ListeningClozeTab({
                   'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]';
               } else if (isSelectedOpt) {
                 btnStyle =
-                  'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444] dark:bg-[#991B1B]/20 dark:text-[#FCA5A5]';
+                  'border-[#B45309] bg-[#FEF3C7]/70 text-[#92400E] dark:border-[#F59E0B] dark:bg-[#B45309]/20 dark:text-[#FCD34D]';
               } else {
                 btnStyle =
                   'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] opacity-60';

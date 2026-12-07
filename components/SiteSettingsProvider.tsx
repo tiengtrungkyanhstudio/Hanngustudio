@@ -13,18 +13,24 @@ import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
   DEFAULT_SITE_SETTINGS,
   normalizePlaybackSpeed,
+  normalizeVoiceGender,
   parseHeroImages,
   type PlaybackSpeed,
   type SiteSettings,
+  type VoiceGender,
 } from '@/lib/types';
 import {
   SITE_SETTINGS_STORAGE_KEY,
   darkenHexColor,
   normalizeSiteSettings,
 } from '@/lib/siteSettings';
-import { warmUpMandarinVoices } from '@/lib/vocabAudio';
+import {
+  setActiveBeijingTtsPreferences,
+  warmUpMandarinVoices,
+} from '@/lib/vocabAudio';
 
 const PLAYBACK_SPEED_STORAGE_KEY = 'han_ngu_playback_speed_v1';
+const VOICE_GENDER_STORAGE_KEY = 'han_ngu_voice_gender_v1';
 
 export const SITE_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS public.site_settings (
   id text PRIMARY KEY DEFAULT 'default',
@@ -92,6 +98,8 @@ interface SiteSettingsContextValue {
   hydrated: boolean;
   playbackSpeed: PlaybackSpeed;
   setPlaybackSpeed: (speed: PlaybackSpeed) => void;
+  voiceGender: VoiceGender;
+  setVoiceGender: (voice: VoiceGender) => void;
   saveSettings: (next: SiteSettings) => Promise<SaveSiteSettingsResult>;
   saveBrandName: (brandName: string) => Promise<SaveSiteSettingsResult>;
   saveHeroImages: (urls: string[]) => Promise<SaveSiteSettingsResult>;
@@ -103,6 +111,8 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue>({
   hydrated: false,
   playbackSpeed: 1.0,
   setPlaybackSpeed: () => {},
+  voiceGender: 'female',
+  setVoiceGender: () => {},
   saveSettings: async () => ({
     ok: true,
     usedLocalFallback: true,
@@ -170,6 +180,25 @@ function writeLocalPlaybackSpeed(speed: PlaybackSpeed) {
   }
 }
 
+function readLocalVoiceGender(): VoiceGender {
+  if (typeof window === 'undefined') return 'female';
+  try {
+    const raw = window.localStorage.getItem(VOICE_GENDER_STORAGE_KEY);
+    return normalizeVoiceGender(raw);
+  } catch {
+    return 'female';
+  }
+}
+
+function writeLocalVoiceGender(voice: VoiceGender) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(VOICE_GENDER_STORAGE_KEY, voice);
+  } catch {
+    // Ignore storage errors in restricted iframe modes
+  }
+}
+
 function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   const code = error.code ?? '';
@@ -197,13 +226,21 @@ export function SiteSettingsProvider({
     normalizeSiteSettings(initialSettings)
   );
   const [playbackSpeed, setPlaybackSpeedState] = useState<PlaybackSpeed>(1.0);
+  const [voiceGender, setVoiceGenderState] = useState<VoiceGender>('female');
   const [hydrated, setHydrated] = useState(false);
   const prevBrandNameRef = useRef<string>(initialSettings.site_name);
 
   useEffect(() => {
     let active = true;
     warmUpMandarinVoices();
-    setPlaybackSpeedState(readLocalPlaybackSpeed());
+    const savedSpeed = readLocalPlaybackSpeed();
+    const savedVoice = readLocalVoiceGender();
+    setPlaybackSpeedState(savedSpeed);
+    setVoiceGenderState(savedVoice);
+    setActiveBeijingTtsPreferences({
+      playbackSpeed: savedSpeed,
+      voiceGender: savedVoice,
+    });
 
     const syncSettings = async () => {
       const local = readLocalSettings();
@@ -323,6 +360,14 @@ export function SiteSettingsProvider({
     const normalized = normalizePlaybackSpeed(speed);
     setPlaybackSpeedState(normalized);
     writeLocalPlaybackSpeed(normalized);
+    setActiveBeijingTtsPreferences({ playbackSpeed: normalized });
+  }, []);
+
+  const setVoiceGender = useCallback((voice: VoiceGender) => {
+    const normalized = normalizeVoiceGender(voice);
+    setVoiceGenderState(normalized);
+    writeLocalVoiceGender(normalized);
+    setActiveBeijingTtsPreferences({ voiceGender: normalized });
   }, []);
 
   const saveSettings = useCallback(
@@ -519,6 +564,8 @@ export function SiteSettingsProvider({
         hydrated,
         playbackSpeed,
         setPlaybackSpeed,
+        voiceGender,
+        setVoiceGender,
         saveSettings,
         saveBrandName,
         saveHeroImages,
