@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   FileAudio,
   Layers,
+  Mic,
   PenTool,
   Search,
   Video,
@@ -218,11 +219,13 @@ export function LessonExplorer({
               Công cụ học tập &amp; luyện thi nổi bật
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Thực hành viết chữ Hán qua AR, lật thẻ Flashcard 3D, thi thử HSK và xem video bài giảng
+              Thực hành viết chữ Hán qua AR, luyện nói &amp; sửa ngữ pháp AI, lật thẻ Flashcard 3D,
+              thi thử HSK và xem video bài giảng
             </p>
           </div>
         </div>
 
+        {/* Row 1: Two Flagship Interactive Studios (AR Writing + AI Speaking & Grammar) */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* 1. AR Luyện Viết Chữ Đẹp */}
           <Link
@@ -263,7 +266,49 @@ export function LessonExplorer({
             </div>
           </Link>
 
-          {/* 2. Flashcard Từ Vựng 3D */}
+          {/* 2. AI Luyện Nói & Sửa Câu */}
+          <Link
+            href="/luyen-phat-am"
+            data-track-type="button"
+            data-track-key="/luyen-phat-am"
+            data-track-label="AI Luyện Nói & Sửa Câu"
+            className="group flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#D4AF37]/85 bg-[var(--bg-surface)] p-5 shadow-2xs transition-colors hover:border-[#D4AF37] hover:bg-[var(--bg-subtle)]/40"
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] text-white shadow-xs">
+                <Mic className="h-5 w-5 text-[#D4AF37]" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                    <Mic className="h-3.5 w-3.5" />
+                    <span>AI Sửa Ngữ Pháp</span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>Chấm phát âm từng chữ</span>
+                </div>
+                <h3 className="font-display mt-1 text-lg font-bold text-[var(--text-ink)]">
+                  AI Luyện Nói &amp; Sửa Câu
+                </h3>
+                <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                  Tự nhập hoặc nói tự do để chuẩn hóa ngữ pháp HSK và chấm lỗi thanh điệu, thanh mẫu
+                  từng chữ Hán.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <span className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#0A1D36] whitespace-nowrap">
+                <span>Mở Phòng Luyện Nói AI</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#D4AF37]" />
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        {/* Row 2: Flashcard, Practice/Exam, Video */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {/* 3. Flashcard Từ Vựng 3D */}
           <Link
             href="/flashcard"
             data-track-type="button"

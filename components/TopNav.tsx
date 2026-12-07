@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, ShieldCheck, X } from 'lucide-react';
+import { Menu, Mic, ShieldCheck, X } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 import { formatPublicDisplayName } from '@/lib/contentFilter';
@@ -91,6 +91,22 @@ export function TopNav() {
           <Link href="/cong-dong" className={navLinkClass(pathname.startsWith('/cong-dong'))}>
             Cộng đồng
           </Link>
+          <Link
+            href="/luyen-phat-am"
+            data-track-type="button"
+            data-track-key="/luyen-phat-am"
+            data-track-label="AI Luyện Nói & Sửa Câu"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              pathname.startsWith('/luyen-phat-am')
+                ? 'border-[#D4AF37] bg-[#0F294A] text-white'
+                : 'border-[#D4AF37]/75 bg-[var(--bg-surface)] text-[#0F294A] hover:bg-[#FAF8F5] dark:text-[#FAF8F5] dark:hover:bg-[var(--bg-subtle)]'
+            }`}
+          >
+            <Mic className="h-3.5 w-3.5 text-[#D4AF37] shrink-0" />
+            <span>
+              AI Luyện Nói<span className="hidden xl:inline"> &amp; Sửa Câu</span>
+            </span>
+          </Link>
           {isAdmin && (
             <Link href="/admin" className={navLinkClass(pathname.startsWith('/admin'))}>
               Quản trị
@@ -173,6 +189,17 @@ export function TopNav() {
               className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               AR Luyện Viết Chữ Đẹp
+            </Link>
+            <Link
+              href="/luyen-phat-am"
+              data-track-type="button"
+              data-track-key="/luyen-phat-am"
+              data-track-label="AI Luyện Nói & Sửa Câu"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[44px] items-center gap-2 rounded-lg border border-[#D4AF37]/60 bg-[var(--bg-surface)] px-3 text-sm font-semibold text-[#0F294A] dark:text-[#FAF8F5] hover:bg-[var(--bg-subtle)]"
+            >
+              <Mic className="h-4 w-4 text-[#D4AF37] shrink-0" />
+              <span>AI Luyện Nói &amp; Sửa Câu</span>
             </Link>
             <Link
               href="/flashcard"
