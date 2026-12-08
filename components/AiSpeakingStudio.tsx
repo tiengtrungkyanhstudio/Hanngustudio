@@ -70,6 +70,8 @@ const PREFERRED_AUDIO_MIME_TYPES = [
 ] as const;
 
 const MAX_RECORDING_SECONDS = 60;
+const API_TIMEOUT_MS = 12000;
+const SPEECH_AUDIO_BITRATE = 32000;
 
 function getPreferredRecorderMimeType(): string {
   if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
@@ -88,6 +90,26 @@ function getPreferredRecorderMimeType(): string {
     }
   }
   return '';
+}
+
+function createSpeechMediaRecorder(stream: MediaStream, preferredMime: string): MediaRecorder {
+  const options: MediaRecorderOptions = {
+    audioBitsPerSecond: SPEECH_AUDIO_BITRATE,
+  };
+  if (preferredMime) {
+    options.mimeType = preferredMime;
+  }
+  try {
+    return new MediaRecorder(stream, options);
+  } catch {
+    try {
+      return new MediaRecorder(stream, { audioBitsPerSecond: SPEECH_AUDIO_BITRATE });
+    } catch {
+      return preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+    }
+  }
 }
 
 type BrowserAudioContextCtor = typeof AudioContext;
@@ -309,6 +331,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   const freeTimerRef = useRef<number | null>(null);
   const freeFinalizeFallbackRef = useRef<number | null>(null);
   const freeFinalizeFnRef = useRef<(() => Promise<void>) | null>(null);
+  const freeAbortRef = useRef<AbortController | null>(null);
   const freeSessionIdRef = useRef<number>(0);
 
   // ---------------- MODE 2: MediaRecorder + Gemini Audio Pronunciation Grader ----------------
@@ -350,6 +373,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   const practiceTimerRef = useRef<number | null>(null);
   const practiceFinalizeFallbackRef = useRef<number | null>(null);
   const practiceFinalizeFnRef = useRef<(() => Promise<void>) | null>(null);
+  const practiceAbortRef = useRef<AbortController | null>(null);
   const practiceSessionIdRef = useRef<number>(0);
   const practiceTextRef = useRef<string>(practiceText);
   const userAudioElRef = useRef<HTMLAudioElement | null>(null);
@@ -454,6 +478,24 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
     freeFinalizeFnRef.current = null;
     practiceFinalizeFnRef.current = null;
+
+    if (freeAbortRef.current) {
+      try {
+        freeAbortRef.current.abort();
+      } catch {
+        // Ignore abort errors
+      }
+      freeAbortRef.current = null;
+    }
+
+    if (practiceAbortRef.current) {
+      try {
+        practiceAbortRef.current.abort();
+      } catch {
+        // Ignore abort errors
+      }
+      practiceAbortRef.current = null;
+    }
 
     const freeRec = freeRecorderRef.current;
     if (freeRec) {
@@ -704,9 +746,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
       }
 
       const preferredMime = getPreferredRecorderMimeType();
-      const recorder = preferredMime
-        ? new MediaRecorder(stream, { mimeType: preferredMime })
-        : new MediaRecorder(stream);
+      const recorder = createSpeechMediaRecorder(stream, preferredMime);
 
       const chunks: BlobPart[] = [];
       let hasFinalized = false;
@@ -729,12 +769,16 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
         setIsFreeRecording(false);
         setFreeVolumeLevel(0);
-        if (freeSessionIdRef.current !== currentSessionId) return;
+        if (freeSessionIdRef.current !== currentSessionId) {
+          setIsTranscribingFree(false);
+          return;
+        }
 
         const actualMime = recorder.mimeType || preferredMime || 'audio/mp4';
         const audioBlob = new Blob(chunks, { type: actualMime });
 
         if (audioBlob.size < 100) {
+          setIsTranscribingFree(false);
           setFreeMicMessage(
             `Đoạn thu âm quá ngắn (${audioBlob.size} bytes). Bạn hãy bấm "Nói tự do" và nói rõ gần micro hơn nhé.`
           );
@@ -742,11 +786,19 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         }
 
         setIsTranscribingFree(true);
+        const controller = new AbortController();
+        freeAbortRef.current = controller;
+        const timeoutId =
+          typeof window !== 'undefined'
+            ? window.setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+            : null;
+
         try {
           const audioBase64 = await blobToBase64(audioBlob);
           const response = await fetch('/api/grade-pronunciation', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
             body: JSON.stringify({
               mode: 'transcribe',
               audioBase64,
@@ -755,6 +807,8 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
           });
 
           const payload = (await response.json()) as GeminiTranscribeApiResponse;
+          if (freeSessionIdRef.current !== currentSessionId) return;
+
           if (!response.ok) {
             setFreeMicMessage(
               payload.error ||
@@ -774,9 +828,24 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
           setGrammarInput(recognized);
           speak(recognized, { tag: 'free-echo', rate: playbackSpeed });
         } catch (fetchErr) {
-          const reason = fetchErr instanceof Error ? fetchErr.message : 'Lỗi kết nối mạng';
-          setFreeMicMessage(`Không thể gửi âm thanh tới Gemini AI: ${reason}.`);
+          const isTimeoutAbort =
+            controller.signal.aborted ||
+            (fetchErr instanceof DOMException && fetchErr.name === 'AbortError');
+          if (isTimeoutAbort) {
+            setFreeMicMessage(
+              'Kết nối hơi chậm (quá 12 giây), bạn hãy bấm "Nói tự do" để thử lại nhé.'
+            );
+          } else {
+            const reason = fetchErr instanceof Error ? fetchErr.message : 'Lỗi kết nối mạng';
+            setFreeMicMessage(`Không thể gửi âm thanh tới Gemini AI (${reason}).`);
+          }
         } finally {
+          if (timeoutId !== null && typeof window !== 'undefined') {
+            window.clearTimeout(timeoutId);
+          }
+          if (freeAbortRef.current === controller) {
+            freeAbortRef.current = null;
+          }
           setIsTranscribingFree(false);
         }
       };
@@ -1097,9 +1166,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
       }
 
       const preferredMime = getPreferredRecorderMimeType();
-      const recorder = preferredMime
-        ? new MediaRecorder(stream, { mimeType: preferredMime })
-        : new MediaRecorder(stream);
+      const recorder = createSpeechMediaRecorder(stream, preferredMime);
 
       const chunks: BlobPart[] = [];
       let hasFinalized = false;
@@ -1151,12 +1218,20 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         }
 
         setIsGradingAudio(true);
+        const controller = new AbortController();
+        practiceAbortRef.current = controller;
+        const timeoutId =
+          typeof window !== 'undefined'
+            ? window.setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+            : null;
+
         try {
           const audioBase64 = await blobToBase64(audioBlob);
           const targetSentenceSnapshot = practiceTextRef.current.trim();
           const response = await fetch('/api/grade-pronunciation', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
             body: JSON.stringify({
               mode: 'grade',
               audioBase64,
@@ -1192,11 +1267,26 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
           );
           savePronunciationHistory(report);
         } catch (fetchErr) {
-          const reason = fetchErr instanceof Error ? fetchErr.message : 'Lỗi kết nối mạng';
-          setPracticeMicError(
-            `Lỗi kỹ thuật khi gửi âm thanh tới AI (${reason}). Bạn có thể thử lại hoặc dùng Micro bàn phím iPad ngay bên dưới.`
-          );
+          const isTimeoutAbort =
+            controller.signal.aborted ||
+            (fetchErr instanceof DOMException && fetchErr.name === 'AbortError');
+          if (isTimeoutAbort) {
+            setPracticeMicError(
+              'Kết nối hơi chậm (quá 12 giây), bạn bấm "Đọc lại câu này" để thử lại nhé (hoặc dùng Micro bàn phím iPad ngay bên dưới).'
+            );
+          } else {
+            const reason = fetchErr instanceof Error ? fetchErr.message : 'Lỗi kết nối mạng';
+            setPracticeMicError(
+              `Lỗi kỹ thuật khi gửi âm thanh tới AI (${reason}). Bạn bấm "Đọc lại câu này" để thử lại hoặc dùng Micro bàn phím iPad bên dưới.`
+            );
+          }
         } finally {
+          if (timeoutId !== null && typeof window !== 'undefined') {
+            window.clearTimeout(timeoutId);
+          }
+          if (practiceAbortRef.current === controller) {
+            practiceAbortRef.current = null;
+          }
           setIsGradingAudio(false);
         }
       };

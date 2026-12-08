@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { analyzeHanziSequence, getToneMarkedPinyin } from '@/lib/pronunciationGrader';
 
 export const runtime = 'nodejs';
@@ -63,6 +63,28 @@ function createGeminiClient(): GoogleGenAI | null {
   });
 }
 
+function buildFastModelConfig(
+  model: string,
+  baseConfig: {
+    systemInstruction: string;
+    responseSchema: Record<string, unknown>;
+  }
+) {
+  if (model === PRIMARY_AUDIO_MODEL) {
+    return {
+      ...baseConfig,
+      temperature: 0.1,
+      thinkingConfig: { thinkingBudget: 0 },
+      responseMimeType: 'application/json',
+    };
+  }
+  return {
+    ...baseConfig,
+    thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    responseMimeType: 'application/json',
+  };
+}
+
 async function generateWithFallbackModel(
   ai: GoogleGenAI,
   buildParams: (model: string) => Parameters<typeof ai.models.generateContent>[0]
@@ -97,25 +119,34 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Không đọc được dữ liệu gửi lên.' }, { status: 400 });
   }
 
-  const mode = body.mode === 'transcribe' ? 'transcribe' : 'grade';
+  const mode =
+    body.mode === 'transcribe'
+      ? 'transcribe'
+      : body.mode === 'grade_text'
+      ? 'grade_text'
+      : 'grade';
   const rawBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
   const cleanBase64 = rawBase64.includes(',') ? rawBase64.split(',').pop() ?? '' : rawBase64;
   const mimeType = normalizeAudioMimeType(body.mimeType);
   const targetSentence =
     typeof body.targetSentence === 'string' ? body.targetSentence.trim().slice(0, 400) : '';
+  const spokenInputText =
+    typeof body.spokenText === 'string' ? body.spokenText.trim().slice(0, 400) : '';
 
-  if (!cleanBase64 || cleanBase64.length < 16) {
-    return NextResponse.json(
-      { error: 'Đoạn thu âm quá ngắn hoặc chưa có dữ liệu âm thanh.' },
-      { status: 400 }
-    );
-  }
+  if (mode !== 'grade_text') {
+    if (!cleanBase64 || cleanBase64.length < 16) {
+      return NextResponse.json(
+        { error: 'Đoạn thu âm quá ngắn hoặc chưa có dữ liệu âm thanh.' },
+        { status: 400 }
+      );
+    }
 
-  if (cleanBase64.length > MAX_BASE64_BYTES) {
-    return NextResponse.json(
-      { error: 'Đoạn thu âm vượt quá dung lượng cho phép (tối đa khoảng 1 phút).' },
-      { status: 413 }
-    );
+    if (cleanBase64.length > MAX_BASE64_BYTES) {
+      return NextResponse.json(
+        { error: 'Đoạn thu âm vượt quá dung lượng cho phép (tối đa khoảng 1 phút).' },
+        { status: 413 }
+      );
+    }
   }
 
   const audioPart = {
@@ -126,7 +157,7 @@ export async function POST(req: NextRequest) {
   };
 
   try {
-    // Mode 1: Free-speak transcription to Simplified Chinese
+    // Mode 1: Fast free-speak transcription to Simplified Chinese
     if (mode === 'transcribe') {
       const response = await generateWithFallbackModel(ai, (model) => ({
         model,
@@ -134,31 +165,20 @@ export async function POST(req: NextRequest) {
           parts: [
             audioPart,
             {
-              text: [
-                'Hãy nghe đoạn ghi âm giọng nói tiếng Trung Quốc (Phổ thông / Bắc Kinh) sau đây.',
-                'Chép lại chính xác câu tiếng Trung chữ Hán Giản thể mà người nói đã phát âm.',
-                'Nếu hoàn toàn không có tiếng nói hoặc chỉ có tạp âm, hãy trả về chuỗi rỗng "".',
-                'Chỉ trả về JSON theo đúng schema.',
-              ].join('\n'),
+              text: 'Nghe đoạn ghi âm tiếng Trung và chép lại chính xác chữ Hán Giản thể vào spokenText. Nếu im lặng hoặc không rõ tiếng, trả về "".',
             },
           ],
         },
-        config: {
-          systemInstruction:
-            'Bạn là chuyên gia nhận diện giọng nói tiếng Trung Phổ thông (zh-CN) cho người Việt. Chỉ trả về JSON hợp lệ.',
-          responseMimeType: 'application/json',
+        config: buildFastModelConfig(model, {
+          systemInstruction: 'Chuyên gia chép lời tiếng Trung Phổ thông (zh-CN). Chỉ trả về JSON.',
           responseSchema: {
             type: Type.OBJECT,
             properties: {
-              spokenText: {
-                type: Type.STRING,
-                description:
-                  'Câu chữ Hán Giản thể nghe được từ đoạn ghi âm (chuỗi rỗng nếu không nghe thấy tiếng nói).',
-              },
+              spokenText: { type: Type.STRING },
             },
             required: ['spokenText'],
           },
-        },
+        }),
       }));
 
       const rawText = (response.text ?? '{}').trim();
@@ -168,7 +188,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Mode 2: Pronunciation evaluation against targetSentence
+    // Mode 2 (Audio or Fast Text): Pronunciation evaluation against targetSentence
     if (!targetSentence) {
       return NextResponse.json(
         { error: 'Vui lòng chọn hoặc nhập câu mẫu cần chấm phát âm.' },
@@ -176,78 +196,67 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (mode === 'grade_text' && !spokenInputText) {
+      return NextResponse.json(
+        { error: 'Vui lòng nhập câu tiếng Trung đã đọc để chấm điểm.' },
+        { status: 400 }
+      );
+    }
+
     const expectedTokens = analyzeHanziSequence(targetSentence);
     const expectedSummary = expectedTokens
-      .map((t, idx) => `${idx + 1}. "${t.char}" (${t.pinyin})`)
-      .join(', ');
+      .map((t) => `${t.char}(${t.pinyin})`)
+      .join(' ');
+
+    const gradeSchema = {
+      type: Type.OBJECT,
+      properties: {
+        spokenText: { type: Type.STRING },
+        score: { type: Type.INTEGER },
+        charResults: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              char: { type: Type.STRING },
+              pinyin: { type: Type.STRING },
+              status: { type: Type.STRING },
+              tip: { type: Type.STRING },
+            },
+            required: ['char', 'pinyin', 'status', 'tip'],
+          },
+        },
+        feedback: { type: Type.STRING },
+      },
+      required: ['spokenText', 'score', 'charResults', 'feedback'],
+    };
 
     const response = await generateWithFallbackModel(ai, (model) => ({
       model,
-      contents: {
-        parts: [
-          audioPart,
-          {
-            text: [
-              `Hãy nghe trực tiếp đoạn ghi âm tiếng Trung của học viên Việt Nam khi đọc câu mẫu: "${targetSentence}".`,
-              expectedSummary ? `Danh sách từng chữ Hán theo đúng thứ tự: ${expectedSummary}.` : '',
-              'Yêu cầu chấm điểm khắt khe, trung thực theo chuẩn Phổ thông Bắc Kinh dựa trên:',
-              '1) Thanh mẫu (âm đầu: zh/ch/sh vs z/c/s, j/q/x, n/l, f/h, b/p, d/t, g/k...).',
-              '2) Vận mẫu (vần mũi -n/-ng, u/ü, thanh tròn môi...).',
-              '3) 4 thanh điệu + khinh thanh + biến điệu thanh 3, 一, 不.',
-              'Nếu đoạn thu âm hoàn toàn im lặng hoặc không nghe thấy giọng nói tiếng Trung, đặt spokenText = "", score = 0, và ghi chú rõ trong feedback.',
-              'Nếu có giọng đọc, đánh giá từng chữ trong charResults theo đúng thứ tự chữ Hán của câu mẫu.',
-            ]
-              .filter(Boolean)
-              .join('\n'),
-          },
-        ],
-      },
-      config: {
-        systemInstruction: [
-          'Bạn là giám khảo luyện phát âm tiếng Trung chuẩn Bắc Kinh chuyên hướng dẫn học viên Việt Nam.',
-          'Luôn phản hồi đúng cấu trúc JSON được chỉ định: spokenText, score (0-100), charResults ([{char, pinyin, status: "correct" | "tone_error" | "wrong", tip}]), feedback (tiếng Việt ngắn gọn, khích lệ, chỉ rõ chữ đọc tốt và chữ cần chỉnh thanh điệu).',
-        ].join(' '),
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            spokenText: {
-              type: Type.STRING,
-              description:
-                'Chữ Hán thực tế nghe được từ giọng đọc (nếu không nghe thấy tiếng nói, trả về chuỗi rỗng).',
-            },
-            score: {
-              type: Type.INTEGER,
-              description: 'Điểm phát âm từ 0 đến 100.',
-            },
-            charResults: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  char: { type: Type.STRING },
-                  pinyin: { type: Type.STRING },
-                  status: {
-                    type: Type.STRING,
-                    description: 'Một trong ba giá trị: "correct", "tone_error", "wrong".',
-                  },
-                  tip: {
-                    type: Type.STRING,
-                    description: 'Nhận xét chi tiết ngắn gọn bằng tiếng Việt cho chữ Hán này.',
-                  },
+      contents:
+        mode === 'grade_text'
+          ? [
+              `Câu mẫu: "${targetSentence}" (${expectedSummary}).`,
+              `Người học đọc thành: "${spokenInputText}".`,
+              'Chấm điểm phát âm nhanh từng chữ trong charResults (status: "correct"|"tone_error"|"wrong", tip <= 10 từ tiếng Việt) và feedback tối đa 1-2 câu tiếng Việt ngắn gọn.',
+            ].join('\n')
+          : {
+              parts: [
+                audioPart,
+                {
+                  text: [
+                    `Nghe giọng đọc mẫu: "${targetSentence}" (${expectedSummary}).`,
+                    'Chấm thanh mẫu, vận mẫu, thanh điệu từng chữ vào charResults (status: "correct"|"tone_error"|"wrong", tip <= 10 từ tiếng Việt).',
+                    'Nếu im lặng: spokenText="", score=0. Giới hạn feedback tối đa 1-2 câu tiếng Việt ngắn gọn.',
+                  ].join('\n'),
                 },
-                required: ['char', 'pinyin', 'status', 'tip'],
-              },
+              ],
             },
-            feedback: {
-              type: Type.STRING,
-              description:
-                'Nhận xét ngắn gọn, khích lệ bằng tiếng Việt chỉ ra chữ nào đọc tốt và chữ nào cần chỉnh thanh điệu.',
-            },
-          },
-          required: ['spokenText', 'score', 'charResults', 'feedback'],
-        },
-      },
+      config: buildFastModelConfig(model, {
+        systemInstruction:
+          'Giám khảo tiếng Trung Bắc Kinh. Chấm phát âm ngắn gọn, chính xác, chỉ trả JSON hợp lệ.',
+        responseSchema: gradeSchema,
+      }),
     }));
 
     const rawJsonText = (response.text ?? '{}').trim();
