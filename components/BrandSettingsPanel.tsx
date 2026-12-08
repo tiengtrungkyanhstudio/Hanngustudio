@@ -24,6 +24,7 @@ import {
 import { sanitizeHexColor } from '@/lib/siteSettings';
 import { compressHeroImageUnderLimit } from '@/lib/profileCovers';
 import { AdminHeroImagesPanel } from '@/components/AdminHeroImagesPanel';
+import { AdminAuthorNotePanel } from '@/components/AdminAuthorNotePanel';
 import {
   SITE_SETTINGS_SQL,
   useSiteSettings,
@@ -217,6 +218,8 @@ export function BrandSettingsPanel() {
   return (
     <div className="space-y-6">
       <AdminHeroImagesPanel />
+
+      <AdminAuthorNotePanel />
 
       <div className="split-view-grid">
       {/* Left Column: Branding & Theme Settings Form */}

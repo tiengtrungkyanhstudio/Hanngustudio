@@ -60,6 +60,15 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
       ? null
       : sanitizeMediaUrl(obj.banner_url) ?? DEFAULT_SITE_SETTINGS.banner_url;
 
+  const authorNoteTitle =
+    typeof obj.author_note_title === 'string' && obj.author_note_title.trim()
+      ? obj.author_note_title.trim()
+      : DEFAULT_SITE_SETTINGS.author_note_title;
+  const authorNoteContent =
+    typeof obj.author_note_content === 'string'
+      ? obj.author_note_content.replace(/\r\n/g, '\n')
+      : DEFAULT_SITE_SETTINGS.author_note_content;
+
   return {
     id: typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : 'default',
     site_name: siteName,
@@ -79,6 +88,64 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
     auth_enable_apple: Boolean(obj.auth_enable_apple),
     auth_enable_phone: Boolean(obj.auth_enable_phone),
     auth_enable_zalo: Boolean(obj.auth_enable_zalo),
+    author_note_title: authorNoteTitle,
+    author_note_content: authorNoteContent,
+    author_note_visible: Boolean(obj.author_note_visible),
+  };
+}
+
+export function extractAuthorNoteFromRows(rows: Array<Record<string, unknown>>): {
+  row: Record<string, unknown> | null;
+  hasTitle: boolean;
+  hasContent: boolean;
+  hasVisible: boolean;
+  author_note_title: string;
+  author_note_content: string;
+  author_note_visible: boolean;
+} {
+  const row =
+    rows.find((r) => String(r.id) === '1') ??
+    rows.find(
+      (r) =>
+        (typeof r.author_note_content === 'string' && r.author_note_content.trim() !== '') ||
+        r.author_note_visible === true
+    ) ??
+    rows.find(
+      (r) =>
+        'author_note_content' in r || 'author_note_visible' in r || 'author_note_title' in r
+    ) ??
+    null;
+
+  if (!row) {
+    return {
+      row: null,
+      hasTitle: false,
+      hasContent: false,
+      hasVisible: false,
+      author_note_title: DEFAULT_SITE_SETTINGS.author_note_title,
+      author_note_content: DEFAULT_SITE_SETTINGS.author_note_content,
+      author_note_visible: DEFAULT_SITE_SETTINGS.author_note_visible,
+    };
+  }
+
+  const hasTitle = 'author_note_title' in row;
+  const hasContent = 'author_note_content' in row;
+  const hasVisible = 'author_note_visible' in row;
+
+  return {
+    row,
+    hasTitle,
+    hasContent,
+    hasVisible,
+    author_note_title:
+      typeof row.author_note_title === 'string' && row.author_note_title.trim()
+        ? row.author_note_title.trim()
+        : DEFAULT_SITE_SETTINGS.author_note_title,
+    author_note_content:
+      typeof row.author_note_content === 'string'
+        ? row.author_note_content.replace(/\r\n/g, '\n')
+        : DEFAULT_SITE_SETTINGS.author_note_content,
+    author_note_visible: Boolean(row.author_note_visible),
   };
 }
 
@@ -113,6 +180,20 @@ export async function fetchServerSiteSettings(): Promise<SiteSettings> {
     if (heroImagesRow) {
       normalized.hero_images = parseHeroImages(heroImagesRow.value);
     }
+
+    const authorNote = extractAuthorNoteFromRows(rows);
+    if (authorNote.row) {
+      if (authorNote.hasTitle) {
+        normalized.author_note_title = authorNote.author_note_title;
+      }
+      if (authorNote.hasContent) {
+        normalized.author_note_content = authorNote.author_note_content;
+      }
+      if (authorNote.hasVisible) {
+        normalized.author_note_visible = authorNote.author_note_visible;
+      }
+    }
+
     return normalized;
   } catch {
     return { ...DEFAULT_SITE_SETTINGS };

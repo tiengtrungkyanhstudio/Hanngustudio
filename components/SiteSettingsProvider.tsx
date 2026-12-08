@@ -22,6 +22,7 @@ import {
 import {
   SITE_SETTINGS_STORAGE_KEY,
   darkenHexColor,
+  extractAuthorNoteFromRows,
   normalizeSiteSettings,
 } from '@/lib/siteSettings';
 import {
@@ -51,6 +52,9 @@ export const SITE_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS public.site_setting
   auth_enable_apple boolean NOT NULL DEFAULT false,
   auth_enable_phone boolean NOT NULL DEFAULT false,
   auth_enable_zalo boolean NOT NULL DEFAULT false,
+  author_note_title text DEFAULT 'Lời nói của tác giả',
+  author_note_content text DEFAULT '',
+  author_note_visible boolean NOT NULL DEFAULT false,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -62,6 +66,9 @@ ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS youtube_channel_url te
 ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS auth_enable_apple boolean NOT NULL DEFAULT false;
 ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS auth_enable_phone boolean NOT NULL DEFAULT false;
 ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS auth_enable_zalo boolean NOT NULL DEFAULT false;
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS author_note_title text DEFAULT 'Lời nói của tác giả';
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS author_note_content text DEFAULT '';
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS author_note_visible boolean NOT NULL DEFAULT false;
 
 ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
 
@@ -93,6 +100,12 @@ export interface SaveSiteSettingsResult {
   supabaseError: string | null;
 }
 
+export interface AuthorNoteInput {
+  author_note_title: string;
+  author_note_content: string;
+  author_note_visible: boolean;
+}
+
 interface SiteSettingsContextValue {
   settings: SiteSettings;
   hydrated: boolean;
@@ -103,6 +116,7 @@ interface SiteSettingsContextValue {
   saveSettings: (next: SiteSettings) => Promise<SaveSiteSettingsResult>;
   saveBrandName: (brandName: string) => Promise<SaveSiteSettingsResult>;
   saveHeroImages: (urls: string[]) => Promise<SaveSiteSettingsResult>;
+  saveAuthorNote: (note: AuthorNoteInput) => Promise<SaveSiteSettingsResult>;
   resetSettings: () => Promise<SaveSiteSettingsResult>;
 }
 
@@ -126,6 +140,12 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue>({
     supabaseError: null,
   }),
   saveHeroImages: async () => ({
+    ok: true,
+    usedLocalFallback: true,
+    missingTable: false,
+    supabaseError: null,
+  }),
+  saveAuthorNote: async () => ({
     ok: true,
     usedLocalFallback: true,
     missingTable: false,
@@ -274,6 +294,7 @@ export function SiteSettingsProvider({
               : 'hero_images' in rawRec
               ? remote.hero_images
               : local?.hero_images ?? remote.hero_images;
+            const authorNote = extractAuthorNoteFromRows(rows);
             const merged: SiteSettings = {
               ...remote,
               hero_images: resolvedHeroImages,
@@ -299,6 +320,15 @@ export function SiteSettingsProvider({
                 'auth_enable_zalo' in rawRec
                   ? remote.auth_enable_zalo
                   : local?.auth_enable_zalo ?? remote.auth_enable_zalo,
+              author_note_title: authorNote.hasTitle
+                ? authorNote.author_note_title
+                : local?.author_note_title ?? remote.author_note_title,
+              author_note_content: authorNote.hasContent
+                ? authorNote.author_note_content
+                : local?.author_note_content ?? remote.author_note_content,
+              author_note_visible: authorNote.hasVisible
+                ? authorNote.author_note_visible
+                : local?.author_note_visible ?? remote.author_note_visible,
             };
             setSettings(merged);
             writeLocalSettings(merged);
@@ -553,6 +583,89 @@ export function SiteSettingsProvider({
     [settings]
   );
 
+  const saveAuthorNote = useCallback(
+    async (note: AuthorNoteInput): Promise<SaveSiteSettingsResult> => {
+      const cleanTitle =
+        note.author_note_title.trim() || DEFAULT_SITE_SETTINGS.author_note_title;
+      const cleanContent = note.author_note_content.replace(/\r\n/g, '\n');
+      const visible = Boolean(note.author_note_visible);
+
+      const nextSettings: SiteSettings = {
+        ...settings,
+        author_note_title: cleanTitle,
+        author_note_content: cleanContent,
+        author_note_visible: visible,
+      };
+      setSettings(nextSettings);
+      writeLocalSettings(nextSettings);
+
+      const supabase = getBrowserSupabaseClient();
+      if (!supabase) {
+        return {
+          ok: true,
+          usedLocalFallback: true,
+          missingTable: false,
+          supabaseError: 'Chưa cấu hình kết nối Supabase.',
+        };
+      }
+
+      try {
+        const baseAuthorPayload = {
+          id: 1,
+          author_note_title: cleanTitle,
+          author_note_content: cleanContent,
+          author_note_visible: visible,
+        };
+
+        let { error } = await supabase
+          .from('site_settings')
+          .upsert(baseAuthorPayload, { onConflict: 'id' });
+
+        if (error) {
+          const msgLower = (error.message ?? '').toLowerCase();
+          if (
+            error.code === '23502' ||
+            msgLower.includes('null value') ||
+            msgLower.includes('site_name')
+          ) {
+            const retryRes = await supabase.from('site_settings').upsert(
+              {
+                ...baseAuthorPayload,
+                site_name: nextSettings.site_name || DEFAULT_SITE_SETTINGS.site_name,
+              },
+              { onConflict: 'id' }
+            );
+            error = retryRes.error;
+          }
+        }
+
+        if (error) {
+          return {
+            ok: true,
+            usedLocalFallback: true,
+            missingTable: isMissingTableError(error),
+            supabaseError: error.message,
+          };
+        }
+
+        return {
+          ok: true,
+          usedLocalFallback: false,
+          missingTable: false,
+          supabaseError: null,
+        };
+      } catch (err) {
+        return {
+          ok: true,
+          usedLocalFallback: true,
+          missingTable: false,
+          supabaseError: err instanceof Error ? err.message : 'Lỗi kết nối Supabase.',
+        };
+      }
+    },
+    [settings]
+  );
+
   const resetSettings = useCallback(async () => {
     return saveSettings({ ...DEFAULT_SITE_SETTINGS });
   }, [saveSettings]);
@@ -569,6 +682,7 @@ export function SiteSettingsProvider({
         saveSettings,
         saveBrandName,
         saveHeroImages,
+        saveAuthorNote,
         resetSettings,
       }}
     >

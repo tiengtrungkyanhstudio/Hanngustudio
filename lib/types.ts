@@ -188,6 +188,9 @@ export interface SiteSettings {
   auth_enable_apple: boolean;
   auth_enable_phone: boolean;
   auth_enable_zalo: boolean;
+  author_note_title: string;
+  author_note_content: string;
+  author_note_visible: boolean;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -208,6 +211,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   auth_enable_apple: false,
   auth_enable_phone: false,
   auth_enable_zalo: false,
+  author_note_title: 'Lời nói của tác giả',
+  author_note_content: '',
+  author_note_visible: false,
 };
 
 export type VoiceGender = 'female' | 'male';

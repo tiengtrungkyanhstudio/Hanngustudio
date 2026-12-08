@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Eye, MessageSquarePlus, Users } from 'lucide-react';
+import { Eye, Feather, MessageSquarePlus, Users } from 'lucide-react';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
 import { useOnlinePresence } from '@/components/OnlinePresenceContext';
 import { ReviewModal } from '@/components/ReviewModal';
@@ -12,8 +12,48 @@ export function Footer() {
   const { onlineCount, totalViews } = useOnlinePresence();
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
+  const showAuthorNote =
+    Boolean(settings.author_note_visible) &&
+    settings.author_note_content.trim().length > 0;
+
   return (
     <>
+      {showAuthorNote && (
+        <section
+          aria-label={settings.author_note_title || 'Lời nói của tác giả'}
+          className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] transition-colors duration-150"
+        >
+          <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+            <article className="rounded-2xl border border-[#D4AF37]/65 bg-[#FAF8F5] p-6 shadow-2xs dark:border-[#D4AF37]/45 dark:bg-[#171A21] sm:p-8">
+              <header className="flex items-center gap-3.5 border-b border-[#D4AF37]/25 pb-4">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/60 bg-[#0F294A] text-[#D4AF37]"
+                >
+                  <Feather className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9A7B16] dark:text-[#D4AF37]">
+                    Tâm thư gửi học viên
+                  </p>
+                  <h2 className="font-display mt-0.5 text-lg font-bold tracking-tight text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
+                    {settings.author_note_title || 'Lời nói của tác giả'}
+                  </h2>
+                </div>
+              </header>
+
+              <div className="mt-4 whitespace-pre-line text-sm leading-relaxed text-[#1E293B] dark:text-[#E2E8F0] sm:text-[15px] sm:leading-7">
+                {settings.author_note_content}
+              </div>
+
+              <p className="mt-5 text-right font-display text-sm font-semibold italic text-[#0F294A] dark:text-[#D4AF37]">
+                — Trương Đức Kỳ Anh (张德棋英)
+              </p>
+            </article>
+          </div>
+        </section>
+      )}
+
       <footer className="site-safe-footer border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] pt-6 transition-colors duration-150">
         <div className="mx-auto max-w-7xl space-y-3 px-4 text-center sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[var(--text-muted)]">
