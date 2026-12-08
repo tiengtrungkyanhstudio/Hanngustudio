@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   const ai = createGeminiClient();
   if (!ai) {
     return NextResponse.json(
-      { error: 'Chưa cấu hình khóa GEMINI_API_KEY trên máy chủ để chấm phát âm AI.' },
+      { error: 'Thiếu biến môi trường GEMINI_API_KEY trên máy chủ để chấm phát âm AI.' },
       { status: 500 }
     );
   }
@@ -333,7 +333,9 @@ export async function POST(req: NextRequest) {
     const errMsg = err instanceof Error ? err.message : 'Lỗi không xác định khi gọi Gemini AI.';
     console.error('Gemini pronunciation grading error:', errMsg);
     return NextResponse.json(
-      { error: 'AI tạm bận khi phân tích âm thanh. Vui lòng thử lại sau giây lát.' },
+      {
+        error: `Lỗi kết nối Gemini API khi phân tích âm thanh (${errMsg}).`,
+      },
       { status: 502 }
     );
   }
