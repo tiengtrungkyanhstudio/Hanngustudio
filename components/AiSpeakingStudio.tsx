@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
+import { PracticalDialoguesSection } from '@/components/PracticalDialoguesSection';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import type { GrammarAnalysisResult } from '@/lib/chineseGrammarRules';
@@ -36,6 +37,7 @@ import {
   type SpeakingSampleItem,
 } from '@/lib/speakingPracticeData';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
+import type { PracticalDialogueRecord } from '@/lib/types';
 
 interface BrowserSpeechRecognitionAlternative {
   transcript: string;
@@ -384,6 +386,33 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     }
   };
 
+  const handlePracticeDialogue = useCallback(
+    (dialogue: PracticalDialogueRecord) => {
+      stopTTS();
+      setSelectedSampleId(null);
+      setPracticeText(dialogue.hanzi);
+      setPracticeMeaning(dialogue.meaning);
+      setPracticeTip(
+        dialogue.context_note
+          ? `${dialogue.topic}: ${dialogue.context_note}`
+          : `Chủ đề giao tiếp thực tế: ${dialogue.topic}`
+      );
+      setGradeReport(null);
+      setSelectedTokenIndex(null);
+      setLivePracticeTranscript('');
+      setManualTranscriptInput('');
+      setPracticeMicError(null);
+      setPronHistorySaved(false);
+      hasSavedAttemptRef.current = false;
+      if (userAudioUrl) {
+        URL.revokeObjectURL(userAudioUrl);
+        setUserAudioUrl(null);
+      }
+      mode2SectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    [stopTTS, userAudioUrl]
+  );
+
   const stopPracticeCapture = useCallback(() => {
     if (practiceRecognitionRef.current) {
       try {
@@ -690,6 +719,13 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
             >
               <BookOpenCheck className="h-3.5 w-3.5 text-[#D4AF37]" />
               <span>2. Chấm phát âm từng chữ</span>
+            </a>
+            <a
+              href="#giao-tiep-thuc-te"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap"
+            >
+              <Mic className="h-3.5 w-3.5" />
+              <span>3. Giao tiếp thực tế (5 chủ đề)</span>
             </a>
           </div>
         </div>
@@ -1472,6 +1508,19 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
           </div>
         )}
       </section>
+
+      {/* ===================================================================== */}
+      {/* SECTION 3: PRACTICAL REAL-LIFE DIALOGUES (5 TOPICS FROM SUPABASE)     */}
+      {/* ===================================================================== */}
+      <PracticalDialoguesSection
+        onPracticeDialogue={handlePracticeDialogue}
+        speak={speak}
+        voiceGender={voiceGender}
+        playbackSpeed={playbackSpeed}
+        ttsLoading={ttsLoading}
+        ttsPlaying={ttsPlaying}
+        activeTag={activeTag}
+      />
     </main>
   );
 }

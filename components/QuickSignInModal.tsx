@@ -11,6 +11,9 @@ import { getBrowserSupabaseClient } from '@/lib/supabase';
 interface QuickSignInModalProps {
   open: boolean;
   onClose: () => void;
+  title?: string;
+  subtitle?: string;
+  description?: string;
 }
 
 function GoogleGlyph() {
@@ -24,7 +27,13 @@ function GoogleGlyph() {
   );
 }
 
-export function QuickSignInModal({ open, onClose }: QuickSignInModalProps) {
+export function QuickSignInModal({
+  open,
+  onClose,
+  title = 'Đăng nhập tham gia thảo luận',
+  subtitle = 'Bảo mật Gmail & đồng bộ biệt danh học viên',
+  description = 'Để giữ môi trường thảo luận văn minh và bảo vệ thông tin cá nhân, thành viên cần đăng nhập trước khi gửi tin nhắn. Gmail của bạn luôn được bảo mật và tự động ẩn khi hiển thị công khai.',
+}: QuickSignInModalProps) {
   const router = useRouter();
   const { configured, refreshProfile } = useAuth();
   const [mounted, setMounted] = useState(false);
@@ -160,10 +169,10 @@ export function QuickSignInModal({ open, onClose }: QuickSignInModalProps) {
                 id="quick-signin-title"
                 className="font-display text-lg font-bold text-[var(--text-ink)]"
               >
-                Đăng nhập tham gia thảo luận
+                {title}
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Bảo mật Gmail &amp; đồng bộ biệt danh học viên
+                {subtitle}
               </p>
             </div>
           </div>
@@ -180,15 +189,13 @@ export function QuickSignInModal({ open, onClose }: QuickSignInModalProps) {
 
         <div className="mt-4 space-y-4">
           <p className="rounded-xl border border-[#D4AF37]/30 bg-[var(--bg-canvas)] p-3 text-xs leading-relaxed text-[var(--text-muted)]">
-            Để giữ môi trường thảo luận văn minh và bảo vệ thông tin cá nhân, thành viên cần đăng
-            nhập trước khi gửi tin nhắn. Gmail của bạn luôn được bảo mật và tự động ẩn khi hiển
-            thị công khai.
+            {description}
           </p>
 
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-500/35 bg-rose-50 p-3 text-xs font-medium text-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+              className="rounded-xl border border-[#B45309]/40 bg-[#FFFBEB] p-3 text-xs font-medium text-[#92400E] dark:border-[#F59E0B]/40 dark:bg-[#2A2212] dark:text-[#FCD34D]"
             >
               {errorMessage}
             </div>

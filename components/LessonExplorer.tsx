@@ -67,10 +67,10 @@ const CORE_TOOL_CARDS: readonly CoreToolCard[] = [
   {
     href: '/luyen-phat-am',
     trackKey: '/luyen-phat-am',
-    title: 'AI Luyện Nói & Sửa Câu',
-    meta: 'Sửa ngữ pháp · Chấm thanh điệu',
+    title: 'AI Luyện Nói & Giao Tiếp Thực Tế',
+    meta: 'Sửa ngữ pháp · Chấm thanh điệu · 5 chủ đề',
     description:
-      'Nhập hoặc nói tự do để chuẩn hóa ngữ pháp HSK và chấm điểm phát âm từng chữ theo giọng Bắc Kinh.',
+      'Chuẩn hóa ngữ pháp HSK, chấm điểm phát âm từng chữ và luyện hội thoại thực tế (Sân bay, Nhà hàng, Mua sắm, Công sở, Du lịch).',
     ctaLabel: 'Mở Phòng Luyện Nói',
     icon: Mic,
   },
@@ -267,6 +267,16 @@ export function LessonExplorer({
               >
                 <FileAudio className="h-4 w-4 text-[#B45309] dark:text-[#D4AF37]" />
                 <span>Kho tài liệu học viên</span>
+              </Link>
+              <Link
+                href="/luyen-phat-am#giao-tiep-thuc-te"
+                data-track-type="button"
+                data-track-key="/luyen-phat-am#giao-tiep-thuc-te"
+                data-track-label="Giao tiếp thực tế (5 chủ đề)"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37]/70 bg-[#FAF8F5] px-4 py-2.5 text-sm font-semibold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:bg-[#20242D] dark:text-[#FAF8F5]"
+              >
+                <Mic className="h-4 w-4 text-[#D4AF37]" />
+                <span>Giao tiếp thực tế (5 chủ đề)</span>
               </Link>
             </div>
 

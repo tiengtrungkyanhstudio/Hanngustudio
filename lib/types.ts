@@ -811,3 +811,212 @@ export function normalizeUserStudyHistoryRecord(
   };
 }
 
+export type StudyMaterialCategory =
+  | 'Giáo trình PDF'
+  | 'File nghe MP3'
+  | 'Đề thi & Tài liệu HSK';
+
+export const STUDY_MATERIAL_CATEGORIES: readonly StudyMaterialCategory[] = [
+  'Giáo trình PDF',
+  'File nghe MP3',
+  'Đề thi & Tài liệu HSK',
+];
+
+export type StudyMaterialFormat = 'pdf' | 'mp3' | 'link';
+
+export interface StudyMaterialRecord {
+  id: string;
+  title: string;
+  description: string;
+  category: StudyMaterialCategory;
+  file_format: StudyMaterialFormat;
+  hsk_level: number;
+  file_url: string;
+  require_login: boolean;
+  download_count: number;
+  created_at: string;
+}
+
+export function normalizeStudyMaterialCategory(
+  raw: unknown,
+  formatFallback?: StudyMaterialFormat
+): StudyMaterialCategory {
+  const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (s.includes('mp3') || s.includes('nghe') || s.includes('audio')) {
+    return 'File nghe MP3';
+  }
+  if (s.includes('đề') || s.includes('de thi') || s.includes('hsk') || s.includes('exam')) {
+    return 'Đề thi & Tài liệu HSK';
+  }
+  if (s.includes('giáo trình') || s.includes('giao trinh') || s.includes('pdf')) {
+    return 'Giáo trình PDF';
+  }
+  if (formatFallback === 'mp3') return 'File nghe MP3';
+  if (formatFallback === 'link') return 'Đề thi & Tài liệu HSK';
+  return 'Giáo trình PDF';
+}
+
+export function normalizeStudyMaterialFormat(
+  raw: unknown,
+  urlHint?: string
+): StudyMaterialFormat {
+  const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (s === 'mp3' || s.includes('audio')) return 'mp3';
+  if (s === 'link' || s.includes('drive') || s.includes('url')) return 'link';
+  if (s === 'pdf') return 'pdf';
+  const u = (urlHint || '').toLowerCase();
+  if (u.endsWith('.mp3') || u.includes('.mp3?')) return 'mp3';
+  if (u.includes('drive.google.com') || (u && !u.endsWith('.pdf'))) return 'link';
+  return 'pdf';
+}
+
+export function normalizeStudyMaterialRecord(
+  raw: Record<string, unknown>
+): StudyMaterialRecord | null {
+  const rawId =
+    typeof raw.id === 'string' && raw.id.trim()
+      ? raw.id.trim()
+      : raw.id !== null && raw.id !== undefined
+      ? String(raw.id).trim()
+      : '';
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  const rawUrl =
+    typeof raw.file_url === 'string'
+      ? raw.file_url.trim()
+      : typeof raw.url === 'string'
+      ? raw.url.trim()
+      : typeof raw.file_path === 'string'
+      ? raw.file_path.trim()
+      : '';
+  const safeUrl = sanitizeMediaUrl(rawUrl) ?? '';
+
+  if (!rawId || !title || !safeUrl) return null;
+
+  const format = normalizeStudyMaterialFormat(
+    raw.file_format ?? raw.format ?? raw.file_type,
+    safeUrl
+  );
+  const category = normalizeStudyMaterialCategory(
+    raw.category ?? raw.material_type ?? raw.type,
+    format
+  );
+  const lvl = normalizeHskLevel(raw.hsk_level as number | string | null | undefined) ?? 1;
+  const rawDownloads = Number(
+    raw.download_count ?? raw.downloads_count ?? raw.downloads ?? 0
+  );
+  const downloadCount =
+    Number.isFinite(rawDownloads) && rawDownloads >= 0 ? Math.floor(rawDownloads) : 0;
+
+  const requireLogin =
+    typeof raw.require_login === 'boolean'
+      ? raw.require_login
+      : typeof raw.requires_login === 'boolean'
+      ? raw.requires_login
+      : false;
+
+  return {
+    id: rawId,
+    title,
+    description: typeof raw.description === 'string' ? raw.description.trim() : '',
+    category,
+    file_format: format,
+    hsk_level: Math.max(1, Math.min(6, lvl)),
+    file_url: safeUrl,
+    require_login: requireLogin,
+    download_count: downloadCount,
+    created_at:
+      typeof raw.created_at === 'string' && raw.created_at.trim()
+        ? raw.created_at
+        : new Date().toISOString(),
+  };
+}
+
+export type PracticalDialogueTopic =
+  | 'Sân bay & Hải quan'
+  | 'Nhà hàng & Ẩm thực'
+  | 'Mua sắm & Mặc cả'
+  | 'Công sở & Công việc'
+  | 'Du lịch & Khách sạn';
+
+export const PRACTICAL_DIALOGUE_TOPICS: readonly PracticalDialogueTopic[] = [
+  'Sân bay & Hải quan',
+  'Nhà hàng & Ẩm thực',
+  'Mua sắm & Mặc cả',
+  'Công sở & Công việc',
+  'Du lịch & Khách sạn',
+];
+
+export interface PracticalDialogueRecord {
+  id: string;
+  topic: PracticalDialogueTopic;
+  hanzi: string;
+  pinyin: string;
+  han_viet: string;
+  meaning: string;
+  context_note: string;
+  source?: 'default' | 'supabase';
+  created_at?: string;
+}
+
+export function normalizePracticalDialogueTopic(raw: unknown): PracticalDialogueTopic {
+  const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (s.includes('sân bay') || s.includes('san bay') || s.includes('hải quan')) {
+    return 'Sân bay & Hải quan';
+  }
+  if (s.includes('nhà hàng') || s.includes('nha hang') || s.includes('ẩm thực')) {
+    return 'Nhà hàng & Ẩm thực';
+  }
+  if (s.includes('mua sắm') || s.includes('mua sam') || s.includes('mặc cả')) {
+    return 'Mua sắm & Mặc cả';
+  }
+  if (s.includes('công sở') || s.includes('cong so') || s.includes('công việc')) {
+    return 'Công sở & Công việc';
+  }
+  if (s.includes('du lịch') || s.includes('du lich') || s.includes('khách sạn')) {
+    return 'Du lịch & Khách sạn';
+  }
+  return 'Sân bay & Hải quan';
+}
+
+export function normalizePracticalDialogueRecord(
+  raw: Record<string, unknown>
+): PracticalDialogueRecord | null {
+  const rawId =
+    typeof raw.id === 'string' && raw.id.trim()
+      ? raw.id.trim()
+      : raw.id !== null && raw.id !== undefined
+      ? String(raw.id).trim()
+      : '';
+  const hanzi = typeof raw.hanzi === 'string' ? raw.hanzi.trim() : '';
+  const meaningRaw =
+    typeof raw.meaning === 'string'
+      ? raw.meaning
+      : typeof raw.vietnamese === 'string'
+      ? raw.vietnamese
+      : '';
+  const meaning = meaningRaw.trim();
+  if (!rawId || !hanzi || !meaning) return null;
+
+  const contextRaw =
+    typeof raw.context_note === 'string'
+      ? raw.context_note
+      : typeof raw.note === 'string'
+      ? raw.note
+      : typeof raw.context === 'string'
+      ? raw.context
+      : '';
+
+  return {
+    id: rawId,
+    topic: normalizePracticalDialogueTopic(raw.topic ?? raw.category),
+    hanzi,
+    pinyin: typeof raw.pinyin === 'string' ? raw.pinyin.trim() : '',
+    han_viet: typeof raw.han_viet === 'string' ? raw.han_viet.trim() : '',
+    meaning,
+    context_note: contextRaw.trim(),
+    source: 'supabase',
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : undefined,
+  };
+}
+
+
