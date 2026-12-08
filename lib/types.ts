@@ -420,7 +420,7 @@ export interface HskQuestionRecord {
   question_type: HskQuestionType;
   question_text: string;
   audio_text: string | null;
-  options: [string, string, string, string];
+  options: string[];
   correct_answer: string;
   explanation: string;
   source?: 'default' | 'supabase';
@@ -438,17 +438,38 @@ export interface YouTubeLessonRecord {
 }
 
 export function normalizeFlashcardRecord(raw: Record<string, unknown>): FlashcardRecord | null {
-  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : String(raw.id ?? '');
-  const hanzi = typeof raw.hanzi === 'string' ? raw.hanzi.trim() : '';
-  const meaning = typeof raw.meaning === 'string' ? raw.meaning.trim() : '';
-  if (!id || !hanzi || !meaning) return null;
+  const hanziRaw =
+    typeof raw.hanzi === 'string'
+      ? raw.hanzi
+      : typeof raw.word === 'string'
+      ? raw.word
+      : '';
+  const hanzi = hanziRaw.trim();
+  const meaningRaw =
+    typeof raw.meaning === 'string'
+      ? raw.meaning
+      : typeof raw.vietnamese === 'string'
+      ? raw.vietnamese
+      : typeof raw.definition === 'string'
+      ? raw.definition
+      : '';
+  const meaning = meaningRaw.trim();
+  const rawId =
+    typeof raw.id === 'string' && raw.id.trim()
+      ? raw.id.trim()
+      : raw.id !== null && raw.id !== undefined
+      ? String(raw.id).trim()
+      : '';
+  const id = rawId || (hanzi ? `sb-fc-${hanzi}` : '');
+  if (!id || !hanzi) return null;
+
   const lvl = normalizeHskLevel(raw.hsk_level as number | string | null | undefined) ?? 1;
   return {
     id,
     hanzi,
     pinyin: typeof raw.pinyin === 'string' ? raw.pinyin.trim() : '',
     han_viet: typeof raw.han_viet === 'string' ? raw.han_viet.trim() : '',
-    meaning,
+    meaning: meaning || (typeof raw.pinyin === 'string' ? raw.pinyin.trim() : hanzi),
     example_sentence:
       typeof raw.example_sentence === 'string' ? raw.example_sentence.trim() : '',
     example_pinyin:
@@ -462,29 +483,53 @@ export function normalizeFlashcardRecord(raw: Record<string, unknown>): Flashcar
 }
 
 export function normalizeHskQuestionType(raw: unknown): HskQuestionType {
-  if (raw === 'listening') return 'listening';
-  if (raw === 'grammar') return 'grammar';
+  const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (normalized === 'listening' || normalized.includes('nghe')) return 'listening';
+  if (
+    normalized === 'grammar' ||
+    normalized.includes('ngữ pháp') ||
+    normalized.includes('ngu phap') ||
+    normalized.includes('sắp xếp')
+  ) {
+    return 'grammar';
+  }
   return 'vocab';
 }
 
 export function normalizeHskQuestionRecord(
   raw: Record<string, unknown>
 ): HskQuestionRecord | null {
-  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : String(raw.id ?? '');
-  const questionText =
-    typeof raw.question_text === 'string' ? raw.question_text.trim() : '';
-  const correctAnswer =
-    typeof raw.correct_answer === 'string' ? raw.correct_answer.trim() : '';
+  const questionTextRaw =
+    typeof raw.question_text === 'string'
+      ? raw.question_text
+      : typeof raw.question === 'string'
+      ? raw.question
+      : '';
+  const questionText = questionTextRaw.trim();
+  const rawId =
+    typeof raw.id === 'string' && raw.id.trim()
+      ? raw.id.trim()
+      : raw.id !== null && raw.id !== undefined
+      ? String(raw.id).trim()
+      : '';
+  const id = rawId || (questionText ? `sb-hq-${questionText.slice(0, 32)}` : '');
 
   let rawOptions: unknown[] = [];
   if (Array.isArray(raw.options)) {
     rawOptions = raw.options;
   } else if (typeof raw.options === 'string') {
-    try {
-      const parsed = JSON.parse(raw.options) as unknown;
-      if (Array.isArray(parsed)) rawOptions = parsed;
-    } catch {
-      rawOptions = [];
+    const trimmedOpts = raw.options.trim();
+    if (trimmedOpts) {
+      try {
+        const parsed = JSON.parse(trimmedOpts) as unknown;
+        if (Array.isArray(parsed)) {
+          rawOptions = parsed;
+        } else {
+          rawOptions = trimmedOpts.split(/\r?\n|\|/).map((s) => s.trim());
+        }
+      } catch {
+        rawOptions = trimmedOpts.split(/\r?\n|\|/).map((s) => s.trim());
+      }
     }
   }
 
@@ -492,16 +537,42 @@ export function normalizeHskQuestionRecord(
     .map((opt) => (typeof opt === 'string' ? opt.trim() : String(opt ?? '').trim()))
     .filter(Boolean);
 
-  if (!id || !questionText || cleanOptions.length < 4 || !correctAnswer) return null;
-  const fourOptions: [string, string, string, string] = [
-    cleanOptions[0],
-    cleanOptions[1],
-    cleanOptions[2],
-    cleanOptions[3],
-  ];
-  const resolvedCorrect = fourOptions.includes(correctAnswer)
-    ? correctAnswer
-    : fourOptions[0];
+  if (!id || !questionText || cleanOptions.length < 2) return null;
+
+  const normalizedOptions =
+    cleanOptions.length >= 4 ? cleanOptions.slice(0, 4) : cleanOptions;
+
+  let resolvedCorrect = '';
+  const rawCorrectAnswer =
+    typeof raw.correct_answer === 'string' ? raw.correct_answer.trim() : '';
+
+  if (rawCorrectAnswer && normalizedOptions.includes(rawCorrectAnswer)) {
+    resolvedCorrect = rawCorrectAnswer;
+  } else if (
+    raw.correct_index !== undefined &&
+    raw.correct_index !== null &&
+    String(raw.correct_index).trim() !== ''
+  ) {
+    const idx =
+      typeof raw.correct_index === 'number'
+        ? raw.correct_index
+        : Number.parseInt(String(raw.correct_index).trim(), 10);
+    if (Number.isFinite(idx) && idx >= 0 && idx < normalizedOptions.length) {
+      resolvedCorrect = normalizedOptions[idx];
+    }
+  } else if (rawCorrectAnswer) {
+    const letterIdx = ['A', 'B', 'C', 'D'].indexOf(rawCorrectAnswer.toUpperCase());
+    if (letterIdx >= 0 && letterIdx < normalizedOptions.length) {
+      resolvedCorrect = normalizedOptions[letterIdx];
+    } else {
+      resolvedCorrect = rawCorrectAnswer;
+    }
+  }
+
+  if (!resolvedCorrect) {
+    resolvedCorrect = normalizedOptions[0];
+  }
+
   const lvl = normalizeHskLevel(raw.hsk_level as number | string | null | undefined) ?? 1;
 
   return {
@@ -513,7 +584,7 @@ export function normalizeHskQuestionRecord(
       typeof raw.audio_text === 'string' && raw.audio_text.trim()
         ? raw.audio_text.trim()
         : null,
-    options: fourOptions,
+    options: normalizedOptions,
     correct_answer: resolvedCorrect,
     explanation: typeof raw.explanation === 'string' ? raw.explanation.trim() : '',
     source: 'supabase',

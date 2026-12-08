@@ -19,11 +19,15 @@ import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import { DEFAULT_FLASHCARDS, shuffleFisherYates } from '@/lib/learningData';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
-import { normalizeFlashcardRecord, type FlashcardRecord } from '@/lib/types';
+import {
+  normalizeFlashcardRecord,
+  normalizeHskLevel,
+  type FlashcardRecord,
+} from '@/lib/types';
 import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
 type CardStatus = 'mastered' | 'review';
-type LevelFilter = 'all' | 1 | 2 | 3 | 4 | 'extra';
+type LevelFilter = 'all' | 1 | 2 | 3 | 4 | 5 | 6;
 type StatusFilter = 'all' | 'review' | 'mastered';
 
 const FLASHCARD_PROGRESS_KEY = 'han_ngu_flashcard_progress_v1';
@@ -79,7 +83,7 @@ export function FlashcardStudio() {
     setProgressMap(readProgress());
   }, []);
 
-  // Load admin-created flashcards from Supabase and merge cleanly with 45 built-in cards
+  // Load all flashcards from Supabase and merge cleanly with built-in cards (deduplicated by hanzi)
   useEffect(() => {
     let active = true;
     const supabase = getBrowserSupabaseClient();
@@ -87,18 +91,42 @@ export function FlashcardStudio() {
 
     const loadCustomCards = async () => {
       try {
-        const { data, error } = await supabase
+        let rows: Record<string, unknown>[] = [];
+        const firstRes = await supabase
           .from('flashcards')
-          .select(
-            'id, hanzi, pinyin, han_viet, meaning, example_sentence, example_pinyin, example_meaning, hsk_level, created_at'
-          )
-          .order('created_at', { ascending: false })
-          .limit(300);
+          .select('*')
+          .order('created_at', { ascending: true });
 
-        if (!active || error || !Array.isArray(data)) return;
+        if (!active) return;
 
-        const custom = data
-          .map((row) => normalizeFlashcardRecord(row as Record<string, unknown>))
+        if (!firstRes.error && Array.isArray(firstRes.data)) {
+          rows = firstRes.data as Record<string, unknown>[];
+          // Handle PostgREST 1000-row page size transparently if there are >1000 records
+          if (rows.length === 1000) {
+            let offset = 1000;
+            while (active) {
+              const pageRes = await supabase
+                .from('flashcards')
+                .select('*')
+                .order('created_at', { ascending: true })
+                .range(offset, offset + 999);
+              if (!active || pageRes.error || !Array.isArray(pageRes.data) || pageRes.data.length === 0) {
+                break;
+              }
+              rows = [...rows, ...(pageRes.data as Record<string, unknown>[])];
+              if (pageRes.data.length < 1000) break;
+              offset += 1000;
+            }
+          }
+        } else {
+          const fallbackRes = await supabase.from('flashcards').select('*');
+          if (!active || fallbackRes.error || !Array.isArray(fallbackRes.data)) return;
+          rows = fallbackRes.data as Record<string, unknown>[];
+        }
+
+        if (!active) return;
+        const custom = rows
+          .map((row) => normalizeFlashcardRecord(row))
           .filter((item): item is FlashcardRecord => Boolean(item));
         setSupabaseCards(custom);
       } catch {
@@ -113,29 +141,28 @@ export function FlashcardStudio() {
   }, []);
 
   const allCards = useMemo(() => {
-    const merged: FlashcardRecord[] = [...supabaseCards];
-    const seen = new Set(supabaseCards.map((c) => `${c.hsk_level}::${c.hanzi}`));
+    const merged: FlashcardRecord[] = [];
+    const seenHanzi = new Set<string>();
+    for (const card of supabaseCards) {
+      const key = card.hanzi.trim();
+      if (!key || seenHanzi.has(key)) continue;
+      seenHanzi.add(key);
+      merged.push(card);
+    }
     for (const def of DEFAULT_FLASHCARDS) {
-      const key = `${def.hsk_level}::${def.hanzi}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        merged.push(def);
-      }
+      const key = def.hanzi.trim();
+      if (!key || seenHanzi.has(key)) continue;
+      seenHanzi.add(key);
+      merged.push(def);
     }
     return merged;
   }, [supabaseCards]);
 
-  const hasExtraLevels = useMemo(
-    () => allCards.some((card) => card.hsk_level >= 5),
-    [allCards]
-  );
-
   // Rebuild filtered deck whenever filters or merged data change
   useEffect(() => {
     const filtered = allCards.filter((card) => {
-      if (levelFilter === 'extra') {
-        if (card.hsk_level < 5) return false;
-      } else if (levelFilter !== 'all' && card.hsk_level !== levelFilter) {
+      const cardLevel = normalizeHskLevel(card.hsk_level) ?? card.hsk_level;
+      if (levelFilter !== 'all' && cardLevel !== levelFilter) {
         return false;
       }
 
@@ -304,6 +331,8 @@ export function FlashcardStudio() {
               { id: 2, label: 'HSK 2' },
               { id: 3, label: 'HSK 3' },
               { id: 4, label: 'HSK 4' },
+              { id: 5, label: 'HSK 5' },
+              { id: 6, label: 'HSK 6' },
             ] as ReadonlyArray<{ id: LevelFilter; label: string }>
           ).map((item) => {
             const active = levelFilter === item.id;
@@ -322,20 +351,6 @@ export function FlashcardStudio() {
               </button>
             );
           })}
-
-          {hasExtraLevels && (
-            <button
-              type="button"
-              onClick={() => setLevelFilter('extra')}
-              className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                levelFilter === 'extra'
-                  ? 'border-[#D4AF37] bg-[#0F294A] text-white'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:border-[#D4AF37]'
-              }`}
-            >
-              HSK 5+
-            </button>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

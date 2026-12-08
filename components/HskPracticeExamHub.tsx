@@ -23,6 +23,7 @@ import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import { DEFAULT_HSK_QUESTIONS, shuffleFisherYates } from '@/lib/learningData';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
+  normalizeHskLevel,
   normalizeHskQuestionRecord,
   type HskQuestionRecord,
   type HskQuestionType,
@@ -30,13 +31,13 @@ import {
 import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
 type HubMode = 'practice' | 'exam';
-type LevelFilter = 'all' | 1 | 2 | 3 | 4 | 'extra';
+type LevelFilter = 'all' | 1 | 2 | 3 | 4 | 5 | 6;
 type TypeFilter = 'all' | HskQuestionType;
 type ReviewFilter = 'all' | 'wrong';
 
 interface PreparedQuestion {
   question: HskQuestionRecord;
-  shuffledOptions: [string, string, string, string];
+  shuffledOptions: string[];
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -57,10 +58,10 @@ function formatTimer(seconds: number): string {
 function prepareDeck(items: readonly HskQuestionRecord[]): PreparedQuestion[] {
   const shuffledQuestions = shuffleFisherYates(items);
   return shuffledQuestions.map((question) => {
-    const opts = shuffleFisherYates(question.options);
+    const opts = shuffleFisherYates(question.options.filter(Boolean));
     return {
       question,
-      shuffledOptions: [opts[0], opts[1], opts[2], opts[3]],
+      shuffledOptions: opts,
     };
   });
 }
@@ -110,7 +111,7 @@ export function HskPracticeExamHub() {
     };
   }, [stopSpeech]);
 
-  // Load admin-created questions from Supabase and merge cleanly with built-in HSK 1–4 bank
+  // Load all HSK questions from Supabase and merge cleanly with built-in bank (deduplicated by question_text)
   useEffect(() => {
     let active = true;
     const supabase = getBrowserSupabaseClient();
@@ -118,18 +119,41 @@ export function HskPracticeExamHub() {
 
     const loadCustomQuestions = async () => {
       try {
-        const { data, error } = await supabase
+        let rows: Record<string, unknown>[] = [];
+        const firstRes = await supabase
           .from('hsk_questions')
-          .select(
-            'id, hsk_level, question_type, question_text, audio_text, options, correct_answer, explanation, created_at'
-          )
-          .order('created_at', { ascending: false })
-          .limit(400);
+          .select('*')
+          .order('created_at', { ascending: true });
 
-        if (!active || error || !Array.isArray(data)) return;
+        if (!active) return;
 
-        const custom = data
-          .map((row) => normalizeHskQuestionRecord(row as Record<string, unknown>))
+        if (!firstRes.error && Array.isArray(firstRes.data)) {
+          rows = firstRes.data as Record<string, unknown>[];
+          if (rows.length === 1000) {
+            let offset = 1000;
+            while (active) {
+              const pageRes = await supabase
+                .from('hsk_questions')
+                .select('*')
+                .order('created_at', { ascending: true })
+                .range(offset, offset + 999);
+              if (!active || pageRes.error || !Array.isArray(pageRes.data) || pageRes.data.length === 0) {
+                break;
+              }
+              rows = [...rows, ...(pageRes.data as Record<string, unknown>[])];
+              if (pageRes.data.length < 1000) break;
+              offset += 1000;
+            }
+          }
+        } else {
+          const fallbackRes = await supabase.from('hsk_questions').select('*');
+          if (!active || fallbackRes.error || !Array.isArray(fallbackRes.data)) return;
+          rows = fallbackRes.data as Record<string, unknown>[];
+        }
+
+        if (!active) return;
+        const custom = rows
+          .map((row) => normalizeHskQuestionRecord(row))
           .filter((item): item is HskQuestionRecord => Boolean(item));
         setSupabaseQuestions(custom);
       } catch {
@@ -144,30 +168,28 @@ export function HskPracticeExamHub() {
   }, []);
 
   const allQuestions = useMemo(() => {
-    const merged: HskQuestionRecord[] = [...supabaseQuestions];
-    const seen = new Set(
-      supabaseQuestions.map((q) => `${q.hsk_level}::${q.question_text}`)
-    );
+    const merged: HskQuestionRecord[] = [];
+    const seenQuestions = new Set<string>();
+    for (const q of supabaseQuestions) {
+      const key = q.question_text.trim();
+      if (!key || seenQuestions.has(key)) continue;
+      seenQuestions.add(key);
+      merged.push(q);
+    }
     for (const def of DEFAULT_HSK_QUESTIONS) {
-      const key = `${def.hsk_level}::${def.question_text}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        merged.push(def);
-      }
+      const key = def.question_text.trim();
+      if (!key || seenQuestions.has(key)) continue;
+      seenQuestions.add(key);
+      merged.push(def);
     }
     return merged;
   }, [supabaseQuestions]);
 
-  const hasExtraLevels = useMemo(
-    () => allQuestions.some((q) => q.hsk_level >= 5),
-    [allQuestions]
-  );
-
   const filterQuestions = useCallback(
     (lvl: LevelFilter, type: TypeFilter): HskQuestionRecord[] => {
       return allQuestions.filter((q) => {
-        if (lvl === 'extra' && q.hsk_level < 5) return false;
-        if (typeof lvl === 'number' && q.hsk_level !== lvl) return false;
+        const qLevel = normalizeHskLevel(q.hsk_level) ?? q.hsk_level;
+        if (typeof lvl === 'number' && qLevel !== lvl) return false;
         if (type !== 'all' && q.question_type !== type) return false;
         return true;
       });
@@ -419,7 +441,8 @@ export function HskPracticeExamHub() {
                     { key: 2, label: 'HSK 2' },
                     { key: 3, label: 'HSK 3' },
                     { key: 4, label: 'HSK 4' },
-                    ...(hasExtraLevels ? [{ key: 'extra' as const, label: 'HSK 5+' }] : []),
+                    { key: 5, label: 'HSK 5' },
+                    { key: 6, label: 'HSK 6' },
                   ] as const
                 ).map((item) => {
                   const active = levelFilter === item.key;
@@ -428,10 +451,10 @@ export function HskPracticeExamHub() {
                       key={String(item.key)}
                       type="button"
                       onClick={() => setLevelFilter(item.key)}
-                      className={`min-h-[40px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`min-h-[40px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         active
                           ? 'border border-[#D4AF37] bg-[#0F294A] text-white'
-                          : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                          : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:border-[#D4AF37] hover:text-[var(--text-ink)]'
                       }`}
                     >
                       {item.label}
@@ -796,12 +819,13 @@ export function HskPracticeExamHub() {
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
-                      { key: 'all', label: 'Tổng hợp HSK 1–4' },
+                      { key: 'all', label: 'Tổng hợp HSK 1–6' },
                       { key: 1, label: 'HSK 1' },
                       { key: 2, label: 'HSK 2' },
                       { key: 3, label: 'HSK 3' },
                       { key: 4, label: 'HSK 4' },
-                      ...(hasExtraLevels ? [{ key: 'extra' as const, label: 'HSK 5+' }] : []),
+                      { key: 5, label: 'HSK 5' },
+                      { key: 6, label: 'HSK 6' },
                     ] as const
                   ).map((item) => {
                     const active = examLevel === item.key;
@@ -810,10 +834,10 @@ export function HskPracticeExamHub() {
                         key={String(item.key)}
                         type="button"
                         onClick={() => setExamLevel(item.key)}
-                        className={`min-h-[44px] rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`min-h-[44px] rounded-xl px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active
                             ? 'border border-[#D4AF37] bg-[#0F294A] text-white'
-                            : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                            : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:border-[#D4AF37] hover:text-[var(--text-ink)]'
                         }`}
                       >
                         {item.label}
