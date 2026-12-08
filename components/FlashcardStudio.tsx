@@ -8,12 +8,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  LogIn,
   Mic,
   RotateCcw,
   RotateCw,
   Shuffle,
   Square,
 } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
@@ -22,11 +24,13 @@ import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
   normalizeFlashcardRecord,
   normalizeHskLevel,
+  normalizeUserFlashcardProgress,
   type FlashcardRecord,
+  type UserFlashcardStatus,
 } from '@/lib/types';
 import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
-type CardStatus = 'mastered' | 'review';
+type CardStatus = UserFlashcardStatus;
 type LevelFilter = 'all' | 1 | 2 | 3 | 4 | 5 | 6;
 type StatusFilter = 'all' | 'review' | 'mastered';
 
@@ -60,7 +64,15 @@ function writeProgress(map: Record<string, CardStatus>) {
   }
 }
 
+function getCardProgressStatus(
+  card: FlashcardRecord,
+  map: Record<string, CardStatus>
+): CardStatus | undefined {
+  return map[card.hanzi.trim()] ?? map[card.id];
+}
+
 export function FlashcardStudio() {
+  const { user, loading: authLoading } = useAuth();
   const {
     playbackSpeed,
     isLoading,
@@ -80,8 +92,55 @@ export function FlashcardStudio() {
 
   useEffect(() => {
     warmUpMandarinVoices();
-    setProgressMap(readProgress());
   }, []);
+
+  // Load progress from Supabase user_flashcard_progress when signed in, else fallback to localStorage
+  useEffect(() => {
+    if (authLoading) return;
+
+    if (!user) {
+      setProgressMap(readProgress());
+      return;
+    }
+
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) {
+      setProgressMap(readProgress());
+      return;
+    }
+
+    let active = true;
+    const loadCloudProgress = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('user_flashcard_progress')
+          .select('*')
+          .eq('user_id', user.id);
+
+        if (!active) return;
+        if (error || !Array.isArray(data)) {
+          setProgressMap(readProgress());
+          return;
+        }
+
+        const nextMap: Record<string, CardStatus> = {};
+        for (const row of data) {
+          const parsed = normalizeUserFlashcardProgress(row as Record<string, unknown>);
+          if (parsed) {
+            nextMap[parsed.hanzi] = parsed.status;
+          }
+        }
+        setProgressMap(nextMap);
+      } catch {
+        if (active) setProgressMap(readProgress());
+      }
+    };
+
+    void loadCloudProgress();
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user]);
 
   // Load all flashcards from Supabase and merge cleanly with built-in cards (deduplicated by hanzi)
   useEffect(() => {
@@ -166,7 +225,7 @@ export function FlashcardStudio() {
         return false;
       }
 
-      const status = progressMap[card.id];
+      const status = getCardProgressStatus(card, progressMap);
       if (statusFilter === 'mastered' && status !== 'mastered') return false;
       if (statusFilter === 'review' && status !== 'review') return false;
       return true;
@@ -178,13 +237,13 @@ export function FlashcardStudio() {
   }, [allCards, levelFilter, statusFilter]);
 
   const activeCard = deckOrder[currentIdx] ?? null;
-  const activeStatus = activeCard ? progressMap[activeCard.id] : undefined;
+  const activeStatus = activeCard ? getCardProgressStatus(activeCard, progressMap) : undefined;
 
   const stats = useMemo(() => {
     let mastered = 0;
     let review = 0;
     for (const card of allCards) {
-      const st = progressMap[card.id];
+      const st = getCardProgressStatus(card, progressMap);
       if (st === 'mastered') mastered += 1;
       else if (st === 'review') review += 1;
     }
@@ -206,14 +265,70 @@ export function FlashcardStudio() {
     [playbackSpeed, speak]
   );
 
+  const persistProgressToSupabase = useCallback(
+    async (hanzi: string, status: CardStatus) => {
+      if (!user) return;
+      const supabase = getBrowserSupabaseClient();
+      if (!supabase) return;
+
+      try {
+        const { error } = await supabase
+          .from('user_flashcard_progress')
+          .upsert(
+            {
+              user_id: user.id,
+              hanzi,
+              status,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'user_id,hanzi' }
+          );
+
+        if (error) {
+          const msg = (error.message || '').toLowerCase();
+          if (msg.includes('updated_at')) {
+            await supabase
+              .from('user_flashcard_progress')
+              .upsert({ user_id: user.id, hanzi, status }, { onConflict: 'user_id,hanzi' });
+          } else {
+            const { data: existing } = await supabase
+              .from('user_flashcard_progress')
+              .select('id')
+              .eq('user_id', user.id)
+              .eq('hanzi', hanzi)
+              .maybeSingle();
+            if (existing?.id) {
+              await supabase
+                .from('user_flashcard_progress')
+                .update({ status })
+                .eq('id', existing.id);
+            } else {
+              await supabase
+                .from('user_flashcard_progress')
+                .insert({ user_id: user.id, hanzi, status });
+            }
+          }
+        }
+      } catch {
+        // Ignore transient sync failures without blocking card flow
+      }
+    },
+    [user]
+  );
+
   const handleMarkStatus = (status: CardStatus) => {
     if (!activeCard) return;
+    const hanziKey = activeCard.hanzi.trim();
     const nextMap: Record<string, CardStatus> = {
       ...progressMap,
-      [activeCard.id]: status,
+      [hanziKey]: status,
     };
     setProgressMap(nextMap);
-    writeProgress(nextMap);
+    if (!user) {
+      writeProgress(nextMap);
+    } else {
+      void persistProgressToSupabase(hanziKey, status);
+    }
 
     // Advance automatically to next card for smooth study flow
     if (statusFilter === 'all' && currentIdx < deckOrder.length - 1) {
@@ -221,7 +336,7 @@ export function FlashcardStudio() {
       setCurrentIdx((prev) => prev + 1);
     } else if (statusFilter !== 'all' && status !== statusFilter) {
       setDeckOrder((prev) => {
-        const nextDeck = prev.filter((c) => c.id !== activeCard.id);
+        const nextDeck = prev.filter((c) => c.hanzi.trim() !== hanziKey);
         setCurrentIdx((idx) => (idx >= nextDeck.length ? Math.max(0, nextDeck.length - 1) : idx));
         return nextDeck;
       });
@@ -235,10 +350,20 @@ export function FlashcardStudio() {
     setIsFlipped(false);
   };
 
-  const handleResetProgress = () => {
+  const handleResetProgress = async () => {
     setProgressMap({});
-    writeProgress({});
     setStatusFilter('all');
+    if (!user) {
+      writeProgress({});
+      return;
+    }
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+    try {
+      await supabase.from('user_flashcard_progress').delete().eq('user_id', user.id);
+    } catch {
+      // Ignore cleanup errors
+    }
   };
 
   const handlePrev = useCallback(() => {
@@ -425,7 +550,19 @@ export function FlashcardStudio() {
           </button>
         </div>
       ) : (
-        <div className="mx-auto max-w-2xl space-y-5">
+        <div className="mx-auto max-w-2xl space-y-4">
+          {!authLoading && !user && (
+            <div className="flex justify-end">
+              <Link
+                href="/dang-nhap"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B45309] underline-offset-4 hover:underline dark:text-[#D4AF37]"
+              >
+                <LogIn className="h-3.5 w-3.5 shrink-0" />
+                <span>Đăng nhập để lưu tiến độ học tập vĩnh viễn trên mọi thiết bị</span>
+              </Link>
+            </div>
+          )}
+
           {/* Card Progress Bar */}
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
             <span className="font-mono-tabular font-semibold text-[var(--text-ink)]">

@@ -63,7 +63,13 @@ export async function POST(request: Request) {
   const userId = authenticatedUser.id;
 
   // Delete caller-owned records safely (tolerates missing tables/columns)
-  for (const table of ['chat_messages', 'community_posts', 'site_reviews'] as const) {
+  for (const table of [
+    'chat_messages',
+    'community_posts',
+    'site_reviews',
+    'user_flashcard_progress',
+    'user_study_history',
+  ] as const) {
     try {
       await dbClient.from(table).delete().eq('user_id', userId);
     } catch {

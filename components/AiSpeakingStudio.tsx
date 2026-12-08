@@ -17,6 +17,7 @@ import {
   Volume2,
   Wand2,
 } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
@@ -34,6 +35,7 @@ import {
   type SpeakingCategory,
   type SpeakingSampleItem,
 } from '@/lib/speakingPracticeData';
+import { getBrowserSupabaseClient } from '@/lib/supabase';
 
 interface BrowserSpeechRecognitionAlternative {
   transcript: string;
@@ -106,6 +108,7 @@ interface AiSpeakingStudioProps {
 }
 
 export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
+  const { user } = useAuth();
   const defaultSample = SPEAKING_PRACTICE_SAMPLES[0];
   const initialClean = (initialText || '').trim();
 
@@ -163,6 +166,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
   const [userAudioUrl, setUserAudioUrl] = useState<string | null>(null);
   const [playingUserVoice, setPlayingUserVoice] = useState<boolean>(false);
+  const [pronHistorySaved, setPronHistorySaved] = useState<boolean>(false);
 
   const practiceRecognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -171,6 +175,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   const practiceTranscriptRef = useRef<string>('');
   const userAudioElRef = useRef<HTMLAudioElement | null>(null);
   const mode2SectionRef = useRef<HTMLElement | null>(null);
+  const hasSavedAttemptRef = useRef<boolean>(false);
 
   useEffect(() => {
     setSpeechApiSupported(Boolean(getSpeechRecognitionCtor()));
@@ -350,6 +355,8 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     setSelectedTokenIndex(null);
     setLivePracticeTranscript('');
     setManualTranscriptInput('');
+    setPronHistorySaved(false);
+    hasSavedAttemptRef.current = false;
     if (userAudioUrl) {
       URL.revokeObjectURL(userAudioUrl);
       setUserAudioUrl(null);
@@ -369,6 +376,8 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     setLivePracticeTranscript('');
     setManualTranscriptInput('');
     setPracticeMicError(null);
+    setPronHistorySaved(false);
+    hasSavedAttemptRef.current = false;
     if (userAudioUrl) {
       URL.revokeObjectURL(userAudioUrl);
       setUserAudioUrl(null);
@@ -414,8 +423,42 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
       setGradeReport(report);
       const firstIssueIdx = report.tokens.findIndex((t) => t.status !== 'correct');
       setSelectedTokenIndex(firstIssueIdx >= 0 ? firstIssueIdx : report.tokens.length > 0 ? 0 : null);
+
+      if (user && !hasSavedAttemptRef.current) {
+        hasSavedAttemptRef.current = true;
+        const supabase = getBrowserSupabaseClient();
+        if (supabase) {
+          const topicLabel =
+            report.targetSentence.trim().slice(0, 120) ||
+            practiceText.trim().slice(0, 120) ||
+            'Luyện phát âm AI';
+          void (async () => {
+            try {
+              const { error } = await supabase.from('user_study_history').insert({
+                user_id: user.id,
+                activity_type: 'pronunciation',
+                level_or_topic: topicLabel,
+                score: Math.round(report.overallScore),
+                total_score: 100,
+                details: {
+                  correctCount: report.correctCount,
+                  nearCount: report.nearCount,
+                  wrongCount: report.wrongCount,
+                  totalCharacters: report.tokens.length,
+                  passed: report.overallScore >= 60,
+                },
+              });
+              if (!error) {
+                setPronHistorySaved(true);
+              }
+            } catch {
+              // Ignore transient persistence errors
+            }
+          })();
+        }
+      }
     },
-    [practiceText]
+    [practiceText, user]
   );
 
   const handleTogglePracticeRecording = async () => {
@@ -444,6 +487,8 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     setGradeReport(null);
     setSelectedTokenIndex(null);
     setLivePracticeTranscript('');
+    setPronHistorySaved(false);
+    hasSavedAttemptRef.current = false;
     practiceTranscriptRef.current = '';
     audioChunksRef.current = [];
 
@@ -1237,7 +1282,11 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
               <button
                 type="button"
                 disabled={!manualTranscriptInput.trim()}
-                onClick={() => finalizeGrade(manualTranscriptInput)}
+                onClick={() => {
+                  hasSavedAttemptRef.current = false;
+                  setPronHistorySaved(false);
+                  finalizeGrade(manualTranscriptInput);
+                }}
                 className="min-h-[42px] rounded-lg border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
                 Chấm điểm đối chiếu
@@ -1282,6 +1331,24 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
                       {gradeReport.recognizedText}
                     </span>
                   </p>
+                  {user ? (
+                    pronHistorySaved && (
+                      <p className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4]">
+                        Đã lưu điểm phát âm vào{' '}
+                        <Link href="/tai-khoan" className="underline underline-offset-2">
+                          lịch sử học tập tài khoản
+                        </Link>
+                        .
+                      </p>
+                    )
+                  ) : (
+                    <p className="text-xs text-[#B45309] dark:text-[#D4AF37]">
+                      <Link href="/dang-nhap" className="underline underline-offset-2">
+                        Đăng nhập
+                      </Link>{' '}
+                      để lưu điểm luyện phát âm vào hồ sơ cá nhân.
+                    </p>
+                  )}
                 </div>
               </div>
 

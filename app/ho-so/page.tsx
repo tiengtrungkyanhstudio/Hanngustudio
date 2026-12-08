@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { ArrowLeft, LogIn } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { ProfileAccountPanel } from '@/components/ProfileAccountPanel';
+import { UserLearningDashboard } from '@/components/UserLearningDashboard';
 
 export default function HoSoPage() {
   const { user, loading } = useAuth();
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
+    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
@@ -49,8 +50,12 @@ export default function HoSoPage() {
           </Link>
         </div>
       ) : (
-        <div className="rounded-2xl border border-[#D4AF37]/35 bg-[var(--bg-surface)] p-4 shadow-2xs sm:p-6">
-          <ProfileAccountPanel mode="page" />
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[#D4AF37]/35 bg-[var(--bg-surface)] p-4 shadow-2xs sm:p-6">
+            <ProfileAccountPanel mode="page" />
+          </div>
+
+          <UserLearningDashboard />
         </div>
       )}
     </div>

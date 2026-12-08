@@ -17,6 +17,7 @@ import {
   Sparkles,
   Square,
 } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
@@ -67,6 +68,7 @@ function prepareDeck(items: readonly HskQuestionRecord[]): PreparedQuestion[] {
 }
 
 export function HskPracticeExamHub() {
+  const { user } = useAuth();
   const {
     playbackSpeed,
     isLoading: ttsLoading,
@@ -98,8 +100,10 @@ export function HskPracticeExamHub() {
   const [examTotalSeconds, setExamTotalSeconds] = useState<number>(0);
   const [examRemainingSeconds, setExamRemainingSeconds] = useState<number>(0);
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
+  const [examHistorySaved, setExamHistorySaved] = useState<boolean>(false);
 
   const examTimerRef = useRef<number | null>(null);
+  const hasSavedExamRef = useRef<boolean>(false);
 
   useEffect(() => {
     warmUpMandarinVoices();
@@ -292,6 +296,8 @@ export function HskPracticeExamHub() {
     if (pool.length === 0) return;
     const prepared = prepareDeck(pool);
     const totalSecs = Math.max(5 * 60, prepared.length * 60); // 1 minute per question (minimum 5m)
+    hasSavedExamRef.current = false;
+    setExamHistorySaved(false);
     setExamDeck(prepared);
     setExamIndex(0);
     setExamAnswers({});
@@ -333,6 +339,42 @@ export function HskPracticeExamHub() {
       timeSpent,
     };
   }, [examDeck, examAnswers, examTotalSeconds, examRemainingSeconds]);
+
+  // Persist completed Mock Exam result to Supabase user_study_history
+  useEffect(() => {
+    if (examPhase !== 'submitted' || !user || hasSavedExamRef.current || examDeck.length === 0) {
+      return;
+    }
+
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+
+    hasSavedExamRef.current = true;
+    const levelLabel = examLevel === 'all' ? 'Tổng hợp HSK 1–6' : `HSK ${examLevel}`;
+
+    void (async () => {
+      try {
+        const { error } = await supabase.from('user_study_history').insert({
+          user_id: user.id,
+          activity_type: 'hsk_mock',
+          level_or_topic: levelLabel,
+          score: examSummary.hskScore,
+          total_score: 300,
+          details: {
+            correctCount: examSummary.correct,
+            totalQuestions: examSummary.total,
+            passed: examSummary.passed,
+            percent: examSummary.percent,
+          },
+        });
+        if (!error) {
+          setExamHistorySaved(true);
+        }
+      } catch {
+        // Ignore transient persistence errors
+      }
+    })();
+  }, [examPhase, user, examDeck.length, examLevel, examSummary]);
 
   const currentExamItem = examDeck[examIndex] ?? null;
 
@@ -1112,6 +1154,24 @@ export function HskPracticeExamHub() {
                       câu ({examSummary.percent}%) · Thời gian làm bài:{' '}
                       <span className="font-mono-tabular">{formatTimer(examSummary.timeSpent)}</span>
                     </p>
+                    {user ? (
+                      examHistorySaved && (
+                        <p className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4]">
+                          Đã lưu kết quả vào{' '}
+                          <Link href="/tai-khoan" className="underline underline-offset-2">
+                            bảng thành tích cá nhân
+                          </Link>
+                          .
+                        </p>
+                      )
+                    ) : (
+                      <p className="text-xs text-[#B45309] dark:text-[#D4AF37]">
+                        <Link href="/dang-nhap" className="underline underline-offset-2">
+                          Đăng nhập
+                        </Link>{' '}
+                        để lưu điểm thi thử vào lịch sử tài khoản.
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap gap-2.5">

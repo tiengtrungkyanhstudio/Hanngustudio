@@ -672,3 +672,136 @@ export function getSiteUrl(): string {
 
   return 'http://localhost:3000';
 }
+
+export type UserFlashcardStatus = 'mastered' | 'review';
+
+export interface UserFlashcardProgressRecord {
+  user_id: string;
+  hanzi: string;
+  status: UserFlashcardStatus;
+  updated_at?: string;
+}
+
+export function normalizeUserFlashcardProgress(
+  raw: Record<string, unknown>
+): UserFlashcardProgressRecord | null {
+  const userId = typeof raw.user_id === 'string' ? raw.user_id.trim() : '';
+  const hanzi = typeof raw.hanzi === 'string' ? raw.hanzi.trim() : '';
+  const status = raw.status === 'mastered' ? 'mastered' : raw.status === 'review' ? 'review' : null;
+  if (!hanzi || !status) return null;
+  return {
+    user_id: userId,
+    hanzi,
+    status,
+    updated_at: typeof raw.updated_at === 'string' ? raw.updated_at : undefined,
+  };
+}
+
+export type StudyHistoryActivityType = 'hsk_mock' | 'pronunciation';
+
+export interface StudyHistoryDetails {
+  correctCount?: number;
+  totalQuestions?: number;
+  nearCount?: number;
+  wrongCount?: number;
+  totalCharacters?: number;
+  passed?: boolean;
+  percent?: number;
+}
+
+export interface UserStudyHistoryRecord {
+  id: string;
+  user_id: string;
+  activity_type: StudyHistoryActivityType;
+  level_or_topic: string;
+  score: number;
+  total_score: number;
+  details: StudyHistoryDetails | null;
+  created_at: string;
+}
+
+export function normalizeUserStudyHistoryRecord(
+  raw: Record<string, unknown>
+): UserStudyHistoryRecord | null {
+  const rawId =
+    typeof raw.id === 'string' && raw.id.trim()
+      ? raw.id.trim()
+      : raw.id !== null && raw.id !== undefined
+      ? String(raw.id).trim()
+      : '';
+  const activityRaw =
+    typeof raw.activity_type === 'string' ? raw.activity_type.trim().toLowerCase() : '';
+  const activity_type: StudyHistoryActivityType =
+    activityRaw === 'pronunciation' ? 'pronunciation' : 'hsk_mock';
+  const levelOrTopic =
+    typeof raw.level_or_topic === 'string' && raw.level_or_topic.trim()
+      ? raw.level_or_topic.trim()
+      : activity_type === 'hsk_mock'
+      ? 'Thi thử HSK'
+      : 'Luyện phát âm AI';
+
+  const scoreNum = Number(raw.score);
+  const totalScoreNum = Number(raw.total_score);
+  const score = Number.isFinite(scoreNum) ? Math.max(0, scoreNum) : 0;
+  const total_score =
+    Number.isFinite(totalScoreNum) && totalScoreNum > 0
+      ? totalScoreNum
+      : activity_type === 'hsk_mock'
+      ? 300
+      : 100;
+
+  let details: StudyHistoryDetails | null = null;
+  let rawDetailsObj: Record<string, unknown> | null = null;
+  if (raw.details && typeof raw.details === 'object' && !Array.isArray(raw.details)) {
+    rawDetailsObj = raw.details as Record<string, unknown>;
+  } else if (typeof raw.details === 'string' && raw.details.trim()) {
+    try {
+      const parsed = JSON.parse(raw.details) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        rawDetailsObj = parsed as Record<string, unknown>;
+      }
+    } catch {
+      rawDetailsObj = null;
+    }
+  }
+
+  if (rawDetailsObj) {
+    details = {
+      correctCount: Number.isFinite(Number(rawDetailsObj.correctCount))
+        ? Number(rawDetailsObj.correctCount)
+        : undefined,
+      totalQuestions: Number.isFinite(Number(rawDetailsObj.totalQuestions))
+        ? Number(rawDetailsObj.totalQuestions)
+        : undefined,
+      nearCount: Number.isFinite(Number(rawDetailsObj.nearCount))
+        ? Number(rawDetailsObj.nearCount)
+        : undefined,
+      wrongCount: Number.isFinite(Number(rawDetailsObj.wrongCount))
+        ? Number(rawDetailsObj.wrongCount)
+        : undefined,
+      totalCharacters: Number.isFinite(Number(rawDetailsObj.totalCharacters))
+        ? Number(rawDetailsObj.totalCharacters)
+        : undefined,
+      passed:
+        typeof rawDetailsObj.passed === 'boolean' ? rawDetailsObj.passed : undefined,
+      percent: Number.isFinite(Number(rawDetailsObj.percent))
+        ? Number(rawDetailsObj.percent)
+        : undefined,
+    };
+  }
+
+  return {
+    id: rawId || `${activity_type}-${String(raw.created_at ?? Date.now())}`,
+    user_id: typeof raw.user_id === 'string' ? raw.user_id.trim() : '',
+    activity_type,
+    level_or_topic: levelOrTopic,
+    score,
+    total_score,
+    details,
+    created_at:
+      typeof raw.created_at === 'string' && raw.created_at.trim()
+        ? raw.created_at
+        : new Date().toISOString(),
+  };
+}
+
