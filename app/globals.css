@@ -77,11 +77,11 @@
 }
 
 .site-topbar-inner {
-  height: 3.5rem;
+  min-height: 4rem;
 }
 
 .site-mobile-drawer {
-  max-height: calc(100dvh - 3.5rem - env(safe-area-inset-top));
+  max-height: calc(100dvh - 4rem - env(safe-area-inset-top));
   overflow-y: auto;
   padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   -webkit-overflow-scrolling: touch;
@@ -142,11 +142,11 @@
   }
 
   .site-topbar-inner {
-    height: 2.75rem;
+    min-height: 3.25rem;
   }
 
   .site-mobile-drawer {
-    max-height: calc(100dvh - 2.75rem - env(safe-area-inset-top));
+    max-height: calc(100dvh - 3.25rem - env(safe-area-inset-top));
   }
 
   .site-announcement-inner {
