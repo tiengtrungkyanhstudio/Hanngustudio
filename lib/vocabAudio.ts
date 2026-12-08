@@ -160,6 +160,12 @@ export function setActiveBeijingTtsPreferences(prefs: {
   }
 }
 
+function normalizeSpeechRate(raw: unknown): number {
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(num)) return activeDefaultSpeed;
+  return Math.round(Math.max(0.5, Math.min(1.5, num)) * 100) / 100;
+}
+
 export function warmUpMandarinVoices(): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
@@ -432,7 +438,7 @@ function setCacheEntry(cacheKey: string, objectUrl: string) {
 async function fetchNeuralChunkBlobUrl(
   chunkText: string,
   voice: VoiceGender,
-  rate: PlaybackSpeed,
+  rate: number,
   signal?: AbortSignal
 ): Promise<string> {
   const cacheKey = `${chunkText}::${voice}::${rate}`;
@@ -529,7 +535,7 @@ function playAudioUrlOnce(url: string, playbackRate: number, token: number): Pro
 async function speakChunksWithSynthesis(
   chunks: string[],
   voiceGender: VoiceGender,
-  rate: PlaybackSpeed,
+  rate: number,
   token: number,
   tag: string | null,
   rawText: string
@@ -595,7 +601,7 @@ async function speakChunksWithSynthesis(
 async function runNeuralPipeline(
   rawText: string,
   voice: VoiceGender,
-  rate: PlaybackSpeed,
+  rate: number,
   tag: string | null,
   onStart?: () => void,
   onEnd?: () => void
@@ -693,20 +699,20 @@ export function speakBeijingMandarin(
   onStartArg?: () => void,
   onEndArg?: () => void
 ) {
-  let rate: PlaybackSpeed = activeDefaultSpeed;
+  let rate: number = activeDefaultSpeed;
   let voice: VoiceGender = activeDefaultVoice;
   let tag: string | null = null;
   let onStart = onStartArg;
   let onEnd = onEndArg;
 
   if (typeof rateOrOptions === 'object' && rateOrOptions !== null) {
-    rate = normalizePlaybackSpeed(rateOrOptions.rate ?? activeDefaultSpeed);
+    rate = normalizeSpeechRate(rateOrOptions.rate ?? activeDefaultSpeed);
     voice = normalizeVoiceGender(rateOrOptions.voice ?? activeDefaultVoice);
     tag = rateOrOptions.tag ?? null;
     onStart = rateOrOptions.onStart;
     onEnd = rateOrOptions.onEnd;
   } else {
-    rate = normalizePlaybackSpeed(rateOrOptions);
+    rate = normalizeSpeechRate(rateOrOptions);
   }
 
   const clean = text.trim();
