@@ -361,7 +361,8 @@ export function stopBeijingTTS(): void {
       sharedAudioEl.pause();
       sharedAudioEl.onended = null;
       sharedAudioEl.onerror = null;
-      sharedAudioEl.currentTime = 0;
+      sharedAudioEl.removeAttribute('src');
+      sharedAudioEl.load();
     } catch {
       // Ignore reset errors
     }
