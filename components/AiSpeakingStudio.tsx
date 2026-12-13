@@ -72,6 +72,47 @@ const PREFERRED_AUDIO_MIME_TYPES = [
 const MAX_RECORDING_SECONDS = 60;
 const API_TIMEOUT_MS = 12000;
 const SPEECH_AUDIO_BITRATE = 32000;
+const COOLDOWN_SECONDS = 2;
+
+const FRIENDLY_AI_BUSY_MESSAGE =
+  'Máy chủ AI đang hơi đông người dùng một chút, bạn đợi 3 giây rồi bấm Đọc lại câu này nhé!';
+const FRIENDLY_FREE_AI_BUSY_MESSAGE =
+  'Máy chủ AI đang hơi đông người dùng một chút, bạn đợi 3 giây rồi bấm Nói tự do lại nhé!';
+
+function sanitizeFriendlyApiError(
+  rawMessage: unknown,
+  statusCode?: number,
+  fallbackMessage: string = FRIENDLY_AI_BUSY_MESSAGE
+): string {
+  if (statusCode === 503 || statusCode === 429 || statusCode === 502 || statusCode === 504) {
+    return fallbackMessage;
+  }
+  if (typeof rawMessage !== 'string') {
+    return fallbackMessage;
+  }
+  const trimmed = rawMessage.trim();
+  if (!trimmed) {
+    return fallbackMessage;
+  }
+  const lower = trimmed.toLowerCase();
+  if (
+    trimmed.startsWith('{') ||
+    trimmed.startsWith('[') ||
+    lower.includes('"error"') ||
+    lower.includes('unavailable') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('rate limit') ||
+    lower.includes('quota') ||
+    lower.includes('503') ||
+    lower.includes('429') ||
+    lower.includes('api_key')
+  ) {
+    return fallbackMessage;
+  }
+  return trimmed;
+}
 
 function getPreferredRecorderMimeType(): string {
   if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
@@ -366,12 +407,14 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   const [pronHistorySaved, setPronHistorySaved] = useState<boolean>(false);
   const [userAudioUrl, setUserAudioUrl] = useState<string | null>(null);
   const [isPlayingUserVoice, setIsPlayingUserVoice] = useState<boolean>(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
 
   const practiceRecorderRef = useRef<MediaRecorder | null>(null);
   const practiceStreamRef = useRef<MediaStream | null>(null);
   const practiceAnalyserRef = useRef<ActiveAnalyserSession | null>(null);
   const practiceTimerRef = useRef<number | null>(null);
   const practiceFinalizeFallbackRef = useRef<number | null>(null);
+  const cooldownTimerRef = useRef<number | null>(null);
   const practiceFinalizeFnRef = useRef<(() => Promise<void>) | null>(null);
   const practiceAbortRef = useRef<AbortController | null>(null);
   const practiceSessionIdRef = useRef<number>(0);
@@ -418,6 +461,29 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
       practiceFinalizeFallbackRef.current = null;
     }
   }, []);
+
+  const clearCooldownTimer = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (cooldownTimerRef.current !== null) {
+      window.clearInterval(cooldownTimerRef.current);
+      cooldownTimerRef.current = null;
+    }
+  }, []);
+
+  const startPracticeCooldown = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    clearCooldownTimer();
+    setCooldownSeconds(COOLDOWN_SECONDS);
+    cooldownTimerRef.current = window.setInterval(() => {
+      setCooldownSeconds((prev) => {
+        if (prev <= 1) {
+          clearCooldownTimer();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  }, [clearCooldownTimer]);
 
   const stopUserAudioPlayback = useCallback(() => {
     const audioEl = userAudioElRef.current;
@@ -552,10 +618,17 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     return () => {
       clearFreeTimers();
       clearPracticeTimers();
+      clearCooldownTimer();
       abortActiveRecorders();
       revokeUserAudioUrl();
     };
-  }, [abortActiveRecorders, clearFreeTimers, clearPracticeTimers, revokeUserAudioUrl]);
+  }, [
+    abortActiveRecorders,
+    clearCooldownTimer,
+    clearFreeTimers,
+    clearPracticeTimers,
+    revokeUserAudioUrl,
+  ]);
 
   const grammarInputPinyin = useMemo(
     () => getToneMarkedPinyin(grammarInput),
@@ -811,8 +884,11 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
           if (!response.ok) {
             setFreeMicMessage(
-              payload.error ||
-                `Lỗi máy chủ AI (HTTP ${response.status}) khi nhận diện đoạn thu âm (${audioBlob.size} bytes).`
+              sanitizeFriendlyApiError(
+                payload.error,
+                response.status,
+                FRIENDLY_FREE_AI_BUSY_MESSAGE
+              )
             );
             return;
           }
@@ -836,8 +912,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
               'Kết nối hơi chậm (quá 12 giây), bạn hãy bấm "Nói tự do" để thử lại nhé.'
             );
           } else {
-            const reason = fetchErr instanceof Error ? fetchErr.message : 'Lỗi kết nối mạng';
-            setFreeMicMessage(`Không thể gửi âm thanh tới Gemini AI (${reason}).`);
+            setFreeMicMessage(FRIENDLY_FREE_AI_BUSY_MESSAGE);
           }
         } finally {
           if (timeoutId !== null && typeof window !== 'undefined') {
@@ -924,7 +999,13 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
       const payload = (await response.json()) as GrammarAnalysisResult & { error?: string };
       if (!response.ok) {
-        setGrammarError(payload.error || 'Không thể kiểm tra câu lúc này.');
+        setGrammarError(
+          sanitizeFriendlyApiError(
+            payload.error,
+            response.status,
+            'Máy chủ AI đang hơi đông người dùng một chút, bạn đợi 3 giây rồi bấm Kiểm tra ngữ pháp lại nhé!'
+          )
+        );
         return;
       }
 
@@ -1075,7 +1156,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   }, [clearPracticeTimers]);
 
   const startNewPracticeAttempt = useCallback(async () => {
-    if (isGradingAudio) return;
+    if (isGradingAudio || cooldownSeconds > 0) return;
 
     if (!practiceText.trim()) {
       setPracticeMicError('Vui lòng chọn hoặc nhập câu mẫu cần luyện đọc.');
@@ -1245,8 +1326,11 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
           if (!response.ok) {
             setPracticeMicError(
-              payload.error ||
-                `Lỗi máy chủ chấm phát âm AI (HTTP ${response.status}). Đã thu được ${audioBlob.size} bytes âm thanh.`
+              sanitizeFriendlyApiError(
+                payload.error,
+                response.status,
+                FRIENDLY_AI_BUSY_MESSAGE
+              )
             );
             return;
           }
@@ -1275,10 +1359,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
               'Kết nối hơi chậm (quá 12 giây), bạn bấm "Đọc lại câu này" để thử lại nhé (hoặc dùng Micro bàn phím iPad ngay bên dưới).'
             );
           } else {
-            const reason = fetchErr instanceof Error ? fetchErr.message : 'Lỗi kết nối mạng';
-            setPracticeMicError(
-              `Lỗi kỹ thuật khi gửi âm thanh tới AI (${reason}). Bạn bấm "Đọc lại câu này" để thử lại hoặc dùng Micro bàn phím iPad bên dưới.`
-            );
+            setPracticeMicError(FRIENDLY_AI_BUSY_MESSAGE);
           }
         } finally {
           if (timeoutId !== null && typeof window !== 'undefined') {
@@ -1288,6 +1369,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
             practiceAbortRef.current = null;
           }
           setIsGradingAudio(false);
+          startPracticeCooldown();
         }
       };
 
@@ -1350,10 +1432,12 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   }, [
     cleanupAudioSession,
     clearPracticeTimers,
+    cooldownSeconds,
     isGradingAudio,
     practiceText,
     revokeUserAudioUrl,
     savePronunciationHistory,
+    startPracticeCooldown,
     stopPracticeCapture,
   ]);
 
@@ -1363,11 +1447,12 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
       stopPracticeCapture();
       return;
     }
+    if (cooldownSeconds > 0) return;
     void startNewPracticeAttempt();
   };
 
   const handleRetryPracticeRecording = () => {
-    if (isGradingAudio || isPracticeRecording) return;
+    if (isGradingAudio || isPracticeRecording || cooldownSeconds > 0) return;
     void startNewPracticeAttempt();
   };
 
@@ -2022,7 +2107,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
           <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--border-hairline)] pt-4">
             <button
               type="button"
-              disabled={isGradingAudio}
+              disabled={isGradingAudio || (!isPracticeRecording && cooldownSeconds > 0)}
               onClick={handleTogglePracticeRecording}
               className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-bold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${
                 isPracticeRecording
@@ -2039,6 +2124,15 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
                 <>
                   <Square className="h-4 w-4 fill-current" />
                   <span>Dừng &amp; Chấm điểm ngay</span>
+                </>
+              ) : cooldownSeconds > 0 ? (
+                <>
+                  <RotateCcw className="h-4 w-4 text-[#D4AF37]" />
+                  <span>
+                    {gradeReport || hasAttemptedPractice
+                      ? `Đọc lại câu này (${cooldownSeconds}s)`
+                      : `Chờ chút (${cooldownSeconds}s)`}
+                  </span>
                 </>
               ) : gradeReport || hasAttemptedPractice ? (
                 <>
@@ -2222,10 +2316,10 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
           >
             <div className="flex items-center gap-2 text-xs font-bold text-[#0F294A] dark:text-[#D4AF37]">
               <Keyboard className="h-4 w-4 shrink-0 text-[#D4AF37]" />
-              <span>Dùng Micro bàn phím iPad / Chấm điểm 1 chạm</span>
+              <span>Dùng Micro bàn phím iPad / Chấm điểm 1 chạm (0 tốn lượt API)</span>
             </div>
             <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-              Hoặc bạn có thể chạm vào ô bên dưới rồi bấm biểu tượng Micro (🎤) trên bàn phím iPad để đọc thành chữ Hán và chấm điểm nhanh 1 chạm.
+              Hoặc bạn có thể chạm vào ô bên dưới rồi bấm biểu tượng Micro (🎤) trên bàn phím iPad để đọc thành chữ Hán — hệ thống so khớp trực tiếp tức thì không giới hạn lượt mỗi ngày.
             </p>
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
               <div className="relative flex-1">
@@ -2334,12 +2428,14 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
               <button
                 type="button"
-                disabled={isGradingAudio || isPracticeRecording}
+                disabled={isGradingAudio || isPracticeRecording || cooldownSeconds > 0}
                 onClick={handleRetryPracticeRecording}
-                className="inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <RotateCcw className="h-3.5 w-3.5 text-[#D4AF37]" />
-                <span>Đọc lại câu này</span>
+                <span>
+                  {cooldownSeconds > 0 ? `Đọc lại câu này (${cooldownSeconds}s)` : 'Đọc lại câu này'}
+                </span>
               </button>
             </div>
 

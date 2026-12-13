@@ -5,8 +5,17 @@ import { analyzeHanziSequence, getToneMarkedPinyin } from '@/lib/pronunciationGr
 export const runtime = 'nodejs';
 
 const MAX_BASE64_BYTES = 12 * 1024 * 1024; // ~9 MB raw audio max
-const PRIMARY_AUDIO_MODEL = 'gemini-2.5-flash';
-const FALLBACK_AUDIO_MODEL = 'gemini-4-hydrogen';
+const MODEL_PRIORITY_LIST = [
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-4-hydrogen',
+] as const;
+
+const FRIENDLY_BUSY_ERROR =
+  'Máy chủ AI đang hơi đông người dùng một chút, bạn đợi 3 giây rồi bấm Đọc lại câu này nhé!';
+
+let keyRotationCursor = 0;
 
 export type GeminiCharStatus = 'correct' | 'tone_error' | 'wrong';
 
@@ -45,14 +54,30 @@ function normalizeCharStatus(raw: unknown): GeminiCharStatus {
   return 'wrong';
 }
 
-function isModelNotFoundError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
-  return msg.includes('404') || msg.includes('not_found') || msg.includes('not found');
+function getRotatedGeminiApiKeys(): string[] {
+  const multiRaw = process.env.GEMINI_API_KEYS?.trim() ?? '';
+  const singleRaw = process.env.GEMINI_API_KEY?.trim() ?? '';
+
+  const parsedMulti = multiRaw
+    .split(/[\n,;]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+
+  const uniqueKeys = Array.from(
+    new Set([...parsedMulti, ...(singleRaw ? [singleRaw] : [])])
+  );
+
+  if (uniqueKeys.length <= 1) {
+    return uniqueKeys;
+  }
+
+  const startIdx = keyRotationCursor % uniqueKeys.length;
+  keyRotationCursor = (keyRotationCursor + 1) % uniqueKeys.length;
+
+  return [...uniqueKeys.slice(startIdx), ...uniqueKeys.slice(0, startIdx)];
 }
 
-function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
+function createGeminiClientForKey(apiKey: string): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -63,6 +88,33 @@ function createGeminiClient(): GoogleGenAI | null {
   });
 }
 
+function isRetryableGeminiError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  return (
+    msg.includes('503') ||
+    msg.includes('unavailable') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('429') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('rate limit') ||
+    msg.includes('quota') ||
+    msg.includes('404') ||
+    msg.includes('not_found') ||
+    msg.includes('not found') ||
+    msg.includes('500') ||
+    msg.includes('502') ||
+    msg.includes('504') ||
+    msg.includes('internal') ||
+    msg.includes('timeout') ||
+    msg.includes('fetch failed') ||
+    msg.includes('econnreset') ||
+    msg.includes('403') ||
+    msg.includes('api_key_invalid') ||
+    msg.includes('permission_denied')
+  );
+}
+
 function buildFastModelConfig(
   model: string,
   baseConfig: {
@@ -70,11 +122,18 @@ function buildFastModelConfig(
     responseSchema: Record<string, unknown>;
   }
 ) {
-  if (model === PRIMARY_AUDIO_MODEL) {
+  if (model === 'gemini-2.5-flash-lite' || model === 'gemini-2.5-flash') {
     return {
       ...baseConfig,
       temperature: 0.1,
       thinkingConfig: { thinkingBudget: 0 },
+      responseMimeType: 'application/json',
+    };
+  }
+  if (model === 'gemini-3.1-flash-lite') {
+    return {
+      ...baseConfig,
+      thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
       responseMimeType: 'application/json',
     };
   }
@@ -85,25 +144,36 @@ function buildFastModelConfig(
   };
 }
 
-async function generateWithFallbackModel(
-  ai: GoogleGenAI,
-  buildParams: (model: string) => Parameters<typeof ai.models.generateContent>[0]
+async function generateWithAutoFallback(
+  apiKeys: string[],
+  buildParams: (model: string) => Parameters<GoogleGenAI['models']['generateContent']>[0]
 ) {
-  try {
-    return await ai.models.generateContent(buildParams(PRIMARY_AUDIO_MODEL));
-  } catch (err) {
-    if (isModelNotFoundError(err)) {
-      return await ai.models.generateContent(buildParams(FALLBACK_AUDIO_MODEL));
+  let lastError: unknown = null;
+
+  for (const apiKey of apiKeys) {
+    const ai = createGeminiClientForKey(apiKey);
+    for (const model of MODEL_PRIORITY_LIST) {
+      try {
+        return await ai.models.generateContent(buildParams(model));
+      } catch (err) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[grade-pronunciation] Model "${model}" fallback triggered: ${msg.slice(0, 140)}`);
+        if (!isRetryableGeminiError(err)) {
+          throw err;
+        }
+      }
     }
-    throw err;
   }
+
+  throw lastError ?? new Error('All Gemini models and keys failed.');
 }
 
 export async function POST(req: NextRequest) {
-  const ai = createGeminiClient();
-  if (!ai) {
+  const apiKeys = getRotatedGeminiApiKeys();
+  if (apiKeys.length === 0) {
     return NextResponse.json(
-      { error: 'Thiếu biến môi trường GEMINI_API_KEY trên máy chủ để chấm phát âm AI.' },
+      { error: 'Thiếu biến môi trường GEMINI_API_KEY hoặc GEMINI_API_KEYS trên máy chủ để chấm phát âm AI.' },
       { status: 500 }
     );
   }
@@ -159,7 +229,7 @@ export async function POST(req: NextRequest) {
   try {
     // Mode 1: Fast free-speak transcription to Simplified Chinese
     if (mode === 'transcribe') {
-      const response = await generateWithFallbackModel(ai, (model) => ({
+      const response = await generateWithAutoFallback(apiKeys, (model) => ({
         model,
         contents: {
           parts: [
@@ -231,7 +301,7 @@ export async function POST(req: NextRequest) {
       required: ['spokenText', 'score', 'charResults', 'feedback'],
     };
 
-    const response = await generateWithFallbackModel(ai, (model) => ({
+    const response = await generateWithAutoFallback(apiKeys, (model) => ({
       model,
       contents:
         mode === 'grade_text'
@@ -339,13 +409,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(payload);
   } catch (err) {
-    const errMsg = err instanceof Error ? err.message : 'Lỗi không xác định khi gọi Gemini AI.';
+    const errMsg = err instanceof Error ? err.message : 'Unknown Gemini API error';
     console.error('Gemini pronunciation grading error:', errMsg);
     return NextResponse.json(
       {
-        error: `Lỗi kết nối Gemini API khi phân tích âm thanh (${errMsg}).`,
+        error: FRIENDLY_BUSY_ERROR,
       },
-      { status: 502 }
+      { status: 503 }
     );
   }
 }
