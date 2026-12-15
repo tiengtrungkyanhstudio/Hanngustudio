@@ -5,6 +5,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
   ArrowRight,
+  Award,
   BookOpen,
   Camera,
   ClipboardCheck,
@@ -362,6 +363,41 @@ export function LessonExplorer({
               </Link>
             );
           })}
+        </div>
+      </section>
+
+      {/* Refined HSK 1 (3.0) Interactive E-book & Practice Room Spotlight Banner */}
+      <section
+        aria-label="Lộ Trình HSK 1 Chuẩn 3.0 Trọn Bộ"
+        className="mb-8 overflow-hidden rounded-2xl border-2 border-[#D4AF37]/80 bg-[#0F294A] p-5 text-[#FAF8F5] shadow-sm sm:p-6"
+      >
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3.5 sm:items-center">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-white/10 text-[#D4AF37]">
+              <Award className="h-6 w-6" />
+            </span>
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
+                Học liệu số mới · Chuẩn khung HSK 3.0
+              </p>
+              <h2 className="font-display text-lg font-bold leading-snug text-white sm:text-xl">
+                Lộ Trình HSK 1 (Chuẩn 3.0) Trọn Bộ — Cẩm Nang E-book Biết Nói &amp; Phòng Luyện Thi Thực Chiến
+              </h2>
+              <p className="text-xs leading-relaxed text-[#FAF8F5]/85 sm:text-sm">
+                300 từ vựng theo 8 chủ đề &amp; 25 cấu trúc ngữ pháp kèm giọng Bắc Kinh 0.75x/1.0x, chế độ tự kiểm tra trí nhớ và 4 chuyên đề thi thử chấm điểm tức thì.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <Link
+              href="/tai-lieu"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap sm:text-sm"
+            >
+              <span>Khám phá &amp; Học thử miễn phí</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </section>
 

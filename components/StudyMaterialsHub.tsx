@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import {
   ArrowLeft,
+  Award,
   BookOpen,
+  Check,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -688,6 +690,7 @@ export function StudyMaterialsHub() {
       {/* ===================================================================== */}
       {(!hasUnlockedBundle || redeemNotice) && (
         <section
+          id="khung-nhap-ma-kich-hoat"
           aria-label="Nhập mã kích hoạt hoặc mã học nhóm"
           className="mb-8 rounded-2xl border border-[#D4AF37]/60 bg-[#FAF8F5] p-4 shadow-2xs dark:bg-[#171A21] sm:p-5"
         >
@@ -785,6 +788,189 @@ export function StudyMaterialsHub() {
           )}
         </section>
       )}
+
+      {/* ===================================================================== */}
+      {/* 2-COLUMN VISUAL COMPARISON: FREE ACCOUNT VS HSK 1 (3.0) BUNDLE        */}
+      {/* ===================================================================== */}
+      <section
+        aria-label="So sánh quyền lợi Tài khoản Miễn phí và Trọn Bộ HSK 1 Chuẩn 3.0"
+        className="mb-8 space-y-4"
+      >
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+              Minh bạch quyền lợi học tập
+            </p>
+            <h2 className="font-display mt-0.5 text-xl font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-2xl">
+              So sánh Tài khoản Miễn phí &amp; Trọn Bộ HSK 1 (Chuẩn 3.0)
+            </h2>
+          </div>
+          <p className="text-xs text-[var(--text-muted)]">
+            Học tự do miễn phí mãi mãi — chỉ nâng cấp khi muốn lộ trình HSK 1 (3.0) bài bản
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch">
+          {/* Column 1: Free Account */}
+          <article className="flex flex-col justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xs sm:p-6">
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
+                <div>
+                  <span className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                    Học tự do hữu ích
+                  </span>
+                  <h3 className="font-display mt-2 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
+                    Tài Khoản Miễn Phí (Học tự do)
+                  </h3>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    Luôn mở miễn phí cho mọi học viên tự ôn luyện mỗi ngày.
+                  </p>
+                </div>
+                <span className="font-mono-tabular text-lg font-bold text-[#0F766E] dark:text-[#5EEAD4]">
+                  0 đ
+                </span>
+              </div>
+
+              <ul className="space-y-2.5 text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
+                <li className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" />
+                  <span>
+                    <strong>AI Chấm phát âm:</strong> Thu âm trực tiếp, chấm thanh điệu và luyện hội thoại thực tế.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" />
+                  <span>
+                    <strong>AR Luyện viết chữ Hán:</strong> Chiếu mẫu chữ &amp; thứ tự nét chuẩn ngay trên giấy hoặc màn hình.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" />
+                  <span>
+                    <strong>Flashcard &amp; Luyện tập cơ bản:</strong> Thẻ từ vựng lật 3D, bài học công khai &amp; đề cơ bản.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" />
+                  <span>
+                    <strong>Cộng đồng thảo luận:</strong> Hỏi đáp kinh nghiệm ôn thi &amp; chia sẻ tài liệu miễn phí.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" />
+                  <span>
+                    <strong>Học thử 10 từ &amp; 5 câu HSK 1 (3.0):</strong> Trải nghiệm trực tiếp E-book &amp; câu hỏi mẫu có giọng Bắc Kinh.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="mt-5 border-t border-[var(--border-hairline)] pt-4">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer sm:text-sm"
+              >
+                <Eye className="h-4 w-4 text-[#D4AF37]" />
+                <span>Trải nghiệm Học thử 10 từ &amp; 5 câu</span>
+              </button>
+            </div>
+          </article>
+
+          {/* Column 2: Pro HSK 1 (3.0) Bundle */}
+          <article className="relative flex flex-col justify-between rounded-2xl border-2 border-[#D4AF37] bg-[#FAF8F5] p-5 shadow-sm dark:bg-[#171A21] sm:p-6">
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#D4AF37]/35 pb-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#D4AF37] bg-[#0F294A] px-2.5 py-0.5 text-[11px] font-bold text-[#D4AF37]">
+                    <Award className="h-3.5 w-3.5" />
+                    <span>Lựa chọn tối ưu nhất</span>
+                  </span>
+                  <h3 className="font-display mt-2 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
+                    Trọn Bộ HSK 1 Chuẩn 3.0 (Mở khóa trọn đời)
+                  </h3>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    Thanh toán VietQR 1 lần hoặc kích hoạt mã nhóm · Dùng trên tối đa {MAX_DEVICES} thiết bị.
+                  </p>
+                </div>
+                <div className="text-right">
+                  <span className="font-mono-tabular block text-xl font-bold text-[#B45309] dark:text-[#D4AF37]">
+                    {formatVndCurrency(featuredProduct.price_vnd)}
+                  </span>
+                  {featuredProduct.original_price_vnd > featuredProduct.price_vnd && (
+                    <span className="font-mono-tabular text-xs text-[var(--text-muted)] line-through">
+                      {formatVndCurrency(featuredProduct.original_price_vnd)}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <ul className="space-y-2.5 text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
+                  <span>
+                    Toàn bộ <strong>Cẩm nang E-book Tương tác 300 từ vựng HSK 1 (3.0)</strong> phân nhóm chủ đề + quy tắc biến điệu.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
+                  <span>
+                    <strong>25 cấu trúc ngữ pháp cốt lõi</strong> kèm công thức, ví dụ nghe tại chỗ và lưu ý tránh lỗi sai.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
+                  <span>
+                    Chế độ <strong>Ẩn/Hiện Pinyin &amp; Nghĩa tiếng Việt</strong> thông minh để tự kiểm tra trí nhớ ngay trên E-book.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
+                  <span>
+                    <strong>Phòng Luyện Tập 4 Chuyên Đề Thực Chiến</strong> (Nghe hiểu giọng Bắc Kinh 0.75x/1.0x, Ghép từ thành câu, Bộ đề thi thử tính giờ).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
+                  <span>
+                    <strong>Giải thích đáp án chi tiết từng câu</strong> &amp; lưu lịch sử tiến độ học tập cá nhân trọn đời.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="mt-5 border-t border-[#D4AF37]/35 pt-4">
+              {hasUnlockedBundle ? (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Link
+                    href={HSK1_EBOOK_ROUTE}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158] whitespace-nowrap sm:text-sm"
+                  >
+                    <BookOpen className="h-4 w-4" />
+                    <span>Đọc Cẩm Nang Tương Tác</span>
+                  </Link>
+                  <Link
+                    href={featuredProduct.practice_route}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#0A1D36] whitespace-nowrap sm:text-sm"
+                  >
+                    <Sparkles className="h-4 w-4 text-[#D4AF37]" />
+                    <span>Vào Phòng Luyện Tập</span>
+                  </Link>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleRequestPurchase}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] cursor-pointer sm:text-sm"
+                >
+                  <Sparkles className="h-4 w-4 text-[#D4AF37]" />
+                  <span>Mở khóa trọn bộ HSK 1 (3.0) ngay</span>
+                </button>
+              )}
+            </div>
+          </article>
+        </div>
+      </section>
 
       {/* ===================================================================== */}
       {/* FREE STUDY MATERIALS FILTER & GRID (EXISTING SUPABASE DATA)           */}
@@ -1054,6 +1240,17 @@ export function StudyMaterialsHub() {
         product={featuredProduct}
         isOwned={hasUnlockedBundle}
         onRequestPurchase={handleRequestPurchase}
+        onRequestRedeemCode={() => {
+          setCodeDrawerOpen(true);
+          setRedeemNotice(null);
+          if (typeof window !== 'undefined') {
+            window.requestAnimationFrame(() => {
+              document
+                .getElementById('khung-nhap-ma-kich-hoat')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+          }
+        }}
       />
 
       <VietQrCheckoutModal

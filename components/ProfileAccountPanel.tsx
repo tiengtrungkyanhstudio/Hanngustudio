@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
+  Award,
   Camera,
   Check,
   Image as ImageIcon,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
+import { HSK1_30_PRODUCT_SLUG } from '@/lib/digitalProducts';
 import {
   formatPublicDisplayName,
   validateDisplayName,
@@ -90,6 +92,7 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
   const [deviceLimitReached, setDeviceLimitReached] = useState(false);
   const [loadingDevices, setLoadingDevices] = useState(false);
   const [deviceModalOpen, setDeviceModalOpen] = useState(false);
+  const [hasHsk1Bundle, setHasHsk1Bundle] = useState(false);
 
   const isAdmin = Boolean(
     user && isOfficialAdminEmail(user.email) && profile?.role === 'admin'
@@ -117,23 +120,49 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
       const token = sessionData?.session?.access_token;
       if (!token || !info.deviceId) return;
 
-      const res = await fetch('/api/devices/sync', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          deviceId: info.deviceId,
-          deviceName: info.deviceName,
+      const [deviceRes, accessRes] = await Promise.all([
+        info.deviceId
+          ? fetch('/api/devices/sync', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                deviceId: info.deviceId,
+                deviceName: info.deviceName,
+              }),
+            })
+          : Promise.resolve(null),
+        fetch(`/api/payment/access?productSlug=${encodeURIComponent(HSK1_30_PRODUCT_SLUG)}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         }),
-      });
-      if (!res.ok) return;
-      const payload = (await res.json()) as DeviceSyncResponse;
-      if (payload.ok) {
-        setDevices(payload.devices ?? []);
-        setRemovalsUsed(payload.removalsUsedLast30Days ?? 0);
-        setDeviceLimitReached(Boolean(payload.limitReached));
+      ]);
+
+      if (deviceRes && deviceRes.ok) {
+        const payload = (await deviceRes.json()) as DeviceSyncResponse;
+        if (payload.ok) {
+          setDevices(payload.devices ?? []);
+          setRemovalsUsed(payload.removalsUsedLast30Days ?? 0);
+          setDeviceLimitReached(Boolean(payload.limitReached));
+        }
+      }
+
+      if (accessRes.ok) {
+        const accessPayload = (await accessRes.json()) as {
+          ok?: boolean;
+          owned?: boolean;
+          unlockSource?: string;
+        };
+        setHasHsk1Bundle(
+          Boolean(
+            accessPayload.ok &&
+              accessPayload.owned &&
+              accessPayload.unlockSource !== 'admin'
+          )
+        );
       }
     } catch {
       // Ignore transient device sync errors
@@ -460,6 +489,11 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
                       <ShieldCheck className="h-3.5 w-3.5 text-[#D4AF37]" />
                       <span>Quản trị viên</span>
                     </span>
+                  ) : hasHsk1Bundle ? (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#D4AF37] bg-[#0F294A] px-2.5 py-0.5 text-[11px] font-bold text-[#D4AF37] shadow-2xs">
+                      <Award className="h-3.5 w-3.5 text-[#D4AF37]" />
+                      <span>Học viên HSK 1 (3.0)</span>
+                    </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-md border border-[#D4AF37]/45 bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F294A] dark:text-[#D4AF37]">
                       <span>Học viên</span>
@@ -467,7 +501,11 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
                   )}
                 </div>
                 <p className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
-                  {isAdmin ? 'Chủ sở hữu Hán Ngữ Studio' : 'Thành viên Hán Ngữ Studio'}
+                  {isAdmin
+                    ? 'Chủ sở hữu Hán Ngữ Studio'
+                    : hasHsk1Bundle
+                    ? 'Thành viên sở hữu Trọn Bộ HSK 1 (Chuẩn 3.0)'
+                    : 'Thành viên Hán Ngữ Studio'}
                 </p>
               </div>
             </div>

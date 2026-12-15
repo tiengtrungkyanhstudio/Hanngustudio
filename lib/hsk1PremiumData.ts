@@ -245,6 +245,40 @@ export const HSK1_PREVIEW_QUESTIONS: readonly Hsk1DrillQuestion[] = [
     explanation:
       'Theo công thức vàng tiếng Trung: Thời gian (明天上午) + Chủ ngữ (我) + Địa điểm (在图书馆) + Động từ (看书). Thời gian và địa điểm không đặt ở cuối câu.',
   },
+  {
+    id: 'prev-q4-compare',
+    kind: 'choice',
+    sectionTag: 'So sánh · Công thức với 比',
+    prompt: 'Chọn câu diễn đạt đúng chuẩn HSK 1 (3.0): “Thời tiết hôm nay ấm hơn hôm qua một chút.”',
+    options: [
+      '今天的天气比昨天暖和一点儿。',
+      '今天的天气比昨天很暖和。',
+      '今天的天气很比昨天暖和。',
+      '今天的天气昨天比暖和一点儿。',
+    ],
+    correctAnswer: '今天的天气比昨天暖和一点儿。',
+    correctPinyin: 'Jīntiān de tiānqì bǐ zuótiān nuǎnhuo yìdiǎnr.',
+    explanation:
+      'Trong câu so sánh hơn với 比, không dùng phó từ 很 trước tính từ; muốn chỉ mức độ ít đặt 一点儿 (một chút) ra sau tính từ.',
+  },
+  {
+    id: 'prev-q5-audio-reply',
+    kind: 'listening',
+    sectionTag: 'Phản xạ giao tiếp · HSK 1 (3.0)',
+    prompt: 'Nghe câu hỏi và chọn lời đáp lại tự nhiên, đúng ngữ cảnh nhất:',
+    audioText: '刚才谁给你打电话了？',
+    audioPinyin: 'Gāngcái shéi gěi nǐ dǎ diànhuà le?',
+    options: [
+      '是我妈妈，她问我几点回家吃饭。',
+      '我昨天晚上十一点半才睡觉。',
+      '我的手机放在桌子上。',
+      '请帮我准备一杯热茶，谢谢。',
+    ],
+    correctAnswer: '是我妈妈，她问我几点回家吃饭。',
+    correctPinyin: '刚才 (gāngcái): vừa nãy · 打电话: gọi điện thoại',
+    explanation:
+      'Câu hỏi hỏi "Vừa nãy ai gọi điện thoại cho bạn thế?" (刚才谁给你打电话了？). Đáp án phù hợp nhất là "Là mẹ tôi, mẹ hỏi mấy giờ tôi về nhà ăn cơm."',
+  },
 ];
 
 export const HSK1_TOPICS: readonly Hsk1TopicModule[] = [

@@ -2,13 +2,17 @@
 
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import {
   AlertTriangle,
+  Award,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  KeyRound,
   Lock,
+  RotateCcw,
   Sparkles,
   Volume2,
   X,
@@ -27,6 +31,7 @@ interface Hsk1PreviewModalProps {
   product: DigitalProductRecord;
   isOwned: boolean;
   onRequestPurchase: () => void;
+  onRequestRedeemCode?: () => void;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -37,6 +42,7 @@ export function Hsk1PreviewModal({
   product,
   isOwned,
   onRequestPurchase,
+  onRequestRedeemCode,
 }: Hsk1PreviewModalProps) {
   const {
     isLoading: ttsLoading,
@@ -154,7 +160,7 @@ export function Hsk1PreviewModal({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
-              <span>Tab 2 · Làm thử 3 câu hỏi mẫu</span>
+              <span>Tab 2 · Làm thử {HSK1_PREVIEW_QUESTIONS.length} câu hỏi mẫu</span>
             </button>
           </div>
 
@@ -368,9 +374,10 @@ export function Hsk1PreviewModal({
                       setAnswers({});
                       setSubmitted(false);
                     }}
-                    className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)] hover:border-[#D4AF37] cursor-pointer"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)] hover:border-[#D4AF37] cursor-pointer"
                   >
-                    Làm lại
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Làm lại</span>
                   </button>
                 </div>
               )}
@@ -482,16 +489,23 @@ export function Hsk1PreviewModal({
                         }
 
                         return (
-                          <button
+                            <button
                             key={opt}
                             type="button"
                             disabled={submitted}
-                            onClick={() =>
-                              setAnswers((prev) => ({
-                                ...prev,
+                            onClick={() => {
+                              const nextAnswers = {
+                                ...answers,
                                 [q.id]: opt,
-                              }))
-                            }
+                              };
+                              setAnswers(nextAnswers);
+                              const completedAll = HSK1_PREVIEW_QUESTIONS.every((item) =>
+                                Boolean(nextAnswers[item.id])
+                              );
+                              if (completedAll) {
+                                setSubmitted(true);
+                              }
+                            }}
                             className={`flex min-h-[44px] items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition-colors cursor-pointer disabled:cursor-default sm:text-sm ${styleClass}`}
                           >
                             <span className="font-mono-tabular inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-current/25 text-[11px] font-bold">
@@ -517,8 +531,11 @@ export function Hsk1PreviewModal({
                 );
               })}
 
-              {!submitted && (
-                <div className="flex justify-end">
+              {!submitted ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-[var(--text-muted)]">
+                    Hoàn thành đủ {HSK1_PREVIEW_QUESTIONS.length} câu để tự động tổng kết điểm số, hoặc bấm chấm điểm sớm.
+                  </span>
                   <button
                     type="button"
                     disabled={answeredCount === 0}
@@ -529,6 +546,81 @@ export function Hsk1PreviewModal({
                     <span>Chấm điểm ngay ({answeredCount}/{HSK1_PREVIEW_QUESTIONS.length})</span>
                   </button>
                 </div>
+              ) : (
+                <section
+                  aria-label="Tổng kết trải nghiệm học thử HSK 1 (3.0)"
+                  className="overflow-hidden rounded-2xl border-2 border-[#D4AF37] bg-[#0F294A] p-5 text-[#FAF8F5] shadow-md sm:p-6"
+                >
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-[#D4AF37] bg-white/10">
+                        <Award className="h-4 w-4 text-[#D4AF37]" />
+                        <span className="font-mono-tabular mt-0.5 text-sm font-bold text-white">
+                          {correctCount}/{HSK1_PREVIEW_QUESTIONS.length}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">
+                          Tổng kết phần học thử · Điểm của bạn: {correctCount}/{HSK1_PREVIEW_QUESTIONS.length} câu đúng
+                        </p>
+                        <p className="text-sm leading-relaxed text-[#FAF8F5]">
+                          Bạn đã trải nghiệm phần học thử HSK 1 (3.0)! Mở khóa trọn bộ Cẩm nang E-book tương tác &amp; 4 phòng luyện thi thực chiến để chinh phục trọn vẹn 300 từ vựng chuẩn mới.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {!isOwned && (
+                    <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-white/15 pt-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleClose();
+                          onRequestPurchase();
+                        }}
+                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] cursor-pointer sm:text-sm"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        <span>Mở khóa trọn bộ ngay</span>
+                      </button>
+
+                      {onRequestRedeemCode ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleClose();
+                            onRequestRedeemCode();
+                          }}
+                          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37]/75 bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20 cursor-pointer sm:text-sm"
+                        >
+                          <KeyRound className="h-4 w-4 text-[#D4AF37]" />
+                          <span>Nhập mã nhóm</span>
+                        </button>
+                      ) : (
+                        <Link
+                          href="/tai-lieu#khung-nhap-ma-kich-hoat"
+                          onClick={handleClose}
+                          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37]/75 bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20 sm:text-sm"
+                        >
+                          <KeyRound className="h-4 w-4 text-[#D4AF37]" />
+                          <span>Nhập mã nhóm</span>
+                        </Link>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAnswers({});
+                          setSubmitted(false);
+                        }}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/20 px-3.5 py-2 text-xs font-semibold text-[#FAF8F5]/85 hover:bg-white/10 cursor-pointer"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Làm lại</span>
+                      </button>
+                    </div>
+                  )}
+                </section>
               )}
             </div>
           )}
