@@ -414,6 +414,9 @@ export function VietQrCheckoutModal({
                     <p className="mt-0.5 font-bold text-[#0F294A] dark:text-[#FAF8F5]">
                       {product.title}
                     </p>
+                    <p className="mt-1 text-[11px] leading-snug text-[#B45309] dark:text-[#D4AF37]">
+                      Học liệu số trực tuyến (Đọc Cẩm nang E-book tương tác &amp; Luyện tập trực tiếp trên web — không bao gồm sách giấy)
+                    </p>
                   </div>
 
                   <div className="border-t border-[var(--border-hairline)] pt-2.5">
@@ -482,6 +485,22 @@ export function VietQrCheckoutModal({
                   </a>
                 </div>
               )}
+
+              <p className="rounded-xl border border-[var(--border-hairline)] bg-[#FAF8F5] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--text-muted)] dark:bg-[#171A21]">
+                Khi tiến hành thanh toán hoặc kích hoạt mã, bạn xác nhận đã đọc và đồng ý với{' '}
+                <span className="font-semibold text-[#0F294A] dark:text-[#D4AF37]">
+                  Chính sách giao nhận sản phẩm số
+                </span>{' '}
+                &amp;{' '}
+                <Link
+                  href="/dieu-khoan-su-dung"
+                  onClick={onClose}
+                  className="font-semibold text-[#0F294A] underline hover:text-[#B45309] dark:text-[#D4AF37]"
+                >
+                  Điều khoản sử dụng
+                </Link>{' '}
+                của Hán Ngữ Studio.
+              </p>
 
               {/* Admin Test Mode Button when gateway env vars are unconfigured or user is Admin */}
               {paymentData?.canAdminTest && (

@@ -8,8 +8,11 @@ import {
   Eye,
   Feather,
   FileCheck2,
+  Lock,
   Mail,
+  MapPin,
   MessageSquarePlus,
+  RefreshCw,
   ShieldCheck,
   Users,
   X,
@@ -18,7 +21,7 @@ import { useSiteSettings } from '@/components/SiteSettingsProvider';
 import { useOnlinePresence } from '@/components/OnlinePresenceContext';
 import { ReviewModal } from '@/components/ReviewModal';
 
-type FooterPolicyKey = 'payment' | 'delivery' | 'refund';
+type FooterPolicyKey = 'payment' | 'delivery' | 'refund' | 'privacy';
 
 const POLICY_DETAILS: Record<
   FooterPolicyKey,
@@ -30,29 +33,35 @@ const POLICY_DETAILS: Record<
 > = {
   payment: {
     title: 'Chính sách thanh toán',
-    subtitle: 'Thanh toán chuyển khoản tự động VietQR bảo mật qua PayOS / SePay',
+    subtitle: 'Minh bạch giá trọn gói VNĐ · Thanh toán VietQR hoặc Mã kích hoạt chính thức',
     paragraphs: [
-      'Hán Ngữ Studio áp dụng phương thức thanh toán trực tuyến qua mã QR ngân hàng (VietQR) do hệ thống PayOS / SePay xử lý tự động theo đúng số tiền và nội dung chuyển khoản của từng mã đơn hàng.',
-      'Thông tin tài khoản ngân hàng, số tiền và mã đơn hàng được hiển thị minh bạch ngay trước khi bạn xác nhận chuyển khoản. Hệ thống không lưu trữ thông tin thẻ ngân hàng hay mật khẩu ví điện tử của học viên.',
-      'Sau khi giao dịch chuyển khoản hợp lệ được ngân hàng xác nhận, Webhook bảo mật sẽ tự động kích hoạt trạng thái "Đã thanh toán" trong vòng 3–5 giây mà không cần nhập mã thủ công.',
+      'Niêm yết giá trọn gói bằng Việt Nam Đồng (VNĐ), không thu thêm phụ phí.',
+      'Hỗ trợ thanh toán qua chuyển khoản ngân hàng VietQR hoặc kích hoạt bằng Mã học viên/Mã nhóm chính thức.',
+      'Hán Ngữ Studio không thu thập hay lưu trữ thông tin thẻ và tài khoản ngân hàng của người học.',
     ],
   },
   delivery: {
-    title: 'Chính sách giao nhận tài liệu số',
-    subtitle: 'Mở khóa Cẩm Nang Tương Tác & Phòng Luyện Tập HSK 1 (3.0) tức thì',
+    title: 'Chính sách giao nhận sản phẩm số',
+    subtitle: 'Quyền truy cập trực tuyến Cẩm nang E-book tương tác & Phòng luyện tập web',
     paragraphs: [
-      'Sản phẩm số ("Trọn Bộ HSK 1 (Chuẩn HSK 3.0): Cẩm Nang Tương Tác & Phòng Luyện Tập Thực Chiến") được kích hoạt hoàn toàn trực tuyến gắn liền với tài khoản đã thanh toán hoặc kích hoạt mã học nhóm.',
-      'Ngay sau khi giao dịch VietQR hoàn tất hoặc nhập mã kích hoạt thành công, tài khoản của bạn được mở khóa trọn đời Sách Điện Tử Tương Tác 3 chương trên web (tích hợp giọng đọc Bắc Kinh 1.0x/0.75x, tìm kiếm, che phiên âm/nghĩa ôn tập & in bản quyền cá nhân) cùng Phòng Luyện Tập Thực Chiến 4 chuyên đề.',
-      'Bạn có thể đăng nhập lại đúng tài khoản đã mua trên tối đa 5 thiết bị (máy tính, iPad hoặc điện thoại) bất kỳ lúc nào để học tập liên tục.',
+      'Sản phẩm cung cấp là quyền truy cập trực tuyến vào Cẩm nang E-book tương tác (/tai-lieu/cam-nang-hsk1) và Phòng luyện tập thực chiến (/tai-lieu/luyen-tap-hsk1) gắn liền với tài khoản đăng nhập trên web (không giao sách giấy vật lý và không gửi file tải rời).',
+      'Quyền truy cập được mở khóa tự động trong vòng 5 – 30 giây sau khi xác nhận thanh toán hoặc nhập mã kích hoạt; trường hợp cần hỗ trợ đối soát thủ công sẽ được xử lý tối đa trong 24 giờ qua email truongduckyanh@gmail.com.',
     ],
   },
   refund: {
-    title: 'Chính sách hoàn tiền & bảo mật',
-    subtitle: 'Minh bạch xem thử miễn phí · Hỗ trợ xử lý sai sót giao dịch 100%',
+    title: 'Chính sách hoàn tiền & Cam kết duy trì',
+    subtitle: 'Bảo vệ quyền lợi học viên & Cam kết vận hành ổn định lâu dài',
     paragraphs: [
-      'Để học viên yên tâm trước khi thanh toán, Hán Ngữ Studio cung cấp chế độ "Xem thử miễn phí" ngay trên trang Kho Tài Liệu (đọc thử 3 trang Cẩm nang và làm thử 3 câu hỏi mẫu có giọng đọc Bắc Kinh). Vì đặc thù tài liệu số được kích hoạt tải xuống và sử dụng ngay sau khi thanh toán, đơn hàng đã mở khóa thành công sẽ không áp dụng hoàn tiền vì lý do thay đổi nhu cầu.',
-      'Trường hợp phát sinh sự cố kỹ thuật (chuyển khoản nhầm/thừa số tiền, hệ thống chưa tự động mở khóa dù ngân hàng đã trừ tiền, hoặc file tải gặp lỗi), vui lòng liên hệ trực tiếp Chủ sở hữu để được kiểm tra đối soát và mở khóa bổ sung hoặc hoàn tiền 100% trong vòng 24 giờ.',
-      'Toàn bộ dữ liệu tài khoản học viên (Email, lịch sử làm bài, trạng thái đơn hàng) được bảo vệ bằng cơ chế phân quyền Row Level Security (RLS) và không chia sẻ cho bên thứ ba.',
+      'Do đặc thù sản phẩm nội dung số trực tuyến, hệ thống không áp dụng hoàn tiền sau khi tài khoản đã kích hoạt mở khóa và truy cập vào nội dung E-book hoặc Phòng luyện tập.',
+      'Hán Ngữ Studio cam kết hoàn tiền 100% trong vòng 24 giờ nếu phát sinh lỗi kỹ thuật từ hệ thống khiến học viên không thể truy cập học liệu hoặc chuyển khoản nhầm/trùng giao dịch; đồng thời cam kết duy trì nền tảng hoạt động ổn định lâu dài tương ứng với quyền lợi "Mở khóa trọn đời".',
+    ],
+  },
+  privacy: {
+    title: 'Chính sách bảo mật & Quy định thiết bị',
+    subtitle: 'Bảo vệ dữ liệu cá nhân & Giới hạn tối đa 5 thiết bị/tài khoản',
+    paragraphs: [
+      'Chỉ thu thập Email, Tên hiển thị và mã định danh trình duyệt (áp dụng giới hạn tối đa 5 thiết bị đăng nhập trên mỗi tài khoản nhằm bảo vệ bản quyền học liệu) để cấp quyền học tập và lưu lịch sử cá nhân.',
+      'Tuyệt đối không bán, trao đổi hay chia sẻ dữ liệu cá nhân của học viên cho bên thứ ba.',
     ],
   },
 };
@@ -162,6 +171,46 @@ export function Footer() {
             </button>
           </div>
 
+          <div className="mx-auto max-w-4xl rounded-xl border border-[#D4AF37]/40 bg-[var(--bg-surface)] px-4 py-2.5 text-[11px] leading-relaxed text-[var(--text-muted)] sm:text-xs">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              <span>
+                Nền tảng: <strong className="text-[#0F294A] dark:text-[#FAF8F5]">Hán Ngữ Studio</strong>
+              </span>
+              <span aria-hidden="true" className="text-[var(--border-hairline)]">
+                ·
+              </span>
+              <span>
+                Chủ sở hữu / Quản lý nội dung:{' '}
+                <strong className="text-[#0F294A] dark:text-[#FAF8F5]">Trương Đức Kỳ Anh</strong>
+              </span>
+              <span aria-hidden="true" className="text-[var(--border-hairline)]">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3 text-[#D4AF37]" />
+                <span>
+                  Khu vực hoạt động:{' '}
+                  <strong className="text-[#0F294A] dark:text-[#FAF8F5]">
+                    TP. Hồ Chí Minh, Việt Nam
+                  </strong>
+                </span>
+              </span>
+              <span aria-hidden="true" className="text-[var(--border-hairline)]">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Mail className="h-3 w-3 text-[#D4AF37]" />
+                <span>Email hỗ trợ &amp; khiếu nại:</span>{' '}
+                <a
+                  href="mailto:truongduckyanh@gmail.com"
+                  className="font-semibold text-[#0F294A] underline hover:text-[#B45309] dark:text-[#D4AF37]"
+                >
+                  truongduckyanh@gmail.com
+                </a>
+              </span>
+            </div>
+          </div>
+
           <p className="text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
             {settings.footer_text}
           </p>
@@ -185,7 +234,7 @@ export function Footer() {
               onClick={() => setActivePolicy('delivery')}
               className="whitespace-nowrap font-medium text-[#0F294A] transition-colors hover:text-[#B45309] hover:underline dark:text-[#D4AF37] cursor-pointer"
             >
-              Chính sách giao nhận tài liệu số
+              Chính sách giao nhận sản phẩm số
             </button>
             <span aria-hidden="true" className="text-[var(--border-hairline)]">
               ·
@@ -195,17 +244,18 @@ export function Footer() {
               onClick={() => setActivePolicy('refund')}
               className="whitespace-nowrap font-medium text-[#0F294A] transition-colors hover:text-[#B45309] hover:underline dark:text-[#D4AF37] cursor-pointer"
             >
-              Chính sách hoàn tiền &amp; bảo mật
+              Chính sách hoàn tiền &amp; Cam kết duy trì
             </button>
             <span aria-hidden="true" className="text-[var(--border-hairline)]">
               ·
             </span>
-            <Link
-              href="/chinh-sach-bao-mat"
-              className="whitespace-nowrap transition-colors hover:text-[var(--text-ink)] hover:underline"
+            <button
+              type="button"
+              onClick={() => setActivePolicy('privacy')}
+              className="whitespace-nowrap font-medium text-[#0F294A] transition-colors hover:text-[#B45309] hover:underline dark:text-[#D4AF37] cursor-pointer"
             >
-              Chính sách bảo mật
-            </Link>
+              Chính sách bảo mật &amp; Quy định thiết bị
+            </button>
             <span aria-hidden="true" className="text-[var(--border-hairline)]">
               ·
             </span>
@@ -252,8 +302,10 @@ export function Footer() {
                       <CreditCard className="h-4 w-4" />
                     ) : activePolicy === 'delivery' ? (
                       <FileCheck2 className="h-4 w-4" />
+                    ) : activePolicy === 'refund' ? (
+                      <RefreshCw className="h-4 w-4" />
                     ) : (
-                      <ShieldCheck className="h-4 w-4" />
+                      <Lock className="h-4 w-4" />
                     )}
                   </span>
                   <div>
@@ -282,23 +334,47 @@ export function Footer() {
                   <p key={p}>{p}</p>
                 ))}
 
-                <div className="rounded-xl border border-[#D4AF37]/50 bg-[#FAF8F5] p-4 dark:bg-[#171A21]">
-                  <p className="text-xs font-bold text-[#0F294A] dark:text-[#D4AF37]">
-                    Thông tin liên hệ Chủ sở hữu &amp; Hỗ trợ giao dịch
-                  </p>
-                  <p className="mt-1.5 text-xs text-[var(--text-ink)]">
-                    Chủ sở hữu: <strong>Trương Đức Kỳ Anh (张德棋英)</strong>
-                  </p>
-                  <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-ink)]">
-                    <Mail className="h-3.5 w-3.5 text-[#D4AF37]" />
-                    <span>Email hỗ trợ:</span>
-                    <a
-                      href="mailto:truongduckyanh@gmail.com"
+                {activePolicy === 'privacy' && (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Xem thêm toàn văn{' '}
+                    <Link
+                      href="/chinh-sach-bao-mat"
+                      onClick={() => setActivePolicy(null)}
                       className="font-semibold text-[#0F294A] underline hover:text-[#B45309] dark:text-[#D4AF37]"
                     >
-                      truongduckyanh@gmail.com
-                    </a>
+                      Trang Chính sách bảo mật chi tiết
+                    </Link>
+                    .
                   </p>
+                )}
+
+                <div className="rounded-xl border border-[#D4AF37]/50 bg-[#FAF8F5] p-4 dark:bg-[#171A21]">
+                  <p className="flex items-center gap-1.5 text-xs font-bold text-[#0F294A] dark:text-[#D4AF37]">
+                    <ShieldCheck className="h-4 w-4 text-[#D4AF37]" />
+                    <span>Thông tin định danh &amp; Hỗ trợ giao dịch</span>
+                  </p>
+                  <div className="mt-2 space-y-1 text-xs text-[var(--text-ink)]">
+                    <p>
+                      Nền tảng: <strong>Hán Ngữ Studio</strong>
+                    </p>
+                    <p>
+                      Chủ sở hữu / Quản lý nội dung:{' '}
+                      <strong>Trương Đức Kỳ Anh (张德棋英)</strong>
+                    </p>
+                    <p>
+                      Khu vực hoạt động: <strong>TP. Hồ Chí Minh, Việt Nam</strong>
+                    </p>
+                    <p className="flex flex-wrap items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5 text-[#D4AF37]" />
+                      <span>Email hỗ trợ &amp; khiếu nại:</span>
+                      <a
+                        href="mailto:truongduckyanh@gmail.com"
+                        className="font-semibold text-[#0F294A] underline hover:text-[#B45309] dark:text-[#D4AF37]"
+                      >
+                        truongduckyanh@gmail.com
+                      </a>
+                    </p>
+                  </div>
                   {(settings.zalo_url || settings.facebook_url) && (
                     <div className="mt-2 flex flex-wrap gap-3 text-xs">
                       {settings.zalo_url && (

@@ -524,7 +524,13 @@ export function StudyMaterialsHub() {
                 <h2 className="font-display text-xl font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5] sm:text-2xl">
                   {featuredProduct.title}
                 </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
+                <p className="mt-2 inline-flex items-start gap-2 rounded-xl border border-[#D4AF37]/55 bg-[#FAF8F5] px-3 py-2 text-xs font-semibold leading-relaxed text-[#0F294A] dark:bg-[#171A21] dark:text-[#FAF8F5]">
+                  <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                  <span>
+                    Học liệu số trực tuyến (Đọc Cẩm nang E-book tương tác &amp; Luyện tập trực tiếp trên web — không bao gồm sách giấy)
+                  </span>
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
                   {featuredProduct.description}
                 </p>
               </div>
@@ -656,6 +662,23 @@ export function StudyMaterialsHub() {
                 </>
               )}
             </div>
+
+            {!hasUnlockedBundle && (
+              <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                Khi tiến hành thanh toán hoặc kích hoạt mã, bạn xác nhận đã đọc và đồng ý với{' '}
+                <span className="font-medium text-[#0F294A] dark:text-[#D4AF37]">
+                  Chính sách giao nhận sản phẩm số
+                </span>{' '}
+                &amp;{' '}
+                <Link
+                  href="/dieu-khoan-su-dung"
+                  className="font-medium text-[#0F294A] underline hover:text-[#B45309] dark:text-[#D4AF37]"
+                >
+                  Điều khoản sử dụng
+                </Link>{' '}
+                của Hán Ngữ Studio.
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -703,33 +726,49 @@ export function StudyMaterialsHub() {
           )}
 
           {!isOwned && codeDrawerOpen && (
-            <form
-              onSubmit={handleRedeemActivationCode}
-              className="mt-4 flex flex-col gap-2.5 border-t border-[var(--border-hairline)] pt-4 sm:flex-row sm:items-center"
-            >
-              <input
-                type="text"
-                value={activationCodeInput}
-                onChange={(e) => setActivationCodeInput(sanitizeActivationCodeText(e.target.value))}
-                placeholder="Nhập mã kích hoạt (VD: HNS-DOI-2026)"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                className="min-h-[46px] min-w-0 flex-1 rounded-xl border border-[#D4AF37]/70 bg-[var(--bg-surface)] px-4 py-2 font-mono-tabular text-base font-bold tracking-wider text-[#0F294A] uppercase outline-none focus:border-[#0F294A] dark:text-[#FAF8F5] dark:focus:border-[#D4AF37]"
-              />
-              <button
-                type="submit"
-                disabled={redeemingCode}
-                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#0A1D36] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+            <div className="mt-4 space-y-2.5 border-t border-[var(--border-hairline)] pt-4">
+              <form
+                onSubmit={handleRedeemActivationCode}
+                className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
               >
-                {redeemingCode ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4 text-[#D4AF37]" />
-                )}
-                <span>{redeemingCode ? 'Đang kích hoạt...' : 'Kích hoạt ngay'}</span>
-              </button>
-            </form>
+                <input
+                  type="text"
+                  value={activationCodeInput}
+                  onChange={(e) => setActivationCodeInput(sanitizeActivationCodeText(e.target.value))}
+                  placeholder="Nhập mã kích hoạt (VD: HNS-DOI-2026)"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="min-h-[46px] min-w-0 flex-1 rounded-xl border border-[#D4AF37]/70 bg-[var(--bg-surface)] px-4 py-2 font-mono-tabular text-base font-bold tracking-wider text-[#0F294A] uppercase outline-none focus:border-[#0F294A] dark:text-[#FAF8F5] dark:focus:border-[#D4AF37]"
+                />
+                <button
+                  type="submit"
+                  disabled={redeemingCode}
+                  className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#0A1D36] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                >
+                  {redeemingCode ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4 text-[#D4AF37]" />
+                  )}
+                  <span>{redeemingCode ? 'Đang kích hoạt...' : 'Kích hoạt ngay'}</span>
+                </button>
+              </form>
+              <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                Khi tiến hành thanh toán hoặc kích hoạt mã, bạn xác nhận đã đọc và đồng ý với{' '}
+                <span className="font-medium text-[#0F294A] dark:text-[#D4AF37]">
+                  Chính sách giao nhận sản phẩm số
+                </span>{' '}
+                &amp;{' '}
+                <Link
+                  href="/dieu-khoan-su-dung"
+                  className="font-medium text-[#0F294A] underline hover:text-[#B45309] dark:text-[#D4AF37]"
+                >
+                  Điều khoản sử dụng
+                </Link>{' '}
+                của Hán Ngữ Studio.
+              </p>
+            </div>
           )}
 
           {redeemNotice && (

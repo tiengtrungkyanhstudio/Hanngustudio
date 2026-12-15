@@ -604,6 +604,15 @@ export function Hsk1PremiumPracticeRoom() {
               </div>
             </div>
 
+            <div className="space-y-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              <p className="font-medium text-[#0F294A] dark:text-[#D4AF37]">
+                Học liệu số trực tuyến (Đọc Cẩm nang E-book tương tác &amp; Luyện tập trực tiếp trên web — không bao gồm sách giấy).
+              </p>
+              <p>
+                Khi tiến hành thanh toán hoặc kích hoạt mã, bạn xác nhận đã đọc và đồng ý với Chính sách giao nhận sản phẩm số &amp; Điều khoản sử dụng của Hán Ngữ Studio.
+              </p>
+            </div>
+
             {!user && (
               <p className="text-xs text-[var(--text-muted)]">
                 Đã mua bộ tài liệu trước đó?{' '}
