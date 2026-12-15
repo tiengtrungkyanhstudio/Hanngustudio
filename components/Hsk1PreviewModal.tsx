@@ -11,18 +11,21 @@ import {
   ChevronLeft,
   ChevronRight,
   KeyRound,
+  Layers,
   Lock,
   RotateCcw,
   Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
+import { RadicalFlashcardDeck } from '@/components/RadicalFlashcardDeck';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import {
   HSK1_PREVIEW_PAGES,
   HSK1_PREVIEW_QUESTIONS,
 } from '@/lib/hsk1PremiumData';
+import { HSK1_RADICALS_52 } from '@/lib/hsk1RadicalsData';
 import { formatVndCurrency, type DigitalProductRecord } from '@/lib/digitalProducts';
 
 interface Hsk1PreviewModalProps {
@@ -53,7 +56,7 @@ export function Hsk1PreviewModal({
   } = useBeijingTTS();
 
   const [mounted, setMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<'pdf' | 'quiz'>('pdf');
+  const [activeTab, setActiveTab] = useState<'pdf' | 'radicals' | 'quiz'>('pdf');
   const [pageIdx, setPageIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -151,6 +154,21 @@ export function Hsk1PreviewModal({
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === 'radicals'}
+              onClick={() => setActiveTab('radicals')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                activeTab === 'radicals'
+                  ? 'bg-[#0F294A] text-white'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Tab 2 · Học thử 10 Bộ thủ Minh họa</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === 'quiz'}
               onClick={() => setActiveTab('quiz')}
               className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
@@ -160,7 +178,7 @@ export function Hsk1PreviewModal({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
-              <span>Tab 2 · Làm thử {HSK1_PREVIEW_QUESTIONS.length} câu hỏi mẫu</span>
+              <span>Tab 3 · Làm thử {HSK1_PREVIEW_QUESTIONS.length} câu hỏi mẫu</span>
             </button>
           </div>
 
@@ -351,6 +369,24 @@ export function Hsk1PreviewModal({
                 </button>
               </div>
             </div>
+          ) : activeTab === 'radicals' ? (
+            <RadicalFlashcardDeck
+              radicals={HSK1_RADICALS_52.slice(0, 10)}
+              isPreviewMode
+              totalCountInFullEdition={HSK1_RADICALS_52.length}
+              speak={speak}
+              ttsPlaying={ttsPlaying}
+              ttsLoading={ttsLoading}
+              activeTag={activeTag}
+              onRequestUnlock={
+                !isOwned
+                  ? () => {
+                      handleClose();
+                      onRequestPurchase();
+                    }
+                  : undefined
+              }
+            />
           ) : (
             <div className="space-y-5">
               {submitted && (

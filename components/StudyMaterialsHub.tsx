@@ -859,7 +859,7 @@ export function StudyMaterialsHub() {
                 <li className="flex items-start gap-2.5">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" />
                   <span>
-                    <strong>Học thử 10 từ &amp; 5 câu HSK 1 (3.0):</strong> Trải nghiệm trực tiếp E-book &amp; câu hỏi mẫu có giọng Bắc Kinh.
+                    <strong>Học thử 10 từ, 10 bộ thủ &amp; 5 câu HSK 1 (3.0):</strong> Trải nghiệm trực tiếp E-book, Flashcard Bộ thủ &amp; câu hỏi mẫu có giọng Bắc Kinh.
                   </span>
                 </li>
               </ul>
@@ -872,7 +872,7 @@ export function StudyMaterialsHub() {
                 className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer sm:text-sm"
               >
                 <Eye className="h-4 w-4 text-[#D4AF37]" />
-                <span>Trải nghiệm Học thử 10 từ &amp; 5 câu</span>
+                <span>Trải nghiệm Học thử miễn phí ngay</span>
               </button>
             </div>
           </article>
@@ -915,7 +915,13 @@ export function StudyMaterialsHub() {
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
                   <span>
-                    <strong>25 cấu trúc ngữ pháp cốt lõi</strong> kèm công thức, ví dụ nghe tại chỗ và lưu ý tránh lỗi sai.
+                    <strong>50+ Flashcard Bộ Thủ Minh Họa Trực Quan (Học thử 10 bộ miễn phí):</strong> Lật 2 mặt có hình tượng hình, mẹo nhớ Hán-Việt &amp; 4 chữ Hán ghép có loa đọc.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
+                  <span>
+                    <strong>Phân tích Ngữ pháp 4 Lớp &amp; Bẫy dịch sai tiếng Việt:</strong> Trọn vẹn 25 cấu trúc với công thức khối màu, tư duy Việt–Trung &amp; ví dụ bóc tách từng cụm từ.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">

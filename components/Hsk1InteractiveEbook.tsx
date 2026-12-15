@@ -22,6 +22,7 @@ import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
+import { RadicalFlashcardDeck } from '@/components/RadicalFlashcardDeck';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
@@ -48,10 +49,24 @@ import {
   HSK1_VOCAB_TOPICS,
   type EbookVocabTopicId,
 } from '@/lib/hsk1EbookData';
+import {
+  HSK1_GRAMMAR_4_LAYERS_BY_ID,
+  type FormulaBlockTone,
+} from '@/lib/hsk1Grammar4LayerData';
+import { HSK1_RADICALS_52 } from '@/lib/hsk1RadicalsData';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
-type ChapterFilter = 'all' | 'ch1' | 'ch2' | 'ch3';
+type ChapterFilter = 'all' | 'ch1' | 'radicals' | 'ch2' | 'ch3';
+
+const FORMULA_BLOCK_STYLES: Record<Exclude<FormulaBlockTone, 'operator'>, string> = {
+  navy: 'border-[#0F294A] bg-[#0F294A] text-white dark:border-[#D4AF37]/70',
+  gold: 'border-[#D4AF37] bg-[#FAF8F5] text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]',
+  emerald:
+    'border-[#0F766E]/60 bg-[#F0FDFA] text-[#0F766E] dark:bg-[#0F766E]/25 dark:text-[#5EEAD4]',
+  amber:
+    'border-[#B45309]/55 bg-[#FFFBEB] text-[#B45309] dark:bg-[#2A2212] dark:text-[#FCD34D]',
+};
 
 function normalizeSearchText(raw: string): string {
   return raw
@@ -268,8 +283,14 @@ export function Hsk1InteractiveEbook() {
   const filteredGrammarRules = useMemo(() => {
     if (!normalizedQuery) return HSK1_GRAMMAR_25_RULES;
     return HSK1_GRAMMAR_25_RULES.filter((rule) => {
+      const layer = HSK1_GRAMMAR_4_LAYERS_BY_ID[rule.id];
+      const layerText = layer
+        ? `${layer.mindsetNote} ${layer.trapComparison.wrongHanzi} ${layer.trapComparison.correctHanzi} ${layer.trapComparison.reason} ${layer.chunkedExamples
+            .map((e) => `${e.hanzi} ${e.pinyin} ${e.meaning}`)
+            .join(' ')}`
+        : '';
       const haystack = normalizeSearchText(
-        `${rule.index} ${rule.title} ${rule.formula} ${rule.explanation} ${rule.vietnameseMistake} ${rule.examples
+        `${rule.index} ${rule.title} ${rule.formula} ${rule.explanation} ${rule.vietnameseMistake} ${layerText} ${rule.examples
           .map((e) => `${e.hanzi} ${e.pinyin} ${e.meaning}`)
           .join(' ')}`
       );
@@ -353,7 +374,7 @@ export function Hsk1InteractiveEbook() {
           </div>
 
           <div className="space-y-6 p-6 sm:p-8">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <article className="rounded-xl border border-[#D4AF37]/45 bg-[#FAF8F5] p-4 dark:bg-[#171A21]">
                 <p className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
                   Chương 1
@@ -364,6 +385,18 @@ export function Hsk1InteractiveEbook() {
                 <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
                   Bảng 4 thanh điệu + khinh thanh, biến điệu thanh 3, 一 (yī) và 不 (bù) kèm nút
                   nghe mẫu trực tiếp.
+                </p>
+              </article>
+
+              <article className="rounded-xl border border-[#D4AF37]/45 bg-[#FAF8F5] p-4 dark:bg-[#171A21]">
+                <p className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
+                  Chuyên đề Bộ thủ
+                </p>
+                <h2 className="mt-1 text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                  52 Bộ Thủ Minh Họa — Học 1 Nhớ 10
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                  Flashcard lật 2 mặt có hình minh họa tượng hình, mẹo nhớ và 4 chữ Hán ghép có loa đọc Bắc Kinh.
                 </p>
               </article>
 
@@ -385,11 +418,10 @@ export function Hsk1InteractiveEbook() {
                   Chương 3
                 </p>
                 <h2 className="mt-1 text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                  25 Cấu trúc Ngữ pháp Cốt lõi
+                  25 Ngữ pháp Phân tích 4 Lớp
                 </h2>
                 <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
-                  Công thức khung, giải thích ngắn gọn, 2 câu ví dụ có giọng đọc và lưu ý lỗi sai
-                  người Việt hay mắc.
+                  Công thức khối màu, tư duy Việt–Trung, bẫy dịch từng chữ và ví dụ bóc tách từng cụm từ.
                 </p>
               </article>
             </div>
@@ -570,6 +602,7 @@ export function Hsk1InteractiveEbook() {
   }
 
   const showCh1 = chapterFilter === 'all' || chapterFilter === 'ch1';
+  const showRadicals = chapterFilter === 'all' || chapterFilter === 'radicals';
   const showCh2 = chapterFilter === 'all' || chapterFilter === 'ch2';
   const showCh3 = chapterFilter === 'all' || chapterFilter === 'ch3';
 
@@ -655,8 +688,7 @@ export function Hsk1InteractiveEbook() {
             Cẩm Nang HSK 1 Toàn Tập (Chuẩn HSK 3.0)
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
-            3 Chương trọng tâm: Lộ trình 4 bước &amp; Quy tắc Biến điệu · Hệ thống Từ vựng theo 8
-            chủ đề giao tiếp · 25 Cấu trúc Ngữ pháp cốt lõi kèm lỗi sai người Việt hay gặp.
+            4 Phần chuyên sâu: Lộ trình 4 bước &amp; Quy tắc Biến điệu · {HSK1_RADICALS_52.length} Bộ Thủ Minh Họa (Học 1 Nhớ 10) · Hệ thống Từ vựng 8 chủ đề · 25 Ngữ pháp Phân tích 4 Lớp.
           </p>
         </div>
       </header>
@@ -735,10 +767,11 @@ export function Hsk1InteractiveEbook() {
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
           {(
             [
-              { id: 'all', label: 'Toàn bộ 3 Chương' },
+              { id: 'all', label: 'Toàn bộ Cẩm nang' },
               { id: 'ch1', label: 'Chương 1 · Lộ trình & Biến điệu' },
+              { id: 'radicals', label: `Bộ Thủ Minh Họa (${HSK1_RADICALS_52.length})` },
               { id: 'ch2', label: `Chương 2 · Từ vựng 8 chủ đề (${HSK1_VOCAB_ITEMS.length})` },
-              { id: 'ch3', label: 'Chương 3 · 25 Ngữ pháp cốt lõi' },
+              { id: 'ch3', label: 'Chương 3 · 25 Ngữ pháp 4 Lớp' },
             ] as const
           ).map((tab) => {
             const active = chapterFilter === tab.id;
@@ -1078,6 +1111,46 @@ export function Hsk1InteractiveEbook() {
       )}
 
       {/* ===================================================================== */}
+      {/* CHAPTER RADICALS: 52 VISUAL RADICAL FLASHCARDS ("HỌC 1 NHỚ 10")       */}
+      {/* ===================================================================== */}
+      {showRadicals && (
+        <section
+          aria-labelledby="ebook-radicals-heading"
+          className="space-y-6 rounded-2xl border border-[#D4AF37]/65 bg-[var(--bg-surface)] p-5 shadow-2xs sm:p-7"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
+            <div>
+              <p className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
+                Chuyên đề Đặc biệt · Flashcard Bộ Thủ Minh Họa Trực Quan
+              </p>
+              <h2
+                id="ebook-radicals-heading"
+                className="font-display mt-1 text-xl font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-2xl"
+              >
+                Bộ Thủ Minh Họa — Học 1 Nhớ 10 ({HSK1_RADICALS_52.length} Bộ cốt lõi HSK 1 3.0)
+              </h2>
+              <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[var(--text-muted)]">
+                Nhìn hình tượng hình để nhớ bản chất bộ thủ, lật mặt sau để xem âm Hán-Việt, mẹo nhớ và chạm vào từng chữ Hán HSK 1 để nghe phát âm Bắc Kinh.
+              </p>
+            </div>
+
+            <span className="font-mono-tabular text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
+              {HSK1_RADICALS_52.length} Bộ thủ · 4 nhóm nghĩa
+            </span>
+          </div>
+
+          <RadicalFlashcardDeck
+            radicals={HSK1_RADICALS_52}
+            searchQuery={searchQuery}
+            speak={speak}
+            ttsPlaying={ttsPlaying}
+            ttsLoading={ttsLoading}
+            activeTag={activeTag}
+          />
+        </section>
+      )}
+
+      {/* ===================================================================== */}
       {/* CHAPTER 2: THEMATIC VOCABULARY (8 TOPICS, 1.0x & 0.75x AUDIO)         */}
       {/* ===================================================================== */}
       {showCh2 && (
@@ -1307,7 +1380,7 @@ export function Hsk1InteractiveEbook() {
       )}
 
       {/* ===================================================================== */}
-      {/* CHAPTER 3: 25 CORE GRAMMAR STRUCTURES (HSK 1 3.0)                     */}
+      {/* CHAPTER 3: 25 CORE GRAMMAR STRUCTURES (4-LAYER DEEP ANALYSIS)         */}
       {/* ===================================================================== */}
       {showCh3 && (
         <section
@@ -1317,17 +1390,16 @@ export function Hsk1InteractiveEbook() {
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
             <div>
               <p className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
-                Chương 3 · Hệ thống Ngữ pháp Thực chiến HSK 1 (3.0)
+                Chương 3 · Hệ thống Ngữ pháp Chuyên sâu 4 Lớp HSK 1 (3.0)
               </p>
               <h2
                 id="ebook-ch3-heading"
                 className="font-display mt-1 text-xl font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-2xl"
               >
-                25 Cấu trúc Ngữ pháp Cốt lõi &amp; Lỗi sai Người Việt hay gặp
+                25 Cấu trúc Ngữ pháp Cốt lõi &amp; Phân Tích 4 Lớp Dễ Nhớ
               </h2>
               <p className="mt-1 text-sm text-[var(--text-muted)]">
-                Mỗi cấu trúc gồm Công thức khung, giải thích súc tích, 2 câu ví dụ có giọng đọc Bắc
-                Kinh và cảnh báo lỗi dịch ngược từ tiếng Việt.
+                Mỗi cấu trúc gồm: (1) Sơ đồ công thức khối màu, (2) Giải mã tư duy Việt–Trung, (3) Cảnh báo Bẫy dịch từng chữ, và (4) Ví dụ thực tế bóc tách từng cụm từ.
               </p>
             </div>
 
@@ -1350,114 +1422,248 @@ export function Hsk1InteractiveEbook() {
               </button>
             </div>
           ) : (
-            <div className="space-y-5">
-              {filteredGrammarRules.map((rule) => (
-                <article
-                  key={rule.id}
-                  className="ebook-print-card space-y-3.5 rounded-2xl border border-[#D4AF37]/50 bg-[#FAF8F5] p-4 dark:bg-[#171A21] sm:p-5"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                      <span className="font-mono-tabular mr-2 text-[#B45309] dark:text-[#D4AF37]">
-                        {String(rule.index).padStart(2, '0')}.
-                      </span>
-                      {rule.title}
-                    </h3>
-                  </div>
+            <div className="space-y-6">
+              {filteredGrammarRules.map((rule) => {
+                const layer = HSK1_GRAMMAR_4_LAYERS_BY_ID[rule.id];
+                const examplesList = layer ? layer.chunkedExamples : [];
 
-                  {/* Formula Frame */}
-                  <div className="rounded-xl border border-[#D4AF37]/60 bg-[#0F294A] px-4 py-2.5 font-mono text-xs font-bold text-[#FAF8F5] sm:text-sm">
-                    <span className="mr-2 text-[#D4AF37]">Công thức:</span>
-                    <span>{rule.formula}</span>
-                  </div>
+                return (
+                  <article
+                    key={rule.id}
+                    className="ebook-print-card space-y-4 rounded-2xl border border-[#D4AF37]/55 bg-[#FAF8F5] p-4 dark:bg-[#171A21] sm:p-6"
+                  >
+                    {/* Grammar Title Header */}
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#D4AF37]/30 pb-3">
+                      <h3 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
+                        <span className="font-mono-tabular mr-2 text-[#B45309] dark:text-[#D4AF37]">
+                          {String(rule.index).padStart(2, '0')}.
+                        </span>
+                        {rule.title}
+                      </h3>
+                    </div>
 
-                  {/* Explanation */}
-                  <p className="text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
-                    {rule.explanation}
-                  </p>
+                    {/* LỚP 1 — SƠ ĐỒ CÔNG THỨC KHỐI MÀU */}
+                    <div className="space-y-2 rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-3.5 sm:p-4">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+                        Lớp 1 · Sơ đồ công thức khối màu
+                      </p>
 
-                  {/* 2 Audio Examples */}
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    {rule.examples.map((ex, idx) => {
-                      const pinyinKey = `pinyin:g-${rule.id}-${idx}`;
-                      const meaningKey = `meaning:g-${rule.id}-${idx}`;
-                      const maskPinyin = hidePinyin && !revealedKeys[pinyinKey];
-                      const maskMeaning = hideMeaning && !revealedKeys[meaningKey];
-                      const tag1x = `ebook-g-${rule.id}-${idx}-1x`;
-                      const tag075 = `ebook-g-${rule.id}-${idx}-075`;
+                      {layer ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {layer.formulaBlocks.map((block, bIdx) =>
+                            block.tone === 'operator' ? (
+                              <span
+                                key={`${rule.id}-op-${bIdx}`}
+                                className="px-0.5 font-mono text-sm font-bold text-[var(--text-muted)]"
+                              >
+                                {block.text}
+                              </span>
+                            ) : (
+                              <span
+                                key={`${rule.id}-blk-${bIdx}`}
+                                className={`inline-flex min-h-[34px] items-center rounded-lg border px-3 py-1 text-xs font-bold shadow-2xs sm:text-sm ${
+                                  FORMULA_BLOCK_STYLES[block.tone]
+                                }`}
+                              >
+                                {block.text}
+                              </span>
+                            )
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-lg bg-[#0F294A] px-3.5 py-2 font-mono text-xs font-bold text-white">
+                          {rule.formula}
+                        </div>
+                      )}
+                    </div>
 
-                      return (
-                        <div
-                          key={`${rule.id}-ex-${idx}`}
-                          className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5"
-                        >
-                          <div className="space-y-1">
-                            <p className="text-[11px] font-bold text-[var(--text-muted)]">
-                              Ví dụ {idx + 1}
+                    {/* LỚP 2 — GIẢI MÃ TƯ DUY VIỆT – TRUNG */}
+                    <div className="space-y-1.5 rounded-xl border border-[#0F294A]/20 bg-[var(--bg-surface)] p-3.5 sm:p-4">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F294A] dark:text-[#D4AF37]">
+                        Lớp 2 · Giải mã tư duy Việt – Trung
+                      </p>
+                      <p className="text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
+                        {layer ? layer.mindsetNote : rule.explanation}
+                      </p>
+                      <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                        {rule.explanation}
+                      </p>
+                    </div>
+
+                    {/* LỚP 3 — CẢNH BÁO "BẪY DỊCH TỪNG CHỮ" (CẦN TRÁNH VS CHUẨN XÁC) */}
+                    {layer ? (
+                      <div className="space-y-2.5 rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-3.5 sm:p-4">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+                          Lớp 3 · Cảnh báo &ldquo;Bẫy dịch từng chữ&rdquo; (Cần tránh vs. Chuẩn xác)
+                        </p>
+
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                          {/* Cần tránh (Amber - ZERO bright red) */}
+                          <div className="rounded-xl border-2 border-[#B45309]/50 bg-[#FFFBEB] p-3.5 dark:bg-[#2A2212]">
+                            <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B45309] dark:text-[#FCD34D]">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                              <span>Cần tránh (Bẫy dịch từng chữ)</span>
                             </p>
-                            <p className="font-hanzi text-base font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
-                              {ex.hanzi}
+                            <p className="font-hanzi mt-1.5 text-base font-bold text-[#92400E] line-through decoration-[#B45309]/60 dark:text-[#FDE68A]">
+                              {layer.trapComparison.wrongHanzi}
                             </p>
-                            <button
-                              type="button"
-                              onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
-                              className={`block text-left text-xs font-semibold ${
-                                maskPinyin
-                                  ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
-                                  : 'text-[#B45309] dark:text-[#D4AF37]'
-                              }`}
-                            >
-                              {maskPinyin ? 'Đã che Pinyin (chạm xem)' : ex.pinyin}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
-                              className={`block text-left text-xs leading-relaxed ${
-                                maskMeaning
-                                  ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
-                                  : 'text-[var(--text-muted)]'
-                              }`}
-                            >
-                              {maskMeaning ? 'Đã che nghĩa (chạm xem)' : ex.meaning}
-                            </button>
+                            <p className="mt-0.5 text-xs font-medium text-[#B45309] dark:text-[#FCD34D]">
+                              {layer.trapComparison.wrongPinyin}
+                            </p>
+                            <p className="mt-1 text-xs text-[#92400E]/90 dark:text-[#FDE68A]/85">
+                              {layer.trapComparison.wrongLiteral}
+                            </p>
                           </div>
 
-                          <div className="no-print flex flex-wrap items-center gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => speak(ex.hanzi, { tag: tag1x, rate: 1.0 })}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4AF37] bg-[#0F294A] px-3 py-1 text-xs font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
-                            >
-                              <SpeakerWaveIcon
-                                active={ttsPlaying && activeTag === tag1x}
-                                loading={ttsLoading && activeTag === tag1x}
-                                className="h-3.5 w-3.5 text-[#D4AF37]"
-                              />
-                              <span>Nghe 1.0x</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => speak(ex.hanzi, { tag: tag075, rate: 0.75 })}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/70 bg-[var(--bg-canvas)] px-3 py-1 text-xs font-bold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
-                            >
-                              <Volume2 className="h-3.5 w-3.5 text-[#D4AF37]" />
-                              <span>0.75x chậm</span>
-                            </button>
+                          {/* Chuẩn xác (Emerald) */}
+                          <div className="rounded-xl border-2 border-[#0F766E]/55 bg-[#F0FDFA] p-3.5 dark:bg-[#0F766E]/20">
+                            <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F766E] dark:text-[#5EEAD4]">
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                              <span>Cách nói chuẩn bản xứ</span>
+                            </p>
+                            <p className="font-hanzi mt-1.5 text-base font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                              {layer.trapComparison.correctHanzi}
+                            </p>
+                            <p className="mt-0.5 text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
+                              {layer.trapComparison.correctPinyin}
+                            </p>
+                            <p className="mt-1 text-xs text-[#0F766E]/90 dark:text-[#FAF8F5]/85">
+                              {layer.trapComparison.correctMeaning}
+                            </p>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
 
-                  {/* Common Vietnamese Mistake Callout (Amber, ZERO bright red) */}
-                  <div className="flex items-start gap-2 rounded-xl border border-[#B45309]/45 bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#FCD34D]" />
-                    <p>
-                      <strong>Lỗi sai người Việt hay gặp:</strong> {rule.vietnameseMistake}
-                    </p>
-                  </div>
-                </article>
-              ))}
+                        <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                          <strong className="text-[#0F294A] dark:text-[#FAF8F5]">Vì sao cần sửa:</strong>{' '}
+                          {layer.trapComparison.reason}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-2 rounded-xl border border-[#B45309]/45 bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#FCD34D]" />
+                        <p>
+                          <strong>Lỗi sai người Việt hay gặp:</strong> {rule.vietnameseMistake}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* LỚP 4 — VÍ DỤ THỰC TẾ BÓC TÁCH TỪNG CỤM TỪ */}
+                    <div className="space-y-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F766E] dark:text-[#5EEAD4]">
+                        Lớp 4 · Ví dụ thực tế bóc tách từng cụm từ
+                      </p>
+
+                      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+                        {(examplesList.length > 0 ? examplesList : rule.examples).map((ex, idx) => {
+                          const pinyinKey = `pinyin:g-${rule.id}-${idx}`;
+                          const meaningKey = `meaning:g-${rule.id}-${idx}`;
+                          const maskPinyin = hidePinyin && !revealedKeys[pinyinKey];
+                          const maskMeaning = hideMeaning && !revealedKeys[meaningKey];
+                          const tag1x = `ebook-g-${rule.id}-${idx}-1x`;
+                          const tag075 = `ebook-g-${rule.id}-${idx}-075`;
+                          const chunks = 'chunks' in ex ? ex.chunks : [];
+
+                          return (
+                            <div
+                              key={`${rule.id}-ex-${idx}`}
+                              className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
+                            >
+                              <div className="space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0 space-y-1">
+                                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                                      Ví dụ {idx + 1}
+                                    </p>
+                                    <p className="font-hanzi text-base font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
+                                      {ex.hanzi}
+                                    </p>
+                                    <button
+                                      type="button"
+                                      onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
+                                      className={`block text-left text-xs font-semibold ${
+                                        maskPinyin
+                                          ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                          : 'text-[#B45309] dark:text-[#D4AF37]'
+                                      }`}
+                                    >
+                                      {maskPinyin ? 'Đã che Pinyin (chạm xem)' : ex.pinyin}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
+                                      className={`block text-left text-xs leading-relaxed ${
+                                        maskMeaning
+                                          ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                          : 'text-[var(--text-muted)]'
+                                      }`}
+                                    >
+                                      {maskMeaning ? 'Đã che nghĩa (chạm xem)' : ex.meaning}
+                                    </button>
+                                  </div>
+
+                                  <div className="no-print flex shrink-0 flex-col gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => speak(ex.hanzi, { tag: tag1x, rate: 1.0 })}
+                                      className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border border-[#D4AF37] bg-[#0F294A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
+                                    >
+                                      <SpeakerWaveIcon
+                                        active={ttsPlaying && activeTag === tag1x}
+                                        loading={ttsLoading && activeTag === tag1x}
+                                        className="h-3.5 w-3.5 text-[#D4AF37]"
+                                      />
+                                      <span>1.0x</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => speak(ex.hanzi, { tag: tag075, rate: 0.75 })}
+                                      className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border border-[#D4AF37]/70 bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-bold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
+                                    >
+                                      <Volume2 className="h-3.5 w-3.5 text-[#D4AF37]" />
+                                      <span>0.75x</span>
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {/* Phrase-by-phrase chunk breakdown */}
+                                {chunks.length > 0 && (
+                                  <div className="border-t border-[var(--border-hairline)] pt-2.5">
+                                    <p className="mb-1.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                                      Bóc tách từng cụm từ:
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {chunks.map((chunk, cIdx) => (
+                                        <div
+                                          key={`${rule.id}-ex-${idx}-ch-${cIdx}`}
+                                          className="rounded-lg border border-[#D4AF37]/35 bg-[#FAF8F5] px-2.5 py-1.5 dark:bg-[#1E222B]"
+                                        >
+                                          <p className="font-hanzi text-sm font-bold leading-tight text-[#0F294A] dark:text-[#FAF8F5]">
+                                            {chunk.hanzi}
+                                          </p>
+                                          {!maskPinyin && (
+                                            <p className="mt-0.5 text-[11px] font-semibold leading-tight text-[#B45309] dark:text-[#D4AF37]">
+                                              {chunk.pinyin}
+                                            </p>
+                                          )}
+                                          {!maskMeaning && (
+                                            <p className="mt-0.5 text-[11px] leading-tight text-[#0F766E] dark:text-[#5EEAD4]">
+                                              {chunk.meaning}
+                                            </p>
+                                          )}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
