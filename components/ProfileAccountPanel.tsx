@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -8,19 +8,30 @@ import {
   Camera,
   Check,
   Image as ImageIcon,
+  Laptop,
   Lock,
   LogOut,
   RefreshCw,
   Save,
   ShieldCheck,
+  Smartphone,
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
+import { DeviceLimitModal } from '@/components/DeviceLimitModal';
 import {
   formatPublicDisplayName,
   validateDisplayName,
 } from '@/lib/contentFilter';
+import {
+  MAX_DEVICES,
+  MAX_DEVICE_REMOVALS_30_DAYS,
+  formatDeviceLastActive,
+  getOrCreateClientDeviceInfo,
+  type DeviceSyncResponse,
+  type UserDeviceRecord,
+} from '@/lib/deviceTracking';
 import { ProfileCoverBackdrop } from '@/components/ProfileCoverBackdrop';
 import {
   PROFILE_COVER_PRESETS,
@@ -72,6 +83,14 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  // Registered devices card state
+  const [currentDeviceId, setCurrentDeviceId] = useState('');
+  const [devices, setDevices] = useState<UserDeviceRecord[]>([]);
+  const [removalsUsed, setRemovalsUsed] = useState(0);
+  const [deviceLimitReached, setDeviceLimitReached] = useState(false);
+  const [loadingDevices, setLoadingDevices] = useState(false);
+  const [deviceModalOpen, setDeviceModalOpen] = useState(false);
+
   const isAdmin = Boolean(
     user && isOfficialAdminEmail(user.email) && profile?.role === 'admin'
   );
@@ -81,6 +100,47 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
   const userMeta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const googlePictureUrl =
     sanitizeAvatarUrl(userMeta.picture) ?? sanitizeAvatarUrl(userMeta.photo_url) ?? null;
+
+  const syncProfileDevices = useCallback(async () => {
+    if (!user) return;
+    const info = getOrCreateClientDeviceInfo();
+    if (info.deviceId) {
+      setCurrentDeviceId(info.deviceId);
+    }
+
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+
+    setLoadingDevices(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token || !info.deviceId) return;
+
+      const res = await fetch('/api/devices/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          deviceId: info.deviceId,
+          deviceName: info.deviceName,
+        }),
+      });
+      if (!res.ok) return;
+      const payload = (await res.json()) as DeviceSyncResponse;
+      if (payload.ok) {
+        setDevices(payload.devices ?? []);
+        setRemovalsUsed(payload.removalsUsedLast30Days ?? 0);
+        setDeviceLimitReached(Boolean(payload.limitReached));
+      }
+    } catch {
+      // Ignore transient device sync errors
+    } finally {
+      setLoadingDevices(false);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -92,7 +152,8 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
     setConfirmDelete(false);
     setDeleteError(null);
     setFailedAvatar(false);
-  }, [user, profile?.full_name, profile?.cover_id]);
+    void syncProfileDevices();
+  }, [user, profile?.full_name, profile?.cover_id, syncProfileDevices]);
 
   if (!user) return null;
 
@@ -590,6 +651,78 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
         </div>
       </div>
 
+      {/* Logged-in Devices Card (X/5) */}
+      <div className="rounded-xl border border-[#D4AF37]/50 bg-[#FAF8F5] p-4 space-y-3 dark:bg-[#171A21]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4AF37]/50 bg-[#0F294A] text-[#D4AF37]">
+              <Smartphone className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-xs font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                Thiết bị đang đăng nhập (
+                {isAdmin ? 'Admin · Miễn giới hạn' : `${devices.length}/${MAX_DEVICES}`})
+              </h3>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {isAdmin
+                  ? 'Tài khoản Quản trị viên được miễn trừ giới hạn số lượng thiết bị.'
+                  : `Giới hạn tối đa ${MAX_DEVICES} thiết bị · Còn ${Math.max(
+                      0,
+                      MAX_DEVICE_REMOVALS_30_DAYS - removalsUsed
+                    )}/${MAX_DEVICE_REMOVALS_30_DAYS} lượt gỡ trong 30 ngày`}
+              </p>
+            </div>
+          </div>
+
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => setDeviceModalOpen(true)}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D4AF37] bg-[#0F294A] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
+            >
+              <Laptop className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Quản lý thiết bị</span>
+            </button>
+          )}
+        </div>
+
+        {!isAdmin && (
+          loadingDevices ? (
+            <p className="text-xs text-[var(--text-muted)]">Đang đồng bộ danh sách thiết bị...</p>
+          ) : devices.length === 0 ? (
+            <p className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-muted)]">
+              Thiết bị sẽ tự động được ghi nhận khi bạn truy cập Kho tài liệu hoặc Phòng luyện tập.
+            </p>
+          ) : (
+            <ul className="space-y-1.5">
+              {devices.map((dev) => {
+                const isHere = Boolean(currentDeviceId && dev.device_id === currentDeviceId);
+                return (
+                  <li
+                    key={dev.id || dev.device_id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-semibold text-[#0F294A] dark:text-[#FAF8F5] truncate">
+                        {dev.device_name}
+                      </span>
+                      {isHere && (
+                        <span className="rounded bg-[#F0FDFA] px-1.5 py-0.5 text-[10px] font-bold text-[#0F766E] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]">
+                          Máy này
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
+                      {formatDeviceLastActive(dev.last_active)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        )}
+      </div>
+
       {/* Footer Actions */}
       <div className="space-y-3 border-t border-[var(--border-hairline)] pt-5">
         {isAdmin && (
@@ -654,6 +787,20 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
           </div>
         )}
       </div>
+
+      <DeviceLimitModal
+        open={deviceModalOpen}
+        onClose={() => setDeviceModalOpen(false)}
+        devices={devices}
+        currentDeviceId={currentDeviceId}
+        removalsUsedLast30Days={removalsUsed}
+        limitReached={deviceLimitReached}
+        onDevicesUpdated={({ devices: nextDevices, removalsUsedLast30Days: nextUsed, allowed }) => {
+          setDevices(nextDevices);
+          setRemovalsUsed(nextUsed);
+          setDeviceLimitReached(!allowed);
+        }}
+      />
     </div>
   );
 }

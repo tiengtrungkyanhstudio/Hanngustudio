@@ -23,12 +23,19 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { DeviceLimitModal } from '@/components/DeviceLimitModal';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
+import {
+  MAX_DEVICES,
+  getOrCreateClientDeviceInfo,
+  type DeviceSyncResponse,
+  type UserDeviceRecord,
+} from '@/lib/deviceTracking';
 import {
   DEFAULT_HSK1_PRODUCT,
   HSK1_30_PRODUCT_SLUG,
@@ -112,6 +119,13 @@ export function Hsk1PremiumPracticeRoom() {
     signedUrl?: string;
   } | null>(null);
 
+  // 5-device limit state
+  const [currentDeviceId, setCurrentDeviceId] = useState('');
+  const [linkedDevices, setLinkedDevices] = useState<UserDeviceRecord[]>([]);
+  const [removalsUsed, setRemovalsUsed] = useState(0);
+  const [deviceLimitReached, setDeviceLimitReached] = useState(false);
+  const [deviceModalOpen, setDeviceModalOpen] = useState(false);
+
   // Active topic / set / practice state
   const [activeTopicId, setActiveTopicId] = useState<Hsk1TopicId>('vocab-pinyin');
   const [activeSetId, setActiveSetId] = useState<string>(HSK1_TOPICS[0].sets[0].id);
@@ -158,8 +172,16 @@ export function Hsk1PremiumPracticeRoom() {
 
   const checkAccess = useCallback(async () => {
     if (authLoading) return;
+    const devInfo = getOrCreateClientDeviceInfo();
+    if (devInfo.deviceId) {
+      setCurrentDeviceId(devInfo.deviceId);
+    }
+
     if (!user) {
       setIsOwned(false);
+      setLinkedDevices([]);
+      setRemovalsUsed(0);
+      setDeviceLimitReached(false);
       setCheckingAccess(false);
       return;
     }
@@ -180,20 +202,45 @@ export function Hsk1PremiumPracticeRoom() {
         return;
       }
 
-      const res = await fetch(
-        `/api/payment/access?productSlug=${encodeURIComponent(HSK1_30_PRODUCT_SLUG)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      if (!res.ok) {
+      const [accessRes, deviceRes] = await Promise.all([
+        fetch(
+          `/api/payment/access?productSlug=${encodeURIComponent(HSK1_30_PRODUCT_SLUG)}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        ),
+        devInfo.deviceId
+          ? fetch('/api/devices/sync', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                deviceId: devInfo.deviceId,
+                deviceName: devInfo.deviceName,
+              }),
+            })
+          : Promise.resolve(null),
+      ]);
+
+      if (accessRes.ok) {
+        const payload = (await accessRes.json()) as { ok?: boolean; owned?: boolean };
+        setIsOwned(Boolean(payload.ok && payload.owned));
+      } else {
         setIsOwned(false);
-        return;
       }
-      const payload = (await res.json()) as { ok?: boolean; owned?: boolean };
-      setIsOwned(Boolean(payload.ok && payload.owned));
+
+      if (deviceRes && deviceRes.ok) {
+        const devPayload = (await deviceRes.json()) as DeviceSyncResponse;
+        if (devPayload.ok) {
+          setLinkedDevices(devPayload.devices ?? []);
+          setRemovalsUsed(devPayload.removalsUsedLast30Days ?? 0);
+          setDeviceLimitReached(Boolean(devPayload.limitReached));
+        }
+      }
     } catch {
       setIsOwned(false);
     } finally {
@@ -418,6 +465,11 @@ export function Hsk1PremiumPracticeRoom() {
       return;
     }
 
+    if (deviceLimitReached) {
+      setDeviceModalOpen(true);
+      return;
+    }
+
     const supabase = getBrowserSupabaseClient();
     if (!supabase) return;
     const { data: sessionData } = await supabase.auth.getSession();
@@ -427,14 +479,20 @@ export function Hsk1PremiumPracticeRoom() {
       return;
     }
 
+    const devInfo = getOrCreateClientDeviceInfo();
+    const activeDevId = currentDeviceId || devInfo.deviceId;
+
     setDownloadingPdf(true);
     setDownloadNotice(null);
     try {
       const res = await fetch(
-        `/api/materials/download?productSlug=${encodeURIComponent(product.slug)}`,
+        `/api/materials/download?productSlug=${encodeURIComponent(
+          product.slug
+        )}&deviceId=${encodeURIComponent(activeDevId)}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
+            'x-device-id': activeDevId,
           },
         }
       );
@@ -442,9 +500,14 @@ export function Hsk1PremiumPracticeRoom() {
         ok?: boolean;
         signedUrl?: string;
         expiresIn?: number;
+        deviceBlocked?: boolean;
         error?: string;
       };
       if (!res.ok || !payload.ok || !payload.signedUrl) {
+        if (payload.deviceBlocked) {
+          setDeviceModalOpen(true);
+          void checkAccess();
+        }
         setDownloadNotice({
           type: 'info',
           text:
@@ -475,7 +538,7 @@ export function Hsk1PremiumPracticeRoom() {
     } finally {
       setDownloadingPdf(false);
     }
-  }, [product.slug, user]);
+  }, [checkAccess, currentDeviceId, deviceLimitReached, product.slug, user]);
 
   const handleToggleTile = (questionId: string, tileIndex: number) => {
     if (submitted) return;
@@ -672,6 +735,82 @@ export function Hsk1PremiumPracticeRoom() {
           }}
           onDownloadPdf={() => {
             void handleDownloadProtectedPdf();
+          }}
+        />
+      </div>
+    );
+  }
+
+  // Device limit lockout gate (when user owns package but already reached MAX_DEVICES = 5)
+  if (isOwned && deviceLimitReached) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/tai-lieu"
+            className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#0F294A] hover:text-[#B45309] dark:text-[#D4AF37]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Quay lại Kho tài liệu</span>
+          </Link>
+        </div>
+
+        <section className="overflow-hidden rounded-2xl border border-[#D4AF37]/75 bg-[var(--bg-surface)] shadow-sm">
+          <div className="bg-[#0F294A] px-6 py-6 text-[#FAF8F5] sm:px-8">
+            <div className="inline-flex items-center gap-2 rounded-lg border border-[#D4AF37]/60 bg-white/10 px-3 py-1 text-xs font-semibold text-[#D4AF37]">
+              <Lock className="h-3.5 w-3.5" />
+              <span>Giới hạn bảo vệ tài khoản ({linkedDevices.length}/{MAX_DEVICES} thiết bị)</span>
+            </div>
+
+            <h1 className="font-display mt-3 text-2xl font-bold leading-snug text-white">
+              Tạm khóa quyền truy cập trên thiết bị mới
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-[#FAF8F5]/85">
+              Tài khoản của bạn đã đạt giới hạn tối đa {MAX_DEVICES} thiết bị đăng nhập. Vui lòng gỡ bớt thiết bị cũ để tiếp tục học trên thiết bị này.
+            </p>
+          </div>
+
+          <div className="space-y-4 p-6 sm:p-8">
+            <div className="rounded-xl border border-[#B45309]/45 bg-[#FFFBEB] p-4 text-xs leading-relaxed text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]">
+              <p className="font-semibold">
+                Cả Phòng Luyện Tập HSK 1 (3.0) và chức năng tải file Cẩm nang PDF đều được tạm khóa trên trình duyệt này cho tới khi bạn gỡ ít nhất 1 thiết bị cũ trong danh sách {MAX_DEVICES} thiết bị.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-[var(--text-muted)]">
+                Số thiết bị đã liên kết:{' '}
+                <strong className="font-mono-tabular text-[#0F294A] dark:text-[#D4AF37]">
+                  {linkedDevices.length}/{MAX_DEVICES}
+                </strong>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setDeviceModalOpen(true)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2 text-xs font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
+              >
+                <Unlock className="h-4 w-4 text-[#D4AF37]" />
+                <span>Mở Quản lý &amp; Gỡ thiết bị cũ</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <DeviceLimitModal
+          open={deviceModalOpen}
+          onClose={() => setDeviceModalOpen(false)}
+          devices={linkedDevices}
+          currentDeviceId={currentDeviceId}
+          removalsUsedLast30Days={removalsUsed}
+          limitReached={deviceLimitReached}
+          onDevicesUpdated={({ devices: nextDevices, removalsUsedLast30Days: nextUsed, allowed }) => {
+            setLinkedDevices(nextDevices);
+            setRemovalsUsed(nextUsed);
+            setDeviceLimitReached(!allowed);
+            if (allowed) {
+              setDeviceModalOpen(false);
+            }
           }}
         />
       </div>
@@ -1224,6 +1363,20 @@ export function Hsk1PremiumPracticeRoom() {
           </button>
         </div>
       )}
+
+      <DeviceLimitModal
+        open={deviceModalOpen}
+        onClose={() => setDeviceModalOpen(false)}
+        devices={linkedDevices}
+        currentDeviceId={currentDeviceId}
+        removalsUsedLast30Days={removalsUsed}
+        limitReached={deviceLimitReached}
+        onDevicesUpdated={({ devices: nextDevices, removalsUsedLast30Days: nextUsed, allowed }) => {
+          setLinkedDevices(nextDevices);
+          setRemovalsUsed(nextUsed);
+          setDeviceLimitReached(!allowed);
+        }}
+      />
     </div>
   );
 }

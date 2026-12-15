@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Lock, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
+import { AdminDevicesSection } from '@/components/AdminDevicesSection';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 
 interface MemberRow {
@@ -246,6 +247,10 @@ export function AdminMembersPanel() {
           </div>
         </details>
       </section>
+
+      <div className="rounded-2xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] px-6 pb-6">
+        <AdminDevicesSection />
+      </div>
     </div>
   );
 }

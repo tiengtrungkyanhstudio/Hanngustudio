@@ -318,4 +318,74 @@ CREATE POLICY "Admins manage premium-materials"
   WITH CHECK (
     bucket_id = 'premium-materials'
     AND lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );
+
+-- 4. Bảng quản lý tối đa 5 thiết bị / tài khoản (user_devices)
+CREATE TABLE IF NOT EXISTS public.user_devices (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_email text NOT NULL DEFAULT '',
+  device_id text NOT NULL,
+  device_name text NOT NULL DEFAULT 'Trình duyệt Web',
+  last_active timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, device_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_devices_user_active ON public.user_devices (user_id, last_active DESC);
+
+ALTER TABLE public.user_devices ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users and Admins can view user_devices" ON public.user_devices;
+CREATE POLICY "Users and Admins can view user_devices"
+  ON public.user_devices FOR SELECT
+  USING (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );
+
+DROP POLICY IF EXISTS "Users can manage own devices or Admin" ON public.user_devices;
+CREATE POLICY "Users can manage own devices or Admin"
+  ON public.user_devices FOR ALL
+  USING (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  )
+  WITH CHECK (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );
+
+-- 5. Nhật ký gỡ thiết bị chống xoay vòng (tối đa 2 lần / 30 ngày)
+CREATE TABLE IF NOT EXISTS public.device_removal_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  removed_device_id text NOT NULL,
+  removed_device_name text NOT NULL DEFAULT '',
+  removed_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_device_removal_logs_user_date ON public.device_removal_logs (user_id, removed_at DESC);
+
+ALTER TABLE public.device_removal_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users and Admins can view device_removal_logs" ON public.device_removal_logs;
+CREATE POLICY "Users and Admins can view device_removal_logs"
+  ON public.device_removal_logs FOR SELECT
+  USING (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );
+
+DROP POLICY IF EXISTS "Users can insert own removal logs or Admin" ON public.device_removal_logs;
+CREATE POLICY "Users can insert own removal logs or Admin"
+  ON public.device_removal_logs FOR ALL
+  USING (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  )
+  WITH CHECK (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
   );`;
+

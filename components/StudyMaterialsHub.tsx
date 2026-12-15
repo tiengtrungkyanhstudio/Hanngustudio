@@ -19,9 +19,16 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
+import { DeviceLimitModal } from '@/components/DeviceLimitModal';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
 import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
+import {
+  MAX_DEVICES,
+  getOrCreateClientDeviceInfo,
+  type DeviceSyncResponse,
+  type UserDeviceRecord,
+} from '@/lib/deviceTracking';
 import {
   DEFAULT_HSK1_PRODUCT,
   HSK1_30_PRODUCT_SLUG,
@@ -110,6 +117,13 @@ export function StudyMaterialsHub() {
     text: string;
     signedUrl?: string;
   } | null>(null);
+
+  // 5-device limit tracking
+  const [currentDeviceId, setCurrentDeviceId] = useState('');
+  const [linkedDevices, setLinkedDevices] = useState<UserDeviceRecord[]>([]);
+  const [removalsUsed, setRemovalsUsed] = useState(0);
+  const [deviceLimitReached, setDeviceLimitReached] = useState(false);
+  const [deviceModalOpen, setDeviceModalOpen] = useState(false);
 
   const openCheckoutAfterLoginRef = useRef(false);
 
@@ -211,6 +225,50 @@ export function StudyMaterialsHub() {
     }
   }, [featuredProduct.slug, user]);
 
+  const syncCurrentDevice = useCallback(async () => {
+    const info = getOrCreateClientDeviceInfo();
+    if (info.deviceId) {
+      setCurrentDeviceId(info.deviceId);
+    }
+
+    if (!user) {
+      setLinkedDevices([]);
+      setRemovalsUsed(0);
+      setDeviceLimitReached(false);
+      return;
+    }
+
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token || !info.deviceId) return;
+
+      const res = await fetch('/api/devices/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          deviceId: info.deviceId,
+          deviceName: info.deviceName,
+        }),
+      });
+      if (!res.ok) return;
+      const payload = (await res.json()) as DeviceSyncResponse;
+      if (payload.ok) {
+        setLinkedDevices(payload.devices ?? []);
+        setRemovalsUsed(payload.removalsUsedLast30Days ?? 0);
+        setDeviceLimitReached(Boolean(payload.limitReached));
+      }
+    } catch {
+      // Ignore transient device sync failure
+    }
+  }, [user]);
+
   useEffect(() => {
     void loadMaterials();
     void loadFeaturedProduct();
@@ -218,7 +276,8 @@ export function StudyMaterialsHub() {
 
   useEffect(() => {
     void checkOwnership();
-  }, [checkOwnership]);
+    void syncCurrentDevice();
+  }, [checkOwnership, syncCurrentDevice]);
 
   useEffect(() => {
     if (user && openCheckoutAfterLoginRef.current) {
@@ -246,6 +305,11 @@ export function StudyMaterialsHub() {
       return;
     }
 
+    if (deviceLimitReached) {
+      setDeviceModalOpen(true);
+      return;
+    }
+
     const supabase = getBrowserSupabaseClient();
     if (!supabase) return;
     const { data: sessionData } = await supabase.auth.getSession();
@@ -255,14 +319,20 @@ export function StudyMaterialsHub() {
       return;
     }
 
+    const devInfo = getOrCreateClientDeviceInfo();
+    const activeDevId = currentDeviceId || devInfo.deviceId;
+
     setDownloadingPdf(true);
     setDownloadNotice(null);
     try {
       const res = await fetch(
-        `/api/materials/download?productSlug=${encodeURIComponent(featuredProduct.slug)}`,
+        `/api/materials/download?productSlug=${encodeURIComponent(
+          featuredProduct.slug
+        )}&deviceId=${encodeURIComponent(activeDevId)}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
+            'x-device-id': activeDevId,
           },
         }
       );
@@ -270,10 +340,16 @@ export function StudyMaterialsHub() {
         ok?: boolean;
         signedUrl?: string;
         expiresIn?: number;
+        deviceBlocked?: boolean;
+        limitReached?: boolean;
         error?: string;
       };
 
       if (!res.ok || !payload.ok || !payload.signedUrl) {
+        if (payload.deviceBlocked) {
+          await syncCurrentDevice();
+          setDeviceModalOpen(true);
+        }
         setDownloadNotice({
           type: 'info',
           text:
@@ -305,7 +381,7 @@ export function StudyMaterialsHub() {
     } finally {
       setDownloadingPdf(false);
     }
-  }, [featuredProduct.slug, user]);
+  }, [currentDeviceId, deviceLimitReached, featuredProduct.slug, syncCurrentDevice, user]);
 
   const filteredMaterials = useMemo(() => {
     return materials.filter((item) => {
@@ -485,6 +561,24 @@ export function StudyMaterialsHub() {
               </div>
             )}
 
+            {isOwned && deviceLimitReached && (
+              <div
+                role="alert"
+                className="flex flex-col gap-2.5 rounded-xl border border-[#B45309]/55 bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D] sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p className="font-medium">
+                  Tài khoản đã đạt giới hạn tối đa {MAX_DEVICES} thiết bị đăng nhập. Vui lòng gỡ bớt thiết bị cũ để tải PDF và vào Phòng Luyện Tập.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDeviceModalOpen(true)}
+                  className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg border border-[#B45309] bg-[#0F294A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer"
+                >
+                  Gỡ thiết bị cũ ({linkedDevices.length}/{MAX_DEVICES})
+                </button>
+              </div>
+            )}
+
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
@@ -497,29 +591,40 @@ export function StudyMaterialsHub() {
               </button>
 
               {isOwned ? (
-                <>
+                deviceLimitReached ? (
                   <button
                     type="button"
-                    disabled={downloadingPdf}
-                    onClick={() => void handleDownloadProtectedPdf()}
-                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] disabled:opacity-60 whitespace-nowrap cursor-pointer sm:text-sm"
+                    onClick={() => setDeviceModalOpen(true)}
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#B45309] bg-[#FFFBEB] px-5 py-2.5 text-xs font-bold text-[#92400E] transition-colors hover:bg-[#FEF3C7] dark:bg-[#2A2212] dark:text-[#FCD34D] whitespace-nowrap cursor-pointer sm:text-sm"
                   >
-                    {downloadingPdf ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
-                    ) : (
-                      <Download className="h-4 w-4 text-[#D4AF37]" />
-                    )}
-                    <span>{downloadingPdf ? 'Đang tạo link 60s...' : 'Tải Cẩm nang PDF'}</span>
+                    <Lock className="h-4 w-4" />
+                    <span>Đã đủ 5 thiết bị · Quản lý để mở khóa</span>
                   </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={downloadingPdf}
+                      onClick={() => void handleDownloadProtectedPdf()}
+                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] disabled:opacity-60 whitespace-nowrap cursor-pointer sm:text-sm"
+                    >
+                      {downloadingPdf ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
+                      ) : (
+                        <Download className="h-4 w-4 text-[#D4AF37]" />
+                      )}
+                      <span>{downloadingPdf ? 'Đang tạo link 60s...' : 'Tải Cẩm nang PDF'}</span>
+                    </button>
 
-                  <Link
-                    href={featuredProduct.practice_route}
-                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap sm:text-sm"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    <span>Vào Phòng Luyện Tập HSK 1 (3.0)</span>
-                  </Link>
-                </>
+                    <Link
+                      href={featuredProduct.practice_route}
+                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap sm:text-sm"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                      <span>Vào Phòng Luyện Tập HSK 1 (3.0)</span>
+                    </Link>
+                  </>
+                )
               ) : (
                 <button
                   type="button"
@@ -819,6 +924,20 @@ export function StudyMaterialsHub() {
         title="Đăng nhập để mở khóa & thanh toán"
         subtitle="Bảo mật quyền sở hữu tài liệu vĩnh viễn theo tài khoản"
         description="Vui lòng đăng nhập nhanh bằng Gmail hoặc tài khoản Hán Ngữ Studio để xác nhận quyền sở hữu gói tài liệu HSK 1 (3.0) và tải xuống giáo trình."
+      />
+
+      <DeviceLimitModal
+        open={deviceModalOpen}
+        onClose={() => setDeviceModalOpen(false)}
+        devices={linkedDevices}
+        currentDeviceId={currentDeviceId}
+        removalsUsedLast30Days={removalsUsed}
+        limitReached={deviceLimitReached}
+        onDevicesUpdated={({ devices: nextDevices, removalsUsedLast30Days: nextUsed, allowed }) => {
+          setLinkedDevices(nextDevices);
+          setRemovalsUsed(nextUsed);
+          setDeviceLimitReached(!allowed);
+        }}
       />
     </main>
   );

@@ -12,6 +12,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
+import { AdminDevicesSection } from '@/components/AdminDevicesSection';
 import {
   DEFAULT_HSK1_PRODUCT,
   formatVndCurrency,
@@ -566,6 +567,8 @@ export function AdminDigitalCommercePanel({
           </div>
         )}
       </div>
+
+      <AdminDevicesSection />
     </section>
   );
 }

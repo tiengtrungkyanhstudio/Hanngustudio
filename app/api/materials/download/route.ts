@@ -5,6 +5,7 @@ import {
   PREMIUM_MATERIALS_BUCKET,
   sanitizeStoragePath,
 } from '@/lib/digitalProducts';
+import { MAX_DEVICES, sanitizeDeviceId } from '@/lib/deviceTracking';
 import {
   authenticateBearerUser,
   isMissingTableError,
@@ -23,6 +24,58 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const productSlug = searchParams.get('productSlug')?.trim() || HSK1_30_PRODUCT_SLUG;
+  const deviceId = sanitizeDeviceId(
+    searchParams.get('deviceId') ?? request.headers.get('x-device-id')
+  );
+
+  // 0. Verify registered device_id for non-Admin users (max 5 devices per account)
+  if (!auth.isAdmin) {
+    if (!deviceId) {
+      return NextResponse.json(
+        {
+          ok: false,
+          deviceBlocked: true,
+          error: 'Thiếu mã định danh thiết bị hợp lệ. Vui lòng tải lại trang và thử lại.',
+        },
+        { status: 403 }
+      );
+    }
+
+    const { data: userDeviceRows, error: devErr } = await auth.dbClient
+      .from('user_devices')
+      .select('device_id')
+      .eq('user_id', auth.user.id);
+
+    if (devErr) {
+      if (!isMissingTableError(devErr)) {
+        return NextResponse.json({ ok: false, error: devErr.message }, { status: 500 });
+      }
+    } else {
+      const devices = userDeviceRows ?? [];
+      const isRegistered = devices.some((d) => d.device_id === deviceId);
+      if (!isRegistered) {
+        const limitReached = devices.length >= MAX_DEVICES;
+        return NextResponse.json(
+          {
+            ok: false,
+            deviceBlocked: true,
+            limitReached,
+            error: limitReached
+              ? 'Tài khoản đã đạt giới hạn tối đa 5 thiết bị. Vui lòng gỡ bớt thiết bị cũ trước khi tải PDF.'
+              : 'Thiết bị hiện tại chưa được xác thực trong danh sách thiết bị hợp lệ. Vui lòng làm mới trang để đăng ký thiết bị.',
+          },
+          { status: 403 }
+        );
+      }
+
+      // Refresh last_active heartbeat
+      await auth.dbClient
+        .from('user_devices')
+        .update({ last_active: new Date().toISOString() })
+        .eq('user_id', auth.user.id)
+        .eq('device_id', deviceId);
+    }
+  }
 
   // 1. Verify paid order for this user and product
   const { data: paidOrder, error: orderErr } = await auth.dbClient
