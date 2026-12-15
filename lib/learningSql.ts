@@ -590,4 +590,110 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.redeem_activation_code(text) TO authenticated, anon;`;
 
+export const VIP_THEMES_AND_ANALYTICS_SQL = `-- 1. Bảng Hình Nền Độc Quyền (VIP Themes) do Admin quản lý
+CREATE TABLE IF NOT EXISTS public.vip_backgrounds (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  image_url text NOT NULL,
+  storage_path text NOT NULL DEFAULT '',
+  text_contrast text NOT NULL DEFAULT 'light' CHECK (text_contrast IN ('light', 'dark')),
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_vip_backgrounds_active_created
+  ON public.vip_backgrounds (is_active, created_at DESC);
+
+ALTER TABLE public.vip_backgrounds ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can read active vip_backgrounds" ON public.vip_backgrounds;
+CREATE POLICY "Public can read active vip_backgrounds"
+  ON public.vip_backgrounds FOR SELECT
+  USING (
+    is_active = true
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+DROP POLICY IF EXISTS "Admins can manage vip_backgrounds" ON public.vip_backgrounds;
+CREATE POLICY "Admins can manage vip_backgrounds"
+  ON public.vip_backgrounds FOR ALL
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+-- 2. Public Storage Bucket 'site-backgrounds' cho Hình Nền VIP
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('site-backgrounds', 'site-backgrounds', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "Public can view site-backgrounds" ON storage.objects;
+CREATE POLICY "Public can view site-backgrounds"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'site-backgrounds');
+
+DROP POLICY IF EXISTS "Admins manage site-backgrounds" ON storage.objects;
+CREATE POLICY "Admins manage site-backgrounds"
+  ON storage.objects FOR ALL
+  USING (
+    bucket_id = 'site-backgrounds'
+    AND lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  )
+  WITH CHECK (
+    bucket_id = 'site-backgrounds'
+    AND lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );
+
+-- 3. Bảng Lộ Trình Cá Nhân Hóa & Sổ Tay Lỗi Sai HSK 1 (3.0)
+CREATE TABLE IF NOT EXISTS public.user_learning_analytics (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid UNIQUE NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  skill_stats jsonb NOT NULL DEFAULT '{
+    "vocab-pinyin": {"correct": 0, "total": 0},
+    "listening": {"correct": 0, "total": 0},
+    "grammar-builder": {"correct": 0, "total": 0},
+    "mock-exams": {"correct": 0, "total": 0}
+  }'::jsonb,
+  wrong_question_ids text[] NOT NULL DEFAULT '{}'::text[],
+  last_ai_feedback text NOT NULL DEFAULT '',
+  last_ai_feedback_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.user_learning_analytics ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own learning analytics" ON public.user_learning_analytics;
+CREATE POLICY "Users can view own learning analytics"
+  ON public.user_learning_analytics FOR SELECT
+  USING (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );
+
+DROP POLICY IF EXISTS "Users can insert own learning analytics" ON public.user_learning_analytics;
+CREATE POLICY "Users can insert own learning analytics"
+  ON public.user_learning_analytics FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update own learning analytics" ON public.user_learning_analytics;
+CREATE POLICY "Users can update own learning analytics"
+  ON public.user_learning_analytics FOR UPDATE
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);`;
+
+
 

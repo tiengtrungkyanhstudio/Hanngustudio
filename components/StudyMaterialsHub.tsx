@@ -24,6 +24,7 @@ import {
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { AdminActivationCodesPanel } from '@/components/AdminActivationCodesPanel';
 import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
+import { AdminVipBackgroundsPanel } from '@/components/AdminVipBackgroundsPanel';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
@@ -942,6 +943,18 @@ export function StudyMaterialsHub() {
                     <strong>Giải thích đáp án chi tiết từng câu</strong> &amp; lưu lịch sử tiến độ học tập cá nhân trọn đời.
                   </span>
                 </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
+                  <span>
+                    <strong>Lộ trình cá nhân hóa, Sổ tay lỗi sai &amp; Gia sư AI nhận xét đề thi:</strong> Tự chẩn đoán điểm mạnh/yếu, gom câu từng làm sai để ôn lại và nhận đánh giá riêng sau khi nộp đề thi thử.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
+                  <span>
+                    <strong>Mở khóa bộ Hình nền giao diện VIP độc quyền:</strong> Tùy biến không gian học tập kính mờ thanh tao trên toàn trang web.
+                  </span>
+                </li>
               </ul>
             </div>
 
@@ -1231,6 +1244,9 @@ export function StudyMaterialsHub() {
           })}
         </div>
       )}
+
+      {/* Admin VIP Exclusive Backgrounds Manager directly on /tai-lieu (Admin only) */}
+      <AdminVipBackgroundsPanel />
 
       {/* Admin Activation & Group Study Codes Management Panel directly on /tai-lieu (Admin only) */}
       <AdminActivationCodesPanel />

@@ -14,6 +14,7 @@ import {
   Layers,
   Loader2,
   Lock,
+  NotebookPen,
   Puzzle,
   RotateCcw,
   Sparkles,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
+import { Hsk1AnalyticsRoadmapPanel } from '@/components/Hsk1AnalyticsRoadmapPanel';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
@@ -49,6 +51,11 @@ import {
   type Hsk1PracticeSet,
   type Hsk1TopicId,
 } from '@/lib/hsk1PremiumData';
+import {
+  HSK1_QUESTION_LOOKUP,
+  buildEmptySkillStats,
+  type UserLearningAnalyticsRecord,
+} from '@/lib/hsk1Analytics';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
@@ -128,8 +135,26 @@ export function Hsk1PremiumPracticeRoom() {
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [historySaved, setHistorySaved] = useState(false);
 
+  // Personalized Roadmap, Wrong-Answer Notebook & AI Mock Exam Feedback
+  const [analytics, setAnalytics] = useState<UserLearningAnalyticsRecord>({
+    skill_stats: buildEmptySkillStats(),
+    wrong_question_ids: [],
+    last_ai_feedback: '',
+    last_ai_feedback_at: null,
+    updated_at: null,
+  });
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsMissingTable, setAnalyticsMissingTable] = useState(false);
+  const [isWrongReviewMode, setIsWrongReviewMode] = useState(false);
+  const [wrongReviewQuestions, setWrongReviewQuestions] = useState<Hsk1DrillQuestion[]>([]);
+  const [aiTutorFeedback, setAiTutorFeedback] = useState<string>('');
+  const [aiTutorLoading, setAiTutorLoading] = useState(false);
+  const [aiTutorError, setAiTutorError] = useState<string | null>(null);
+
   const timerRef = useRef<number | null>(null);
   const hasSavedAttemptRef = useRef(false);
+  const hasSyncedAnalyticsRef = useRef(false);
+  const hasRequestedAiFeedbackRef = useRef(false);
 
   useEffect(() => {
     warmUpMandarinVoices();
@@ -248,6 +273,44 @@ export function Hsk1PremiumPracticeRoom() {
     void checkAccess();
   }, [checkAccess]);
 
+  const loadAnalytics = useCallback(async () => {
+    if (!user || (!isOwned && !isAdmin)) return;
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+
+    setAnalyticsLoading(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token) return;
+
+      const res = await fetch('/api/hsk1/analytics', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        missingTable?: boolean;
+        analytics?: UserLearningAnalyticsRecord;
+      };
+      if (payload.ok && payload.analytics) {
+        setAnalytics(payload.analytics);
+        setAnalyticsMissingTable(Boolean(payload.missingTable));
+      }
+    } catch {
+      // Ignore transient analytics fetch error
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, [isAdmin, isOwned, user]);
+
+  useEffect(() => {
+    void loadAnalytics();
+  }, [loadAnalytics]);
+
   useEffect(() => {
     if (user && openCheckoutAfterLoginRef.current) {
       openCheckoutAfterLoginRef.current = false;
@@ -263,10 +326,19 @@ export function Hsk1PremiumPracticeRoom() {
     [activeTopicId]
   );
 
-  const activeSet: Hsk1PracticeSet = useMemo(
-    () => activeTopic.sets.find((s) => s.id === activeSetId) ?? activeTopic.sets[0],
-    [activeTopic, activeSetId]
-  );
+  const activeSet: Hsk1PracticeSet = useMemo(() => {
+    if (isWrongReviewMode && wrongReviewQuestions.length > 0) {
+      return {
+        id: 'wrong-review-notebook',
+        title: `Sổ Tay Lỗi Sai (${wrongReviewQuestions.length} câu từng làm sai)`,
+        subtitle:
+          'Làm đúng lại câu hỏi bất kỳ để tự động gạch bỏ câu đó khỏi Sổ tay lỗi sai của bạn.',
+        estimatedMinutes: Math.max(3, Math.ceil(wrongReviewQuestions.length * 1.2)),
+        questions: wrongReviewQuestions,
+      };
+    }
+    return activeTopic.sets.find((s) => s.id === activeSetId) ?? activeTopic.sets[0];
+  }, [activeTopic, activeSetId, isWrongReviewMode, wrongReviewQuestions]);
 
   // Prepared tile banks per sentence_order question
   const shuffledTileMap = useMemo(() => {
@@ -290,7 +362,12 @@ export function Hsk1PremiumPracticeRoom() {
       setTileSelections({});
       setSubmitted(false);
       setHistorySaved(false);
+      setAiTutorFeedback('');
+      setAiTutorError(null);
+      setAiTutorLoading(false);
       hasSavedAttemptRef.current = false;
+      hasSyncedAnalyticsRef.current = false;
+      hasRequestedAiFeedbackRef.current = false;
       setAttemptSeed((s) => s + 1);
       setRemainingSeconds(
         typeof nextSet.timeLimitSeconds === 'number' && nextSet.timeLimitSeconds > 0
@@ -305,6 +382,7 @@ export function Hsk1PremiumPracticeRoom() {
     (topicId: Hsk1TopicId) => {
       const targetTopic = HSK1_TOPICS.find((t) => t.id === topicId) ?? HSK1_TOPICS[0];
       const firstSet = targetTopic.sets[0];
+      setIsWrongReviewMode(false);
       setActiveTopicId(targetTopic.id);
       setActiveSetId(firstSet.id);
       resetSetState(firstSet);
@@ -314,11 +392,38 @@ export function Hsk1PremiumPracticeRoom() {
 
   const handleSelectSet = useCallback(
     (setObj: Hsk1PracticeSet) => {
+      setIsWrongReviewMode(false);
       setActiveSetId(setObj.id);
       resetSetState(setObj);
     },
     [resetSetState]
   );
+
+  const handleStartWrongReview = useCallback(() => {
+    const resolvedQuestions = analytics.wrong_question_ids
+      .map((qId) => HSK1_QUESTION_LOOKUP[qId]?.question)
+      .filter((q): q is Hsk1DrillQuestion => Boolean(q));
+
+    if (resolvedQuestions.length === 0) return;
+
+    setWrongReviewQuestions(resolvedQuestions);
+    setIsWrongReviewMode(true);
+    resetSetState({
+      id: 'wrong-review-notebook',
+      title: 'Sổ Tay Lỗi Sai',
+      subtitle: '',
+      estimatedMinutes: 5,
+      questions: resolvedQuestions,
+    });
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 320, behavior: 'smooth' });
+    }
+  }, [analytics.wrong_question_ids, resetSetState]);
+
+  const handleExitWrongReview = useCallback(() => {
+    setIsWrongReviewMode(false);
+    resetSetState(activeSet);
+  }, [activeSet, resetSetState]);
 
   // Sync timer when set changes initially or when unlocked
   useEffect(() => {
@@ -408,39 +513,173 @@ export function Hsk1PremiumPracticeRoom() {
     return { answered, correct, total, percent, passed };
   }, [activeSet.questions, getUserAnswerString, isQuestionCorrect]);
 
-  // Persist completed practice/mock exam result into Supabase user_study_history
+  // Persist completed practice/mock exam result into Supabase user_study_history, user_learning_analytics & Mock-Exam AI Tutor Feedback
   useEffect(() => {
-    if (!submitted || !isOwned || !user || hasSavedAttemptRef.current || summary.total === 0) {
+    if (!submitted || (!isOwned && !isAdmin) || !user || summary.total === 0) {
       return;
     }
 
     const supabase = getBrowserSupabaseClient();
     if (!supabase) return;
 
-    hasSavedAttemptRef.current = true;
-    void (async () => {
-      try {
-        const { error } = await supabase.from('user_study_history').insert({
-          user_id: user.id,
-          activity_type: 'hsk_mock',
-          level_or_topic: `HSK 1 (3.0) · ${activeSet.title}`,
-          score: summary.correct,
-          total_score: summary.total,
-          details: {
-            correctCount: summary.correct,
-            totalQuestions: summary.total,
-            passed: summary.passed,
-            percent: summary.percent,
-          },
-        });
-        if (!error) {
-          setHistorySaved(true);
+    if (!hasSavedAttemptRef.current) {
+      hasSavedAttemptRef.current = true;
+      void (async () => {
+        try {
+          const { error } = await supabase.from('user_study_history').insert({
+            user_id: user.id,
+            activity_type: 'hsk_mock',
+            level_or_topic: `HSK 1 (3.0) · ${activeSet.title}`,
+            score: summary.correct,
+            total_score: summary.total,
+            details: {
+              correctCount: summary.correct,
+              totalQuestions: summary.total,
+              passed: summary.passed,
+              percent: summary.percent,
+            },
+          });
+          if (!error) {
+            setHistorySaved(true);
+          }
+        } catch {
+          // Ignore transient history insert error
         }
-      } catch {
-        // Ignore transient history insert error
+      })();
+    }
+
+    if (!hasSyncedAnalyticsRef.current) {
+      hasSyncedAnalyticsRef.current = true;
+      const wrongIdsToAdd: string[] = [];
+      const fixedIdsToRemove: string[] = [];
+      const wrongItemsForAi: Array<{
+        prompt: string;
+        correctAnswer: string;
+        userAnswer: string;
+      }> = [];
+
+      for (const q of activeSet.questions) {
+        const right = isQuestionCorrect(q);
+        if (right) {
+          fixedIdsToRemove.push(q.id);
+        } else {
+          wrongIdsToAdd.push(q.id);
+          wrongItemsForAi.push({
+            prompt: q.prompt,
+            correctAnswer: q.correctAnswer,
+            userAnswer: getUserAnswerString(q),
+          });
+        }
       }
-    })();
-  }, [activeSet.title, isOwned, submitted, summary, user]);
+
+      void (async () => {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData?.session?.access_token;
+          if (!token) return;
+
+          const analyticsRes = await fetch('/api/hsk1/analytics', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              topicId: isWrongReviewMode ? undefined : activeTopicId,
+              correctCount: summary.correct,
+              totalCount: summary.total,
+              wrongIdsToAdd,
+              fixedIdsToRemove,
+            }),
+          });
+
+          let latestStats = analytics.skill_stats;
+          if (analyticsRes.ok) {
+            const payload = (await analyticsRes.json()) as {
+              ok?: boolean;
+              analytics?: UserLearningAnalyticsRecord;
+            };
+            if (payload.ok && payload.analytics) {
+              setAnalytics(payload.analytics);
+              latestStats = payload.analytics.skill_stats;
+            }
+          } else {
+            const payload = (await analyticsRes.json().catch(() => ({}))) as {
+              missingTable?: boolean;
+            };
+            if (payload.missingTable) {
+              setAnalyticsMissingTable(true);
+            }
+          }
+
+          // Exclusively generate AI Tutor Feedback after submitting Chuyên đề 4 (Đề thi thử tổng hợp)
+          if (
+            !isWrongReviewMode &&
+            activeTopicId === 'mock-exams' &&
+            !hasRequestedAiFeedbackRef.current
+          ) {
+            hasRequestedAiFeedbackRef.current = true;
+            setAiTutorLoading(true);
+            setAiTutorError(null);
+            try {
+              const aiRes = await fetch('/api/hsk1/ai-feedback', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                  examTitle: activeSet.title,
+                  score: summary.correct,
+                  totalQuestions: summary.total,
+                  percent: summary.percent,
+                  wrongItems: wrongItemsForAi,
+                  skillStats: latestStats,
+                }),
+              });
+              const aiPayload = (await aiRes.json()) as {
+                ok?: boolean;
+                feedback?: string;
+                generatedAt?: string;
+                error?: string;
+              };
+              if (aiRes.ok && aiPayload.ok && aiPayload.feedback) {
+                setAiTutorFeedback(aiPayload.feedback);
+                setAnalytics((prev) => ({
+                  ...prev,
+                  last_ai_feedback: aiPayload.feedback!,
+                  last_ai_feedback_at: aiPayload.generatedAt ?? new Date().toISOString(),
+                }));
+              } else {
+                setAiTutorError(
+                  aiPayload.error ?? 'Gia sư AI tạm bận, bạn vẫn có thể xem đáp án chi tiết bên dưới.'
+                );
+              }
+            } catch {
+              setAiTutorError('Không thể kết nối Gia sư AI lúc này.');
+            } finally {
+              setAiTutorLoading(false);
+            }
+          }
+        } catch {
+          // Ignore transient analytics sync error
+        }
+      })();
+    }
+  }, [
+    activeSet.questions,
+    activeSet.title,
+    activeTopicId,
+    analytics.skill_stats,
+    getUserAnswerString,
+    isAdmin,
+    isOwned,
+    isQuestionCorrect,
+    isWrongReviewMode,
+    submitted,
+    summary,
+    user,
+  ]);
 
   const handleRequestPurchase = useCallback(() => {
     if (!user) {
@@ -779,13 +1018,25 @@ export function Hsk1PremiumPracticeRoom() {
         </div>
       </header>
 
+      {/* Personalized Roadmap, 4-Skill Diagnosis & Smart Wrong-Answer Notebook */}
+      <Hsk1AnalyticsRoadmapPanel
+        analytics={analytics}
+        loading={analyticsLoading}
+        missingTable={analyticsMissingTable}
+        isAdmin={isAdmin}
+        isWrongReviewActive={isWrongReviewMode}
+        onStartWrongReview={handleStartWrongReview}
+        onExitWrongReview={handleExitWrongReview}
+        onRetrySync={() => void loadAnalytics()}
+      />
+
       {/* 4 Topic Switcher */}
       <nav
         aria-label="Chọn 1 trong 4 chuyên đề luyện tập HSK 1"
         className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4"
       >
         {HSK1_TOPICS.map((topic) => {
-          const isActive = topic.id === activeTopic.id;
+          const isActive = !isWrongReviewMode && topic.id === activeTopic.id;
           return (
             <button
               key={topic.id}
@@ -812,54 +1063,78 @@ export function Hsk1PremiumPracticeRoom() {
         })}
       </nav>
 
-      {/* Topic Header & Set Selector */}
-      <section className="space-y-4 rounded-2xl border border-[#D4AF37]/50 bg-[#FAF8F5] p-5 dark:bg-[#171A21]">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+      {/* Topic Header & Set Selector OR Wrong-Answer Review Banner */}
+      {isWrongReviewMode ? (
+        <section className="flex flex-col gap-3 rounded-2xl border-2 border-[#D4AF37] bg-[#FAF8F5] p-5 dark:bg-[#171A21] sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+              <NotebookPen className="h-3.5 w-3.5" />
+              <span>Chế độ Sổ Tay Lỗi Sai Thông Minh</span>
+            </p>
             <h2 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
-              {activeTopic.title}
+              {activeSet.title}
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
-              {activeTopic.description}
+            <p className="text-xs text-[var(--text-muted)] sm:text-sm">
+              {activeSet.subtitle}
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#D4AF37]/45 bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37]">
-            <Layers className="h-3.5 w-3.5 text-[#D4AF37]" />
-            <span>{activeTopic.sets.length} bộ bài thực hành</span>
-          </span>
-        </div>
+          <button
+            type="button"
+            onClick={handleExitWrongReview}
+            className="inline-flex min-h-[42px] shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
+          >
+            Quay về 4 chuyên đề
+          </button>
+        </section>
+      ) : (
+        <section className="space-y-4 rounded-2xl border border-[#D4AF37]/50 bg-[#FAF8F5] p-5 dark:bg-[#171A21]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
+                {activeTopic.title}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
+                {activeTopic.description}
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#D4AF37]/45 bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37]">
+              <Layers className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>{activeTopic.sets.length} bộ bài thực hành</span>
+            </span>
+          </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {activeTopic.sets.map((s) => {
-            const selected = s.id === activeSet.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => handleSelectSet(s)}
-                className={`rounded-xl border p-4 text-left transition-colors cursor-pointer ${
-                  selected
-                    ? 'border-[#D4AF37] bg-[var(--bg-surface)] ring-1 ring-[#D4AF37]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 hover:border-[#D4AF37]'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                    {s.title}
-                  </p>
-                  {s.timeLimitSeconds && (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FFFBEB] px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-[#B45309] dark:bg-[#2A2212] dark:text-[#FCD34D]">
-                      <Clock className="h-3 w-3" />
-                      <span>{Math.round(s.timeLimitSeconds / 60)}p</span>
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">{s.subtitle}</p>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {activeTopic.sets.map((s) => {
+              const selected = s.id === activeSet.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => handleSelectSet(s)}
+                  className={`rounded-xl border p-4 text-left transition-colors cursor-pointer ${
+                    selected
+                      ? 'border-[#D4AF37] bg-[var(--bg-surface)] ring-1 ring-[#D4AF37]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 hover:border-[#D4AF37]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                      {s.title}
+                    </p>
+                    {s.timeLimitSeconds && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FFFBEB] px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-[#B45309] dark:bg-[#2A2212] dark:text-[#FCD34D]">
+                        <Clock className="h-3 w-3" />
+                        <span>{Math.round(s.timeLimitSeconds / 60)}p</span>
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">{s.subtitle}</p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Active Set Status / Timer Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-3.5">
@@ -950,7 +1225,7 @@ export function Hsk1PremiumPracticeRoom() {
                 <span>Làm lại</span>
               </button>
 
-              {nextSetInTopic ? (
+              {!isWrongReviewMode && nextSetInTopic ? (
                 <button
                   type="button"
                   onClick={() => handleSelectSet(nextSetInTopic)}
@@ -959,7 +1234,7 @@ export function Hsk1PremiumPracticeRoom() {
                   <span>Bài tiếp theo</span>
                   <ArrowRight className="h-3.5 w-3.5 text-[#D4AF37]" />
                 </button>
-              ) : nextTopic ? (
+              ) : !isWrongReviewMode && nextTopic ? (
                 <button
                   type="button"
                   onClick={() => handleSelectTopic(nextTopic.id)}
@@ -971,6 +1246,31 @@ export function Hsk1PremiumPracticeRoom() {
               ) : null}
             </div>
           </div>
+
+          {/* Exclusively show AI Tutor Feedback Card for Chuyên đề 4 (Đề thi thử tổng hợp) */}
+          {!isWrongReviewMode && activeTopicId === 'mock-exams' && (
+            <div className="mt-4 rounded-xl border border-[#D4AF37]/65 bg-[var(--bg-surface)] p-4">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#0F294A] dark:text-[#D4AF37]">
+                <Sparkles className="h-4 w-4 text-[#D4AF37]" />
+                <span>Nhận xét tổng kết từ Gia sư AI (Đề thi thử HSK 1)</span>
+              </div>
+
+              {aiTutorLoading ? (
+                <div className="mt-2 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
+                  <span>Gia sư AI đang phân tích bài thi và lộ trình của bạn...</span>
+                </div>
+              ) : aiTutorFeedback ? (
+                <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
+                  {aiTutorFeedback}
+                </p>
+              ) : aiTutorError ? (
+                <p className="mt-2 text-xs text-[#92400E] dark:text-[#FCD34D]">
+                  {aiTutorError}
+                </p>
+              ) : null}
+            </div>
+          )}
         </section>
       )}
 

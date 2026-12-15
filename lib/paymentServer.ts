@@ -236,3 +236,54 @@ export function isMissingTableError(err: { code?: string | null; message?: strin
   const msg = `${err.code ?? ''} ${err.message ?? ''}`.toLowerCase();
   return err.code === '42P01' || err.code === 'PGRST205' || msg.includes('does not exist') || msg.includes('schema cache');
 }
+
+export async function verifyUserHasHsk1BundleAccess(
+  dbClient: SupabaseClient,
+  userId: string,
+  isAdmin: boolean,
+  productSlug = 'tron-bo-hsk1-chuan-30'
+): Promise<{
+  owned: boolean;
+  unlockSource: 'admin' | 'order' | 'activation_code' | null;
+  error: string | null;
+}> {
+  if (isAdmin) {
+    return { owned: true, unlockSource: 'admin', error: null };
+  }
+
+  const { data: orderRow, error: orderErr } = await dbClient
+    .from('orders')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('product_slug', productSlug)
+    .eq('status', 'paid')
+    .limit(1)
+    .maybeSingle();
+
+  if (orderErr && !isMissingTableError(orderErr)) {
+    return { owned: false, unlockSource: null, error: orderErr.message };
+  }
+
+  if (orderRow) {
+    return { owned: true, unlockSource: 'order', error: null };
+  }
+
+  const { data: redemptionRow, error: redemptionErr } = await dbClient
+    .from('code_redemptions')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('product_slug', productSlug)
+    .limit(1)
+    .maybeSingle();
+
+  if (redemptionErr && !isMissingTableError(redemptionErr)) {
+    return { owned: false, unlockSource: null, error: redemptionErr.message };
+  }
+
+  if (redemptionRow) {
+    return { owned: true, unlockSource: 'activation_code', error: null };
+  }
+
+  return { owned: false, unlockSource: null, error: null };
+}
+

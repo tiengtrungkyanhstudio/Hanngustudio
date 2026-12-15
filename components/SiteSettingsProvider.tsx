@@ -355,7 +355,9 @@ export function SiteSettingsProvider({
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('dark', settings.theme_mode === 'dark');
+    if (!root.dataset.vipTheme) {
+      root.classList.toggle('dark', settings.theme_mode === 'dark');
+    }
     root.style.setProperty('--accent-seal', settings.primary_color);
     root.style.setProperty(
       '--accent-seal-hover',

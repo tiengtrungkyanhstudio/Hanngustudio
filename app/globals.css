@@ -300,3 +300,77 @@
     background: #FFFFFF !important;
   }
 }
+
+/* VIP Exclusive Background & Frosted Glass Surfaces */
+.vip-bg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -20;
+  pointer-events: none;
+  background-image: var(--vip-bg-url);
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  transform: translateZ(0);
+}
+
+.vip-bg-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+html[data-vip-theme='light'] .vip-bg-backdrop::after {
+  background: rgba(250, 248, 245, 0.24);
+}
+
+html[data-vip-theme='dark'] .vip-bg-backdrop::after {
+  background: rgba(10, 25, 47, 0.36);
+}
+
+html[data-vip-theme='light'] {
+  --bg-canvas: rgba(250, 248, 245, 0.86);
+  --bg-surface: rgba(250, 248, 245, 0.92);
+  --bg-subtle: rgba(243, 240, 234, 0.88);
+  --border-hairline: rgba(212, 175, 55, 0.42);
+  --text-ink: #0F294A;
+  --text-muted: #44403C;
+}
+
+html[data-vip-theme='dark'] {
+  --bg-canvas: rgba(15, 41, 74, 0.84);
+  --bg-surface: rgba(15, 41, 74, 0.88);
+  --bg-subtle: rgba(22, 54, 96, 0.90);
+  --border-hairline: rgba(212, 175, 55, 0.42);
+  --text-ink: #FAF8F5;
+  --text-muted: #CBD5E1;
+}
+
+html[data-vip-theme] body {
+  background-color: transparent !important;
+}
+
+html[data-vip-theme] .site-header,
+html[data-vip-theme] .site-safe-footer,
+html[data-vip-theme] main section,
+html[data-vip-theme] main article,
+html[data-vip-theme] main [class*='bg-[var(--bg-surface)]'],
+html[data-vip-theme] main [class*='bg-[var(--bg-canvas)]'] {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+html[data-vip-theme='light'] main [class*='bg-[#FAF8F5]'],
+html[data-vip-theme='light'] main [class*='bg-white'] {
+  background-color: rgba(250, 248, 245, 0.92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+html[data-vip-theme='dark'] main [class*='dark:bg-[#171A21]'],
+html[data-vip-theme='dark'] main [class*='dark:bg-[#1E2330]'] {
+  background-color: rgba(15, 41, 74, 0.88);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+

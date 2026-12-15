@@ -114,6 +114,17 @@ export function Hsk1InteractiveEbook() {
 
   useEffect(() => {
     warmUpMandarinVoices();
+    if (typeof window !== 'undefined') {
+      const chuongParam = new URLSearchParams(window.location.search).get('chuong');
+      if (
+        chuongParam === 'ch1' ||
+        chuongParam === 'radicals' ||
+        chuongParam === 'ch2' ||
+        chuongParam === 'ch3'
+      ) {
+        setChapterFilter(chuongParam);
+      }
+    }
     return () => {
       stopTTS();
     };
