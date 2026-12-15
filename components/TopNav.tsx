@@ -15,7 +15,7 @@ export function TopNav() {
   const router = useRouter();
   const { user, profile, loading, signOut } = useAuth();
   const { settings } = useSiteSettings();
-  const { activeTheme, openPicker } = useVipTheme();
+  const { isStudioCustomized, openPicker } = useVipTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
@@ -131,15 +131,15 @@ export function TopNav() {
           <button
             type="button"
             onClick={openPicker}
-            aria-label="Chọn Hình Nền VIP"
+            aria-label="Mở bảng điều khiển Giao Diện VIP"
             className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTheme
+              isStudioCustomized
                 ? 'border-[#D4AF37] bg-[#0F294A] text-[#FAF8F5]'
                 : 'border-[#D4AF37]/75 bg-[var(--bg-surface)] text-[#0F294A] hover:bg-[#FAF8F5] dark:text-[#FAF8F5] dark:hover:bg-[var(--bg-subtle)]'
             }`}
           >
             <Crown className="h-3.5 w-3.5 text-[#D4AF37] shrink-0" />
-            <span className="hidden sm:inline">Nền VIP</span>
+            <span className="hidden sm:inline">Giao Diện VIP</span>
           </button>
 
           <Link
@@ -244,7 +244,7 @@ export function TopNav() {
               className="flex min-h-[44px] items-center gap-2 rounded-lg border border-[#D4AF37]/60 bg-[var(--bg-surface)] px-3 text-left text-sm font-semibold text-[#0F294A] dark:text-[#FAF8F5] hover:bg-[var(--bg-subtle)] cursor-pointer"
             >
               <Crown className="h-4 w-4 text-[#D4AF37] shrink-0" />
-              <span>Nền VIP (Đổi không gian học tập)</span>
+              <span>Giao Diện VIP (Hình nền &amp; Hệ màu)</span>
             </button>
             <Link
               href="/luyen-phat-am"

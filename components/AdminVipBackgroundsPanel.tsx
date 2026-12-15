@@ -354,7 +354,7 @@ export function AdminVipBackgroundsPanel() {
               htmlFor="vip-theme-name-input"
               className="mb-1.5 block text-xs font-bold text-[#0F294A] dark:text-[#FAF8F5]"
             >
-              Tên giao diện VIP
+              Tên hình nền VIP
             </label>
             <input
               id="vip-theme-name-input"
@@ -369,7 +369,7 @@ export function AdminVipBackgroundsPanel() {
 
           <div>
             <span className="mb-1.5 block text-xs font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-              Chế độ tương phản chữ &amp; thẻ kính mờ
+              Chế độ gợi ý tương phản
             </span>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
@@ -383,9 +383,9 @@ export function AdminVipBackgroundsPanel() {
               >
                 <Sun className="h-4 w-4 shrink-0 text-[#B45309]" />
                 <span>
-                  Nền sáng – Chữ tối
+                  Nền sáng
                   <span className="block text-[10px] font-normal opacity-80">
-                    Kính mờ Trắng ngà #FAF8F5
+                    Gợi ý chữ tối #0F294A
                   </span>
                 </span>
               </button>
@@ -401,9 +401,9 @@ export function AdminVipBackgroundsPanel() {
               >
                 <Moon className="h-4 w-4 shrink-0 text-[#D4AF37]" />
                 <span>
-                  Nền tối – Chữ sáng
+                  Nền tối
                   <span className="block text-[10px] font-normal opacity-80">
-                    Kính mờ Xanh lam #0F294A
+                    Gợi ý chữ sáng #F1F5F9
                   </span>
                 </span>
               </button>

@@ -355,7 +355,7 @@ export function SiteSettingsProvider({
 
   useEffect(() => {
     const root = document.documentElement;
-    if (!root.dataset.vipTheme) {
+    if (!root.dataset.vipTheme && !root.dataset.vipStudio) {
       root.classList.toggle('dark', settings.theme_mode === 'dark');
     }
     root.style.setProperty('--accent-seal', settings.primary_color);

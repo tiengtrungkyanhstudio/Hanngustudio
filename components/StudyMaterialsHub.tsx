@@ -952,7 +952,7 @@ export function StudyMaterialsHub() {
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
                   <span>
-                    <strong>Mở khóa bộ Hình nền giao diện VIP độc quyền:</strong> Tùy biến không gian học tập kính mờ thanh tao trên toàn trang web.
+                    <strong>Đặc quyền Giao diện VIP: đổi hình nền, Dark Mode &amp; tự phối màu chữ/hệ màu:</strong> Tùy biến không gian học tập kính mờ theo sở thích trên toàn website.
                   </span>
                 </li>
               </ul>
