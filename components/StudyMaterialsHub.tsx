@@ -1,20 +1,35 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
   BookOpen,
+  CheckCircle2,
   Download,
   ExternalLink,
+  Eye,
   FileText,
   Headphones,
   Link2,
+  Loader2,
   Lock,
+  Sparkles,
   Unlock,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
+import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
+import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
+import {
+  DEFAULT_HSK1_PRODUCT,
+  HSK1_30_PRODUCT_SLUG,
+  calculateDiscountPercent,
+  formatVndCurrency,
+  normalizeDigitalProductRecord,
+  type DigitalProductRecord,
+} from '@/lib/digitalProducts';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
   STUDY_MATERIAL_CATEGORIES,
@@ -43,6 +58,36 @@ function getFormatLabel(format: StudyMaterialFormat): string {
   return 'PDF';
 }
 
+function Hsk1BookCoverVisual() {
+  return (
+    <div className="relative flex h-full min-h-[250px] flex-col justify-between overflow-hidden rounded-2xl border border-[#D4AF37]/75 bg-[#0F294A] p-6 text-[#FAF8F5] shadow-sm">
+      <div className="space-y-2">
+        <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#D4AF37]">
+          Hán Ngữ Studio · Ấn Bản Độc Quyền
+        </p>
+        <div className="h-px w-16 bg-[#D4AF37]/70" />
+      </div>
+
+      <div className="my-5 space-y-2">
+        <p className="font-hanzi text-4xl font-bold tracking-wide text-[#D4AF37]">
+          汉语水平考试
+        </p>
+        <p className="font-display text-2xl font-bold leading-tight text-white">
+          HSK 1 · Chuẩn 3.0
+        </p>
+        <p className="text-xs leading-relaxed text-[#FAF8F5]/80">
+          300 Từ vựng cốt lõi · 25 Cấu trúc ngữ pháp · Phòng luyện tập 4 chuyên đề
+        </p>
+      </div>
+
+      <div className="flex items-center justify-between border-t border-[#D4AF37]/30 pt-3 text-[11px] text-[#FAF8F5]/85">
+        <span>Cẩm nang PDF + Thực chiến Web</span>
+        <span className="font-mono-tabular font-semibold text-[#D4AF37]">HSK 3.0</span>
+      </div>
+    </div>
+  );
+}
+
 export function StudyMaterialsHub() {
   const { user } = useAuth();
   const [materials, setMaterials] = useState<StudyMaterialRecord[]>([]);
@@ -51,6 +96,22 @@ export function StudyMaterialsHub() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('all');
   const [selectedHsk, setSelectedHsk] = useState<number | 'all'>('all');
   const [signInModalOpen, setSignInModalOpen] = useState(false);
+
+  // Digital product & checkout states
+  const [featuredProduct, setFeaturedProduct] =
+    useState<DigitalProductRecord>(DEFAULT_HSK1_PRODUCT);
+  const [isOwned, setIsOwned] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadNotice, setDownloadNotice] = useState<{
+    type: 'success' | 'info';
+    text: string;
+    signedUrl?: string;
+  } | null>(null);
+
+  const openCheckoutAfterLoginRef = useRef(false);
 
   const loadMaterials = useCallback(async () => {
     const supabase = getBrowserSupabaseClient();
@@ -91,9 +152,160 @@ export function StudyMaterialsHub() {
     }
   }, []);
 
+  const loadFeaturedProduct = useCallback(async () => {
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+    try {
+      const { data, error } = await supabase
+        .from('digital_products')
+        .select('*')
+        .eq('slug', HSK1_30_PRODUCT_SLUG)
+        .maybeSingle();
+
+      if (!error && data) {
+        const normalized = normalizeDigitalProductRecord(data as Record<string, unknown>);
+        if (normalized) {
+          setFeaturedProduct(normalized);
+        }
+      }
+    } catch {
+      // Fallback safely to DEFAULT_HSK1_PRODUCT
+    }
+  }, []);
+
+  const checkOwnership = useCallback(async () => {
+    if (!user) {
+      setIsOwned(false);
+      return;
+    }
+
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+
+    setCheckingAccess(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token) {
+        setIsOwned(false);
+        return;
+      }
+
+      const res = await fetch(
+        `/api/payment/access?productSlug=${encodeURIComponent(featuredProduct.slug)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      if (!res.ok) return;
+      const payload = (await res.json()) as { ok?: boolean; owned?: boolean };
+      if (payload.ok) {
+        setIsOwned(Boolean(payload.owned));
+      }
+    } catch {
+      // Ignore transient check failure
+    } finally {
+      setCheckingAccess(false);
+    }
+  }, [featuredProduct.slug, user]);
+
   useEffect(() => {
     void loadMaterials();
-  }, [loadMaterials]);
+    void loadFeaturedProduct();
+  }, [loadFeaturedProduct, loadMaterials]);
+
+  useEffect(() => {
+    void checkOwnership();
+  }, [checkOwnership]);
+
+  useEffect(() => {
+    if (user && openCheckoutAfterLoginRef.current) {
+      openCheckoutAfterLoginRef.current = false;
+      setSignInModalOpen(false);
+      if (!isOwned) {
+        setCheckoutOpen(true);
+      }
+    }
+  }, [isOwned, user]);
+
+  const handleRequestPurchase = useCallback(() => {
+    setDownloadNotice(null);
+    if (!user) {
+      openCheckoutAfterLoginRef.current = true;
+      setSignInModalOpen(true);
+      return;
+    }
+    setCheckoutOpen(true);
+  }, [user]);
+
+  const handleDownloadProtectedPdf = useCallback(async () => {
+    if (!user) {
+      setSignInModalOpen(true);
+      return;
+    }
+
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      setSignInModalOpen(true);
+      return;
+    }
+
+    setDownloadingPdf(true);
+    setDownloadNotice(null);
+    try {
+      const res = await fetch(
+        `/api/materials/download?productSlug=${encodeURIComponent(featuredProduct.slug)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        signedUrl?: string;
+        expiresIn?: number;
+        error?: string;
+      };
+
+      if (!res.ok || !payload.ok || !payload.signedUrl) {
+        setDownloadNotice({
+          type: 'info',
+          text:
+            payload.error ||
+            'Không thể tạo đường dẫn tải bảo mật lúc này. Vui lòng thử lại sau.',
+        });
+        return;
+      }
+
+      // Trigger clean browser download without window.open / window.alert
+      const anchor = document.createElement('a');
+      anchor.href = payload.signedUrl;
+      anchor.download = 'Cam-Nang-HSK1-Chuan-3.0-HanNguStudio.pdf';
+      anchor.rel = 'noopener noreferrer';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+
+      setDownloadNotice({
+        type: 'success',
+        text: `Đã cấp liên kết tải bảo mật (hiệu lực ${payload.expiresIn ?? 60} giây). Nếu trình duyệt chưa tự tải, bấm vào liên kết trực tiếp bên dưới.`,
+        signedUrl: payload.signedUrl,
+      });
+    } catch {
+      setDownloadNotice({
+        type: 'info',
+        text: 'Kết nối máy chủ tạm gián đoạn khi tạo link tải PDF.',
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }, [featuredProduct.slug, user]);
 
   const filteredMaterials = useMemo(() => {
     return materials.filter((item) => {
@@ -131,6 +343,11 @@ export function StudyMaterialsHub() {
     }
   }, []);
 
+  const discountPct = calculateDiscountPercent(
+    featuredProduct.price_vnd,
+    featuredProduct.original_price_vnd
+  );
+
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -143,7 +360,7 @@ export function StudyMaterialsHub() {
         </Link>
 
         <span className="font-mono-tabular text-xs font-medium text-[var(--text-muted)]">
-          Tổng số {materials.length} tài liệu học tập
+          1 bộ học liệu HSK 1 (3.0) · {materials.length} tài liệu miễn phí
         </span>
       </div>
 
@@ -152,14 +369,14 @@ export function StudyMaterialsHub() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl space-y-1.5">
             <p className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
-              Kho học liệu chuẩn HSK · Giáo trình PDF, Audio MP3 &amp; Đề thi tuyển chọn
+              Kho học liệu chuẩn HSK · Bộ HSK 1 (3.0) Độc Quyền, Giáo trình PDF &amp; Audio MP3
             </p>
             <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F294A] dark:text-[#FAF8F5] sm:text-3xl">
               Kho Tài Liệu Học Viên
             </h1>
             <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-              Tải xuống giáo trình PDF, nghe thử trực tiếp file Audio MP3 luyện nghe và tham khảo
-              đề thi HSK phân cấp từ HSK 1 đến HSK 6.
+              Trải nghiệm đọc thử và làm thử bộ học liệu số chuẩn HSK 1 (3.0), đồng thời tải
+              xuống kho giáo trình PDF, file nghe MP3 và đề thi chọn lọc từ HSK 1 đến HSK 6.
             </p>
           </div>
 
@@ -174,9 +391,170 @@ export function StudyMaterialsHub() {
             </button>
           )}
         </div>
+      </header>
+
+      {/* ===================================================================== */}
+      {/* FEATURED DIGITAL PRODUCT SHOWCASE: HSK 1 (CHUẨN HSK 3.0)              */}
+      {/* ===================================================================== */}
+      <section
+        aria-label="Bộ tài liệu số trọng tâm HSK 1 chuẩn HSK 3.0"
+        className="mb-8 rounded-2xl border border-[#D4AF37]/75 bg-[var(--bg-surface)] p-5 shadow-2xs sm:p-7"
+      >
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:items-stretch">
+          <Hsk1BookCoverVisual />
+
+          <div className="flex flex-col justify-between gap-5">
+            <div className="space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                  Học liệu số mới · Chuẩn khung HSK 3.0
+                </span>
+
+                {isOwned ? (
+                  <span className="inline-flex items-center gap-1.5 font-bold text-[#0F766E] dark:text-[#2DD4BF]">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Đã sở hữu trọn bộ</span>
+                  </span>
+                ) : checkingAccess ? (
+                  <span className="text-[var(--text-muted)]">Đang kiểm tra quyền sở hữu...</span>
+                ) : (
+                  discountPct > 0 && (
+                    <span className="font-mono-tabular font-semibold text-[#0F766E] dark:text-[#2DD4BF]">
+                      Ưu đãi tiết kiệm {discountPct}%
+                    </span>
+                  )
+                )}
+              </div>
+
+              <div>
+                <h2 className="font-display text-xl font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5] sm:text-2xl">
+                  {featuredProduct.title}
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
+                  {featuredProduct.description}
+                </p>
+              </div>
+
+              {/* Price Strip */}
+              <div className="flex flex-wrap items-baseline gap-3 border-y border-[var(--border-hairline)] py-3">
+                <span className="font-mono-tabular text-2xl font-bold text-[#0F294A] dark:text-[#D4AF37] sm:text-3xl">
+                  {formatVndCurrency(featuredProduct.price_vnd)}
+                </span>
+                {featuredProduct.original_price_vnd > featuredProduct.price_vnd && (
+                  <span className="font-mono-tabular text-sm text-[var(--text-muted)] line-through">
+                    {formatVndCurrency(featuredProduct.original_price_vnd)}
+                  </span>
+                )}
+                <span className="text-xs text-[var(--text-muted)]">
+                  · Thanh toán VietQR 1 lần · Mở khóa trọn đời
+                </span>
+              </div>
+
+              {/* Benefits List */}
+              <ul className="space-y-2 text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
+                {featuredProduct.features.map((feat) => (
+                  <li key={feat} className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" />
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {downloadNotice && (
+              <div
+                role="status"
+                className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
+                  downloadNotice.type === 'success'
+                    ? 'border-[#0F766E]/35 bg-[#F0FDFA] text-[#0F766E] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]'
+                    : 'border-[#B45309]/45 bg-[#FFFBEB] text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]'
+                }`}
+              >
+                <p className="font-medium">{downloadNotice.text}</p>
+                {downloadNotice.signedUrl && (
+                  <a
+                    href={downloadNotice.signedUrl}
+                    download="Cam-Nang-HSK1-Chuan-3.0-HanNguStudio.pdf"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-1.5 font-bold underline underline-offset-2"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Bấm vào đây để tải xuống file PDF (Signed URL 60s)</span>
+                  </a>
+                )}
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#FAF8F5] px-4 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:bg-[#20242D] dark:text-[#FAF8F5] whitespace-nowrap cursor-pointer sm:text-sm"
+              >
+                <Eye className="h-4 w-4 text-[#D4AF37]" />
+                <span>Xem thử miễn phí</span>
+              </button>
+
+              {isOwned ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={downloadingPdf}
+                    onClick={() => void handleDownloadProtectedPdf()}
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] disabled:opacity-60 whitespace-nowrap cursor-pointer sm:text-sm"
+                  >
+                    {downloadingPdf ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
+                    ) : (
+                      <Download className="h-4 w-4 text-[#D4AF37]" />
+                    )}
+                    <span>{downloadingPdf ? 'Đang tạo link 60s...' : 'Tải Cẩm nang PDF'}</span>
+                  </button>
+
+                  <Link
+                    href={featuredProduct.practice_route}
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap sm:text-sm"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    <span>Vào Phòng Luyện Tập HSK 1 (3.0)</span>
+                  </Link>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleRequestPurchase}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer sm:text-sm"
+                >
+                  <Lock className="h-4 w-4 text-[#D4AF37]" />
+                  <span>Mua trọn bộ &amp; Mở khóa ngay</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* FREE STUDY MATERIALS FILTER & GRID (EXISTING SUPABASE DATA)           */}
+      {/* ===================================================================== */}
+      <section
+        aria-label="Kho tài liệu miễn phí và tài liệu thành viên"
+        className="mb-6 rounded-2xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-5 shadow-2xs"
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+              Thư viện Giáo trình PDF, File Nghe MP3 &amp; Đề thi HSK
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Lọc theo định dạng tài liệu hoặc cấp độ từ HSK 1 đến HSK 6.
+            </p>
+          </div>
+        </div>
 
         {/* Filters */}
-        <div className="mt-5 space-y-3 border-t border-[var(--border-hairline)] pt-4">
+        <div className="space-y-3 border-t border-[var(--border-hairline)] pt-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 text-xs font-semibold text-[var(--text-muted)]">
               Loại tài liệu:
@@ -239,7 +617,7 @@ export function StudyMaterialsHub() {
             ))}
           </div>
         </div>
-      </header>
+      </section>
 
       {errorMsg && (
         <div
@@ -265,7 +643,7 @@ export function StudyMaterialsHub() {
             <BookOpen className="h-5 w-5" />
           </div>
           <h2 className="font-display mt-4 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-            Kho tài liệu đang được cập nhật thêm giáo trình mới
+            Kho tài liệu miễn phí đang được cập nhật thêm giáo trình mới
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-[var(--text-muted)]">
             Giáo trình PDF, file luyện nghe MP3 và bộ đề thi HSK chọn lọc sẽ sớm được đăng tải
@@ -300,7 +678,7 @@ export function StudyMaterialsHub() {
                 className="flex flex-col justify-between gap-4 rounded-2xl border border-[#D4AF37]/55 bg-[var(--bg-surface)] p-5 shadow-2xs transition-colors hover:border-[#D4AF37]"
               >
                 <div className="space-y-3">
-                  {/* Top icon & Access badge */}
+                  {/* Top icon & Access label */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/70 bg-[#0F294A]">
@@ -317,13 +695,13 @@ export function StudyMaterialsHub() {
                     </div>
 
                     {item.require_login ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#D4AF37]/70 bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-semibold text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]">
-                        <Lock className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#92400E] dark:text-[#FCD34D]">
+                        <Lock className="h-3.5 w-3.5" />
                         <span>Thành viên</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#0F766E]/40 bg-[#F0FDFA] px-2.5 py-1 text-[11px] font-semibold text-[#0F766E] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]">
-                        <Unlock className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
+                        <Unlock className="h-3.5 w-3.5" />
                         <span>Miễn phí</span>
                       </span>
                     )}
@@ -340,9 +718,9 @@ export function StudyMaterialsHub() {
 
                   {/* Title & Short Description */}
                   <div>
-                    <h2 className="font-display text-lg font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
+                    <h3 className="font-display text-lg font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
                       {item.title}
-                    </h2>
+                    </h3>
                     {item.description && (
                       <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-[var(--text-muted)]">
                         {item.description}
@@ -411,12 +789,36 @@ export function StudyMaterialsHub() {
         </div>
       )}
 
+      {/* Admin Digital Commerce & Orders Panel directly on /tai-lieu (Admin only) */}
+      <AdminDigitalCommercePanel
+        onProductUpdated={(updated) => setFeaturedProduct(updated)}
+      />
+
+      <Hsk1PreviewModal
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        product={featuredProduct}
+        isOwned={isOwned}
+        onRequestPurchase={handleRequestPurchase}
+      />
+
+      <VietQrCheckoutModal
+        open={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        product={featuredProduct}
+        onPaidSuccess={() => setIsOwned(true)}
+        onDownloadPdf={() => void handleDownloadProtectedPdf()}
+      />
+
       <QuickSignInModal
         open={signInModalOpen}
-        onClose={() => setSignInModalOpen(false)}
-        title="Đăng nhập Gmail để mở khóa tài liệu"
-        subtitle="Tài liệu dành riêng cho học viên thành viên"
-        description="Tài liệu này yêu cầu tài khoản học viên để mở khóa link tải về và đồng bộ lịch sử học tập. Vui lòng đăng nhập nhanh bằng Gmail để tiếp tục."
+        onClose={() => {
+          openCheckoutAfterLoginRef.current = false;
+          setSignInModalOpen(false);
+        }}
+        title="Đăng nhập để mở khóa & thanh toán"
+        subtitle="Bảo mật quyền sở hữu tài liệu vĩnh viễn theo tài khoản"
+        description="Vui lòng đăng nhập nhanh bằng Gmail hoặc tài khoản Hán Ngữ Studio để xác nhận quyền sở hữu gói tài liệu HSK 1 (3.0) và tải xuống giáo trình."
       />
     </main>
   );

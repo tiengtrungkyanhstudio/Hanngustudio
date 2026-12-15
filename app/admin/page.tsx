@@ -33,6 +33,7 @@ import { AdminFlashcardsPanel } from '@/components/AdminFlashcardsPanel';
 import { AdminHskQuestionsPanel } from '@/components/AdminHskQuestionsPanel';
 import { AdminStudyMaterialsPanel } from '@/components/AdminStudyMaterialsPanel';
 import { AdminPracticalDialoguesPanel } from '@/components/AdminPracticalDialoguesPanel';
+import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
 import { YouTubeEmbed } from '@/components/YouTubeEmbed';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
@@ -925,6 +926,7 @@ export default function AdminPage() {
         <AdminAnalyticsPanel />
       ) : activeTab === 'materials-dialogues' ? (
         <div className="space-y-6">
+          <AdminDigitalCommercePanel />
           <AdminStudyMaterialsPanel />
           <AdminPracticalDialoguesPanel />
         </div>

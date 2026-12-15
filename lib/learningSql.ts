@@ -185,3 +185,137 @@ CREATE POLICY "Admins can manage practical_dialogues"
       WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
     )
   );`;
+
+export const DIGITAL_COMMERCE_SETUP_SQL = `-- 1. Bảng gói tài liệu số trả phí (digital_products)
+CREATE TABLE IF NOT EXISTS public.digital_products (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug text UNIQUE NOT NULL,
+  title text NOT NULL,
+  subtitle text NOT NULL DEFAULT '',
+  description text NOT NULL DEFAULT '',
+  price_vnd int NOT NULL DEFAULT 149000,
+  original_price_vnd int NOT NULL DEFAULT 299000,
+  features jsonb NOT NULL DEFAULT '[]'::jsonb,
+  pdf_storage_path text NOT NULL DEFAULT 'hsk1-cam-nang-30.pdf',
+  practice_route text NOT NULL DEFAULT '/tai-lieu/luyen-tap-hsk1',
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.digital_products ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can read digital_products" ON public.digital_products;
+CREATE POLICY "Public can read digital_products"
+  ON public.digital_products FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Admins can manage digital_products" ON public.digital_products;
+CREATE POLICY "Admins can manage digital_products"
+  ON public.digital_products FOR ALL
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+-- Seed gói sản phẩm chuẩn HSK 1 (3.0) mặc định
+INSERT INTO public.digital_products (
+  slug,
+  title,
+  subtitle,
+  description,
+  price_vnd,
+  original_price_vnd,
+  features,
+  pdf_storage_path,
+  practice_route,
+  is_active
+) VALUES (
+  'tron-bo-hsk1-chuan-30',
+  'Trọn Bộ HSK 1 (Chuẩn HSK 3.0): Cẩm Nang PDF & Phòng Luyện Tập Thực Chiến',
+  'Lộ trình 300 từ vựng HSK 1 (3.0) · 4 Chuyên đề tương tác & Đề thi thử có giải thích chi tiết',
+  'Bộ học liệu số độc quyền được biên soạn theo chuẩn khung năng lực HSK 3.0 mới nhất: kết hợp Cẩm nang PDF trình bày khoa học (tải bảo mật) và Phòng Luyện Tập Tương Tác 4 chuyên đề tích hợp giọng đọc Neural Nam/Nữ Bắc Kinh.',
+  149000,
+  299000,
+  '[
+    "Cẩm nang PDF 300 từ vựng HSK 1 (chuẩn 3.0) kèm Pinyin, Hán-Việt, quy tắc biến điệu & 25 cấu trúc ngữ pháp cốt lõi",
+    "Mở khóa vĩnh viễn Phòng Luyện Tập Thực Chiến 4 chuyên đề chuyên sâu ngay trên web",
+    "Luyện Nghe hiểu tích hợp giọng đọc chuẩn Bắc Kinh Nam/Nữ ở hai tốc độ 0.75x và 1.0x",
+    "Ghép từ thành câu tương tác, bộ đề thi thử tính giờ, chấm điểm tự động và đồng bộ lịch sử học tập"
+  ]'::jsonb,
+  'hsk1-cam-nang-30.pdf',
+  '/tai-lieu/luyen-tap-hsk1',
+  true
+)
+ON CONFLICT (slug) DO NOTHING;
+
+-- 2. Bảng đơn hàng thanh toán VietQR (orders)
+CREATE TABLE IF NOT EXISTS public.orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_code bigint UNIQUE NOT NULL,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_email text NOT NULL DEFAULT '',
+  product_id text NOT NULL,
+  product_slug text NOT NULL DEFAULT 'tron-bo-hsk1-chuan-30',
+  product_title text NOT NULL DEFAULT '',
+  amount_vnd int NOT NULL,
+  status text NOT NULL DEFAULT 'pending',
+  payment_provider text NOT NULL DEFAULT 'payos',
+  payment_reference text,
+  qr_code text,
+  checkout_url text,
+  paid_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_user_product ON public.orders (user_id, product_slug, status);
+CREATE INDEX IF NOT EXISTS idx_orders_created_at ON public.orders (created_at DESC);
+
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own orders" ON public.orders;
+CREATE POLICY "Users can view own orders"
+  ON public.orders FOR SELECT
+  USING (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );
+
+DROP POLICY IF EXISTS "Users can create own pending orders" ON public.orders;
+CREATE POLICY "Users can create own pending orders"
+  ON public.orders FOR INSERT
+  WITH CHECK (auth.uid() = user_id AND status = 'pending');
+
+DROP POLICY IF EXISTS "Admins can update orders" ON public.orders;
+CREATE POLICY "Admins can update orders"
+  ON public.orders FOR UPDATE
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );
+
+-- 3. Private Storage Bucket 'premium-materials' (bắt buộc Signed URL 60s)
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('premium-materials', 'premium-materials', false)
+ON CONFLICT (id) DO UPDATE SET public = false;
+
+DROP POLICY IF EXISTS "Admins manage premium-materials" ON storage.objects;
+CREATE POLICY "Admins manage premium-materials"
+  ON storage.objects FOR ALL
+  USING (
+    bucket_id = 'premium-materials'
+    AND lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  )
+  WITH CHECK (
+    bucket_id = 'premium-materials'
+    AND lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );`;

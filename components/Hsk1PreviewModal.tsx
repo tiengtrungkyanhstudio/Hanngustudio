@@ -1,0 +1,579 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  Sparkles,
+  Volume2,
+  X,
+} from 'lucide-react';
+import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
+import { useBeijingTTS } from '@/hooks/useBeijingTTS';
+import {
+  HSK1_PREVIEW_PAGES,
+  HSK1_PREVIEW_QUESTIONS,
+} from '@/lib/hsk1PremiumData';
+import { formatVndCurrency, type DigitalProductRecord } from '@/lib/digitalProducts';
+
+interface Hsk1PreviewModalProps {
+  open: boolean;
+  onClose: () => void;
+  product: DigitalProductRecord;
+  isOwned: boolean;
+  onRequestPurchase: () => void;
+}
+
+const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+
+export function Hsk1PreviewModal({
+  open,
+  onClose,
+  product,
+  isOwned,
+  onRequestPurchase,
+}: Hsk1PreviewModalProps) {
+  const {
+    isLoading: ttsLoading,
+    isPlaying: ttsPlaying,
+    activeTag,
+    speak,
+    stop: stopTTS,
+  } = useBeijingTTS();
+
+  const [mounted, setMounted] = useState(false);
+  const [activeTab, setActiveTab] = useState<'pdf' | 'quiz'>('pdf');
+  const [pageIdx, setPageIdx] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        stopTTS();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose, stopTTS]);
+
+  if (!open || !mounted) return null;
+
+  const currentPage = HSK1_PREVIEW_PAGES[pageIdx] ?? HSK1_PREVIEW_PAGES[0];
+  const answeredCount = HSK1_PREVIEW_QUESTIONS.filter((q) => Boolean(answers[q.id])).length;
+  const correctCount = HSK1_PREVIEW_QUESTIONS.filter(
+    (q) => answers[q.id] === q.correctAnswer
+  ).length;
+
+  const handleClose = () => {
+    stopTTS();
+    onClose();
+  };
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="hsk1-preview-title"
+      style={{ zIndex: 10000 }}
+      className="fixed inset-0 z-[10000] flex items-start justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-xs sm:items-center sm:p-5"
+      onClick={handleClose}
+    >
+      <div
+        className="my-auto flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#D4AF37]/65 bg-[var(--bg-surface)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[#0F294A] px-5 py-4 text-white">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#D4AF37]">
+              Trải nghiệm miễn phí trước khi mở khóa
+            </p>
+            <h2
+              id="hsk1-preview-title"
+              className="font-display mt-0.5 truncate text-base font-bold text-[#FAF8F5] sm:text-lg"
+            >
+              {product.title}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Đóng cửa sổ xem thử"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D4AF37]/45 bg-white/10 text-[#FAF8F5] transition-colors hover:bg-white/20 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Tab Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[#FAF8F5] px-5 py-3 dark:bg-[#171A21]">
+          <div
+            role="tablist"
+            aria-label="Chế độ xem thử"
+            className="inline-flex flex-wrap gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'pdf'}
+              onClick={() => setActiveTab('pdf')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                activeTab === 'pdf'
+                  ? 'bg-[#0F294A] text-white'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Tab 1 · Đọc thử 3 trang Cẩm nang</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'quiz'}
+              onClick={() => setActiveTab('quiz')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                activeTab === 'quiz'
+                  ? 'bg-[#0F294A] text-white'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Tab 2 · Làm thử 3 câu hỏi mẫu</span>
+            </button>
+          </div>
+
+          {activeTab === 'pdf' && (
+            <div className="flex items-center gap-1.5">
+              {HSK1_PREVIEW_PAGES.map((p, idx) => (
+                <button
+                  key={p.pageNumber}
+                  type="button"
+                  onClick={() => setPageIdx(idx)}
+                  className={`min-h-[34px] min-w-[34px] rounded-lg border px-2.5 text-xs font-bold font-mono-tabular transition-colors cursor-pointer ${
+                    pageIdx === idx
+                      ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0F294A]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[#D4AF37]'
+                  }`}
+                >
+                  {p.pageNumber}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+          {activeTab === 'pdf' ? (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-[#D4AF37]/50 bg-[#FAF8F5] p-5 dark:bg-[#14171F] sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D4AF37]/25 pb-3">
+                  <span className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                    {currentPage.chapterLabel}
+                  </span>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    Trích đoạn Cẩm nang PDF · Hán Ngữ Studio
+                  </span>
+                </div>
+
+                <h3 className="font-display mt-4 text-xl font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                  {currentPage.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+                  {currentPage.intro}
+                </p>
+
+                {currentPage.grammarBlocks && (
+                  <div className="mt-5 space-y-3.5">
+                    {currentPage.grammarBlocks.map((block) => (
+                      <div
+                        key={block.title}
+                        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
+                      >
+                        <p className="text-xs font-bold text-[#0F294A] dark:text-[#D4AF37]">
+                          {block.title}
+                        </p>
+                        <p className="mt-1 font-mono text-xs font-semibold text-[#B45309] dark:text-[#FCD34D]">
+                          {block.pattern}
+                        </p>
+                        <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
+                          {block.rule}
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FAF8F5] px-3.5 py-2.5 dark:bg-[#20242D]">
+                          <div>
+                            <p className="font-hanzi text-base font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                              {block.exampleHanzi}
+                            </p>
+                            <p className="text-xs font-medium text-[#B45309] dark:text-[#D4AF37]">
+                              {block.examplePinyin} · {block.exampleMeaning}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speak(block.exampleHanzi, {
+                                tag: `prev-block-${block.title}`,
+                                rate: 0.9,
+                              })
+                            }
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/70 bg-[#0F294A] px-3 py-1 text-xs font-semibold text-white hover:bg-[#0A1D36] cursor-pointer"
+                          >
+                            <SpeakerWaveIcon
+                              active={ttsPlaying && activeTag === `prev-block-${block.title}`}
+                              loading={ttsLoading && activeTag === `prev-block-${block.title}`}
+                              className="h-3.5 w-3.5 text-[#D4AF37]"
+                            />
+                            <span>Nghe mẫu</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {currentPage.vocabRows && (
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {currentPage.vocabRows.map((row) => (
+                      <div
+                        key={row.hanzi}
+                        className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-baseline gap-2">
+                              <span className="font-hanzi text-2xl font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                {row.hanzi}
+                              </span>
+                              <span className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                                {row.pinyin}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                              Hán-Việt: <strong>{row.hanViet}</strong> · {row.meaning}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speak(`${row.hanzi}。${row.example}`, {
+                                tag: `prev-vocab-${row.hanzi}`,
+                                rate: 0.9,
+                              })
+                            }
+                            aria-label={`Nghe từ ${row.hanzi}`}
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D4AF37]/60 bg-[#0F294A] text-[#D4AF37] hover:bg-[#0A1D36] cursor-pointer"
+                          >
+                            <SpeakerWaveIcon
+                              active={ttsPlaying && activeTag === `prev-vocab-${row.hanzi}`}
+                              loading={ttsLoading && activeTag === `prev-vocab-${row.hanzi}`}
+                              className="h-4 w-4"
+                            />
+                          </button>
+                        </div>
+
+                        <div className="rounded-lg bg-[#FAF8F5] px-3 py-2 text-xs dark:bg-[#20242D]">
+                          <p className="font-hanzi font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
+                            {row.example}
+                          </p>
+                          <p className="mt-0.5 text-[var(--text-muted)]">{row.exampleMeaning}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {currentPage.checklist && (
+                  <div className="mt-5 rounded-xl border border-[#D4AF37]/40 bg-[var(--bg-surface)] p-4">
+                    <p className="text-xs font-bold text-[#0F294A] dark:text-[#D4AF37]">
+                      Checklist 3 bước tránh mất điểm trong phòng thi HSK 1 (3.0):
+                    </p>
+                    <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
+                      {currentPage.checklist.map((item) => (
+                        <li key={item} className="flex items-start gap-2">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              {/* Page Pagination */}
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  disabled={pageIdx === 0}
+                  onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-semibold text-[var(--text-ink)] hover:border-[#D4AF37] disabled:opacity-45 cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  <span>Trang trước</span>
+                </button>
+
+                <span className="font-mono-tabular text-xs font-semibold text-[var(--text-muted)]">
+                  Trang {pageIdx + 1} / {HSK1_PREVIEW_PAGES.length}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={pageIdx >= HSK1_PREVIEW_PAGES.length - 1}
+                  onClick={() =>
+                    setPageIdx((p) => Math.min(HSK1_PREVIEW_PAGES.length - 1, p + 1))
+                  }
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A1D36] disabled:opacity-45 cursor-pointer"
+                >
+                  <span>Trang tiếp</span>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {submitted && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4AF37]/60 bg-[#FAF8F5] p-4 dark:bg-[#171A21]">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] font-mono-tabular text-base font-bold text-[#D4AF37]">
+                      {correctCount}/{HSK1_PREVIEW_QUESTIONS.length}
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                        Kết quả làm thử: Đúng {correctCount}/{HSK1_PREVIEW_QUESTIONS.length} câu
+                      </p>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        Xem giải thích chi tiết từng câu bên dưới hoặc mở khóa trọn bộ 4 chuyên đề thực chiến.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnswers({});
+                      setSubmitted(false);
+                    }}
+                    className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)] hover:border-[#D4AF37] cursor-pointer"
+                  >
+                    Làm lại
+                  </button>
+                </div>
+              )}
+
+              {HSK1_PREVIEW_QUESTIONS.map((q, qIdx) => {
+                const chosen = answers[q.id];
+                const isCorrect = submitted && chosen === q.correctAnswer;
+
+                return (
+                  <article
+                    key={q.id}
+                    className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                        Câu {qIdx + 1} · {q.sectionTag}
+                      </span>
+                      {submitted && (
+                        <span
+                          className={`inline-flex items-center gap-1 font-bold ${
+                            isCorrect
+                              ? 'text-[#0F766E] dark:text-[#2DD4BF]'
+                              : 'text-[#B45309] dark:text-[#FCD34D]'
+                          }`}
+                        >
+                          {isCorrect ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>Đúng</span>
+                            </>
+                          ) : (
+                            <>
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              <span>Chưa đúng</span>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-sm font-bold leading-relaxed text-[#0F294A] dark:text-[#FAF8F5]">
+                      {q.prompt}
+                    </p>
+
+                    {q.hanziHint && (
+                      <p className="text-xs font-medium text-[var(--text-muted)]">{q.hanziHint}</p>
+                    )}
+
+                    {q.audioText && (
+                      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-3">
+                        <Volume2 className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                        <span className="text-xs font-semibold text-[var(--text-ink)]">
+                          Nghe giọng Bắc Kinh:
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speak(q.audioText!, {
+                              tag: `${q.id}-male-1x`,
+                              voice: 'male',
+                              rate: 1.0,
+                            })
+                          }
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/70 bg-[#0F294A] px-3 py-1 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          <SpeakerWaveIcon
+                            active={ttsPlaying && activeTag === `${q.id}-male-1x`}
+                            loading={ttsLoading && activeTag === `${q.id}-male-1x`}
+                            className="h-3.5 w-3.5 text-[#D4AF37]"
+                          />
+                          <span>Nam (1x)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speak(q.audioText!, {
+                              tag: `${q.id}-female-075`,
+                              voice: 'female',
+                              rate: 0.75,
+                            })
+                          }
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/70 bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold text-[#0F294A] dark:text-[#FAF8F5] cursor-pointer"
+                        >
+                          <SpeakerWaveIcon
+                            active={ttsPlaying && activeTag === `${q.id}-female-075`}
+                            loading={ttsLoading && activeTag === `${q.id}-female-075`}
+                            className="h-3.5 w-3.5 text-[#D4AF37]"
+                          />
+                          <span>Nữ chậm (0.75x)</span>
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {q.options.map((opt, idx) => {
+                        const selected = chosen === opt;
+                        const isRightOpt = opt === q.correctAnswer;
+
+                        let styleClass =
+                          'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:border-[#D4AF37]';
+                        if (!submitted && selected) {
+                          styleClass = 'border-[#D4AF37] bg-[#0F294A] text-white';
+                        } else if (submitted && isRightOpt) {
+                          styleClass =
+                            'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]';
+                        } else if (submitted && selected && !isRightOpt) {
+                          styleClass =
+                            'border-[#B45309] bg-[#FFFBEB] text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]';
+                        }
+
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={submitted}
+                            onClick={() =>
+                              setAnswers((prev) => ({
+                                ...prev,
+                                [q.id]: opt,
+                              }))
+                            }
+                            className={`flex min-h-[44px] items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition-colors cursor-pointer disabled:cursor-default sm:text-sm ${styleClass}`}
+                          >
+                            <span className="font-mono-tabular inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-current/25 text-[11px] font-bold">
+                              {OPTION_LETTERS[idx] ?? idx + 1}
+                            </span>
+                            <span className="font-hanzi leading-snug">{opt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {submitted && (
+                      <div className="rounded-xl border border-[#D4AF37]/40 bg-[var(--bg-surface)] p-3 text-xs leading-relaxed text-[var(--text-ink)]">
+                        {q.correctPinyin && (
+                          <p className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                            {q.correctPinyin}
+                          </p>
+                        )}
+                        <p className="mt-1 text-[var(--text-muted)]">{q.explanation}</p>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+
+              {!submitted && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={answeredCount === 0}
+                    onClick={() => setSubmitted(true)}
+                    className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#0A1D36] disabled:opacity-50 cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-[#D4AF37]" />
+                    <span>Chấm điểm ngay ({answeredCount}/{HSK1_PREVIEW_QUESTIONS.length})</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Sticky Footer CTA */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-3.5">
+          <div className="text-xs text-[var(--text-muted)]">
+            <span className="font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
+              Trọn bộ HSK 1 (Chuẩn 3.0):
+            </span>{' '}
+            <strong className="font-mono-tabular text-sm text-[#B45309] dark:text-[#D4AF37]">
+              {formatVndCurrency(product.price_vnd)}
+            </strong>{' '}
+            <span className="line-through font-mono-tabular">
+              {formatVndCurrency(product.original_price_vnd)}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleClose}
+              className="min-h-[42px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+            >
+              Đóng lại
+            </button>
+
+            {!isOwned && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleClose();
+                  onRequestPurchase();
+                }}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer"
+              >
+                <Lock className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>Mua trọn bộ &amp; Mở khóa ngay</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
