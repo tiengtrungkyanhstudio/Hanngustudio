@@ -19,7 +19,7 @@ import {
   Tag,
   Unlock,
 } from 'lucide-react';
-import { useAuth } from '@/components/AuthProvider';
+import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { AdminActivationCodesPanel } from '@/components/AdminActivationCodesPanel';
 import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
@@ -40,6 +40,7 @@ import {
 import {
   DEFAULT_HSK1_PRODUCT,
   HSK1_30_PRODUCT_SLUG,
+  HSK1_EBOOK_ROUTE,
   calculateDiscountPercent,
   formatVndCurrency,
   normalizeDigitalProductRecord,
@@ -96,7 +97,7 @@ function Hsk1BookCoverVisual() {
       </div>
 
       <div className="flex items-center justify-between border-t border-[#D4AF37]/30 pt-3 text-[11px] text-[#FAF8F5]/85">
-        <span>Cẩm nang PDF + Thực chiến Web</span>
+        <span>Cẩm nang Tương tác + Thực chiến Web</span>
         <span className="font-mono-tabular font-semibold text-[#D4AF37]">HSK 3.0</span>
       </div>
     </div>
@@ -105,6 +106,7 @@ function Hsk1BookCoverVisual() {
 
 export function StudyMaterialsHub() {
   const { user } = useAuth();
+  const isAdmin = Boolean(user && isOfficialAdminEmail(user.email));
   const [materials, setMaterials] = useState<StudyMaterialRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -119,12 +121,6 @@ export function StudyMaterialsHub() {
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
-  const [downloadNotice, setDownloadNotice] = useState<{
-    type: 'success' | 'info';
-    text: string;
-    signedUrl?: string;
-  } | null>(null);
 
   // 5-device limit tracking
   const [currentDeviceId, setCurrentDeviceId] = useState('');
@@ -210,6 +206,10 @@ export function StudyMaterialsHub() {
       return;
     }
 
+    if (isAdmin) {
+      setIsOwned(true);
+    }
+
     const supabase = getBrowserSupabaseClient();
     if (!supabase) return;
 
@@ -218,7 +218,7 @@ export function StudyMaterialsHub() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
       if (!token) {
-        setIsOwned(false);
+        setIsOwned(isAdmin);
         return;
       }
 
@@ -233,14 +233,14 @@ export function StudyMaterialsHub() {
       if (!res.ok) return;
       const payload = (await res.json()) as { ok?: boolean; owned?: boolean };
       if (payload.ok) {
-        setIsOwned(Boolean(payload.owned));
+        setIsOwned(Boolean(payload.owned || isAdmin));
       }
     } catch {
       // Ignore transient check failure
     } finally {
       setCheckingAccess(false);
     }
-  }, [featuredProduct.slug, user]);
+  }, [featuredProduct.slug, isAdmin, user]);
 
   const syncCurrentDevice = useCallback(async () => {
     const info = getOrCreateClientDeviceInfo();
@@ -307,7 +307,6 @@ export function StudyMaterialsHub() {
   }, [isOwned, user]);
 
   const handleRequestPurchase = useCallback(() => {
-    setDownloadNotice(null);
     if (!user) {
       openCheckoutAfterLoginRef.current = true;
       setSignInModalOpen(true);
@@ -315,90 +314,6 @@ export function StudyMaterialsHub() {
     }
     setCheckoutOpen(true);
   }, [user]);
-
-  const handleDownloadProtectedPdf = useCallback(async () => {
-    if (!user) {
-      setSignInModalOpen(true);
-      return;
-    }
-
-    if (deviceLimitReached) {
-      setDeviceModalOpen(true);
-      return;
-    }
-
-    const supabase = getBrowserSupabaseClient();
-    if (!supabase) return;
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData?.session?.access_token;
-    if (!token) {
-      setSignInModalOpen(true);
-      return;
-    }
-
-    const devInfo = getOrCreateClientDeviceInfo();
-    const activeDevId = currentDeviceId || devInfo.deviceId;
-
-    setDownloadingPdf(true);
-    setDownloadNotice(null);
-    try {
-      const res = await fetch(
-        `/api/materials/download?productSlug=${encodeURIComponent(
-          featuredProduct.slug
-        )}&deviceId=${encodeURIComponent(activeDevId)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'x-device-id': activeDevId,
-          },
-        }
-      );
-      const payload = (await res.json()) as {
-        ok?: boolean;
-        signedUrl?: string;
-        expiresIn?: number;
-        deviceBlocked?: boolean;
-        limitReached?: boolean;
-        error?: string;
-      };
-
-      if (!res.ok || !payload.ok || !payload.signedUrl) {
-        if (payload.deviceBlocked) {
-          await syncCurrentDevice();
-          setDeviceModalOpen(true);
-        }
-        setDownloadNotice({
-          type: 'info',
-          text:
-            payload.error ||
-            'Không thể tạo đường dẫn tải bảo mật lúc này. Vui lòng thử lại sau.',
-        });
-        return;
-      }
-
-      // Trigger clean browser download without window.open / window.alert
-      const anchor = document.createElement('a');
-      anchor.href = payload.signedUrl;
-      anchor.download = 'Cam-Nang-HSK1-Chuan-3.0-HanNguStudio.pdf';
-      anchor.rel = 'noopener noreferrer';
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-
-      setDownloadNotice({
-        type: 'success',
-        text: `Đã cấp liên kết tải bảo mật (hiệu lực ${payload.expiresIn ?? 60} giây). Nếu trình duyệt chưa tự tải, bấm vào liên kết trực tiếp bên dưới.`,
-        signedUrl: payload.signedUrl,
-      });
-    } catch {
-      setDownloadNotice({
-        type: 'info',
-        text: 'Kết nối máy chủ tạm gián đoạn khi tạo link tải PDF.',
-      });
-    } finally {
-      setDownloadingPdf(false);
-    }
-  }, [currentDeviceId, deviceLimitReached, featuredProduct.slug, syncCurrentDevice, user]);
 
   const handleRedeemActivationCode = useCallback(
     async (e: React.FormEvent) => {
@@ -520,6 +435,8 @@ export function StudyMaterialsHub() {
     }
   }, []);
 
+  const hasUnlockedBundle = isOwned || isAdmin;
+
   const discountPct = calculateDiscountPercent(
     featuredProduct.price_vnd,
     featuredProduct.original_price_vnd
@@ -587,10 +504,10 @@ export function StudyMaterialsHub() {
                   Học liệu số mới · Chuẩn khung HSK 3.0
                 </span>
 
-                {isOwned ? (
+                {hasUnlockedBundle ? (
                   <span className="inline-flex items-center gap-1.5 font-bold text-[#0F766E] dark:text-[#2DD4BF]">
                     <CheckCircle2 className="h-4 w-4" />
-                    <span>Đã sở hữu trọn bộ</span>
+                    <span>{isAdmin ? 'Admin · Mở khóa trọn bộ' : 'Đã sở hữu trọn bộ'}</span>
                   </span>
                 ) : checkingAccess ? (
                   <span className="text-[var(--text-muted)]">Đang kiểm tra quyền sở hữu...</span>
@@ -668,37 +585,13 @@ export function StudyMaterialsHub() {
               </ul>
             </div>
 
-            {downloadNotice && (
-              <div
-                role="status"
-                className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
-                  downloadNotice.type === 'success'
-                    ? 'border-[#0F766E]/35 bg-[#F0FDFA] text-[#0F766E] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]'
-                    : 'border-[#B45309]/45 bg-[#FFFBEB] text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]'
-                }`}
-              >
-                <p className="font-medium">{downloadNotice.text}</p>
-                {downloadNotice.signedUrl && (
-                  <a
-                    href={downloadNotice.signedUrl}
-                    download="Cam-Nang-HSK1-Chuan-3.0-HanNguStudio.pdf"
-                    rel="noopener noreferrer"
-                    className="mt-2 inline-flex items-center gap-1.5 font-bold underline underline-offset-2"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>Bấm vào đây để tải xuống file PDF (Signed URL 60s)</span>
-                  </a>
-                )}
-              </div>
-            )}
-
-            {isOwned && deviceLimitReached && (
+            {hasUnlockedBundle && deviceLimitReached && !isAdmin && (
               <div
                 role="alert"
                 className="flex flex-col gap-2.5 rounded-xl border border-[#B45309]/55 bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D] sm:flex-row sm:items-center sm:justify-between"
               >
                 <p className="font-medium">
-                  Tài khoản đã đạt giới hạn tối đa {MAX_DEVICES} thiết bị đăng nhập. Vui lòng gỡ bớt thiết bị cũ để tải PDF và vào Phòng Luyện Tập.
+                  Tài khoản đã đạt giới hạn tối đa {MAX_DEVICES} thiết bị đăng nhập. Vui lòng gỡ bớt thiết bị cũ để đọc Cẩm Nang Tương Tác và vào Phòng Luyện Tập.
                 </p>
                 <button
                   type="button"
@@ -712,17 +605,8 @@ export function StudyMaterialsHub() {
 
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => setPreviewOpen(true)}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#FAF8F5] px-4 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:bg-[#20242D] dark:text-[#FAF8F5] whitespace-nowrap cursor-pointer sm:text-sm"
-              >
-                <Eye className="h-4 w-4 text-[#D4AF37]" />
-                <span>Xem thử miễn phí</span>
-              </button>
-
-              {isOwned ? (
-                deviceLimitReached ? (
+              {hasUnlockedBundle ? (
+                deviceLimitReached && !isAdmin ? (
                   <button
                     type="button"
                     onClick={() => setDeviceModalOpen(true)}
@@ -733,38 +617,43 @@ export function StudyMaterialsHub() {
                   </button>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      disabled={downloadingPdf}
-                      onClick={() => void handleDownloadProtectedPdf()}
-                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] disabled:opacity-60 whitespace-nowrap cursor-pointer sm:text-sm"
+                    <Link
+                      href={HSK1_EBOOK_ROUTE}
+                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap sm:text-sm"
                     >
-                      {downloadingPdf ? (
-                        <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
-                      ) : (
-                        <Download className="h-4 w-4 text-[#D4AF37]" />
-                      )}
-                      <span>{downloadingPdf ? 'Đang tạo link 60s...' : 'Tải Cẩm nang PDF'}</span>
-                    </button>
+                      <BookOpen className="h-4 w-4" />
+                      <span>Đọc Cẩm Nang Tương Tác</span>
+                    </Link>
 
                     <Link
                       href={featuredProduct.practice_route}
-                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap sm:text-sm"
+                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#FAF8F5] px-5 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:bg-[#20242D] dark:text-[#FAF8F5] whitespace-nowrap sm:text-sm"
                     >
-                      <Sparkles className="h-4 w-4" />
+                      <Sparkles className="h-4 w-4 text-[#D4AF37]" />
                       <span>Vào Phòng Luyện Tập HSK 1 (3.0)</span>
                     </Link>
                   </>
                 )
               ) : (
-                <button
-                  type="button"
-                  onClick={handleRequestPurchase}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer sm:text-sm"
-                >
-                  <Lock className="h-4 w-4 text-[#D4AF37]" />
-                  <span>Mua trọn bộ &amp; Mở khóa ngay</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOpen(true)}
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#FAF8F5] px-4 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:bg-[#20242D] dark:text-[#FAF8F5] whitespace-nowrap cursor-pointer sm:text-sm"
+                  >
+                    <Eye className="h-4 w-4 text-[#D4AF37]" />
+                    <span>Xem thử miễn phí</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleRequestPurchase}
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer sm:text-sm"
+                  >
+                    <Lock className="h-4 w-4 text-[#D4AF37]" />
+                    <span>Mua trọn bộ &amp; Mở khóa ngay</span>
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -774,12 +663,12 @@ export function StudyMaterialsHub() {
       {/* ===================================================================== */}
       {/* STUDENT ACTIVATION / GROUP STUDY CODE REDEMPTION BAR                  */}
       {/* ===================================================================== */}
-      {(!isOwned || redeemNotice) && (
+      {(!hasUnlockedBundle || redeemNotice) && (
         <section
           aria-label="Nhập mã kích hoạt hoặc mã học nhóm"
           className="mb-8 rounded-2xl border border-[#D4AF37]/60 bg-[#FAF8F5] p-4 shadow-2xs dark:bg-[#171A21] sm:p-5"
         >
-          {!isOwned && (
+          {!hasUnlockedBundle && (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/65 bg-[#0F294A] text-[#D4AF37]">
@@ -1124,7 +1013,7 @@ export function StudyMaterialsHub() {
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
         product={featuredProduct}
-        isOwned={isOwned}
+        isOwned={hasUnlockedBundle}
         onRequestPurchase={handleRequestPurchase}
       />
 
@@ -1133,7 +1022,6 @@ export function StudyMaterialsHub() {
         onClose={() => setCheckoutOpen(false)}
         product={featuredProduct}
         onPaidSuccess={() => setIsOwned(true)}
-        onDownloadPdf={() => void handleDownloadProtectedPdf()}
       />
 
       <QuickSignInModal
@@ -1144,7 +1032,7 @@ export function StudyMaterialsHub() {
         }}
         title="Đăng nhập để mở khóa & thanh toán"
         subtitle="Bảo mật quyền sở hữu tài liệu vĩnh viễn theo tài khoản"
-        description="Vui lòng đăng nhập nhanh bằng Gmail hoặc tài khoản Hán Ngữ Studio để xác nhận quyền sở hữu gói tài liệu HSK 1 (3.0) và tải xuống giáo trình."
+        description="Vui lòng đăng nhập nhanh bằng Gmail hoặc tài khoản Hán Ngữ Studio để xác nhận quyền sở hữu gói tài liệu HSK 1 (3.0) và mở khóa Cẩm Nang Tương Tác."
       />
 
       <DeviceLimitModal

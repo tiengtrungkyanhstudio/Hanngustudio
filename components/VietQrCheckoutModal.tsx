@@ -4,10 +4,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
+  BookOpen,
   Check,
   CheckCircle2,
   Copy,
-  Download,
   ExternalLink,
   Loader2,
   QrCode,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
+  HSK1_EBOOK_ROUTE,
   formatVndCurrency,
   type DigitalOrderRecord,
   type DigitalProductRecord,
@@ -48,7 +49,7 @@ interface VietQrCheckoutModalProps {
   onClose: () => void;
   product: DigitalProductRecord;
   onPaidSuccess: () => void;
-  onDownloadPdf: () => void;
+  onDownloadPdf?: () => void;
 }
 
 export function VietQrCheckoutModal({
@@ -56,7 +57,6 @@ export function VietQrCheckoutModal({
   onClose,
   product,
   onPaidSuccess,
-  onDownloadPdf,
 }: VietQrCheckoutModalProps) {
   const [mounted, setMounted] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -344,29 +344,27 @@ export function VietQrCheckoutModal({
                 <p className="text-xs leading-relaxed text-[#0F294A] dark:text-[#E2E8F0]">
                   Đơn hàng{' '}
                   <strong className="font-mono-tabular">#{activeOrder?.order_code}</strong> đã được
-                  xác nhận. Bạn có thể tải Cẩm nang PDF và vào Phòng Luyện Tập HSK 1 (3.0) ngay
-                  bây giờ.
+                  xác nhận. Bạn có thể mở đọc Cẩm Nang Tương Tác và vào Phòng Luyện Tập HSK 1 (3.0)
+                  ngay bây giờ.
                 </p>
               </div>
 
               <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDownloadPdf();
-                  }}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer"
+                <Link
+                  href={HSK1_EBOOK_ROUTE}
+                  onClick={onClose}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158] whitespace-nowrap"
                 >
-                  <Download className="h-4 w-4 text-[#D4AF37]" />
-                  <span>Tải Cẩm nang PDF</span>
-                </button>
+                  <BookOpen className="h-4 w-4" />
+                  <span>Đọc Cẩm Nang Tương Tác</span>
+                </Link>
 
                 <Link
                   href={product.practice_route}
                   onClick={onClose}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158] whitespace-nowrap"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0A1D36] whitespace-nowrap"
                 >
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles className="h-4 w-4 text-[#D4AF37]" />
                   <span>Vào Phòng Luyện Tập HSK 1 (3.0)</span>
                 </Link>
               </div>

@@ -16,6 +16,17 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const productSlug = searchParams.get('productSlug')?.trim() || HSK1_30_PRODUCT_SLUG;
 
+  if (auth.isAdmin) {
+    return NextResponse.json({
+      ok: true,
+      owned: true,
+      isAdmin: true,
+      orderCode: null,
+      paidAt: null,
+      unlockSource: 'admin',
+    });
+  }
+
   const { data, error } = await auth.dbClient
     .from('orders')
     .select('id, order_code, status, paid_at, product_slug')

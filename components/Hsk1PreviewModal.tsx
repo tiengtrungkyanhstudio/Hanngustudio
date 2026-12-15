@@ -188,7 +188,7 @@ export function Hsk1PreviewModal({
                     {currentPage.chapterLabel}
                   </span>
                   <span className="text-xs text-[var(--text-muted)]">
-                    Trích đoạn Cẩm nang PDF · Hán Ngữ Studio
+                    Trích đoạn Cẩm Nang Tương Tác · Hán Ngữ Studio
                   </span>
                 </div>
 

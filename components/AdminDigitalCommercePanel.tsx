@@ -1,20 +1,23 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
+  BookOpen,
   Check,
   Copy,
-  FileUp,
-  Lock,
+  Dumbbell,
   PackageCheck,
   RefreshCw,
   Save,
   ShoppingBag,
+  Sparkles,
 } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { AdminDevicesSection } from '@/components/AdminDevicesSection';
 import {
   DEFAULT_HSK1_PRODUCT,
+  HSK1_EBOOK_ROUTE,
   formatVndCurrency,
   type DigitalOrderRecord,
   type DigitalProductRecord,
@@ -39,9 +42,6 @@ export function AdminDigitalCommercePanel({
   const [copiedSql, setCopiedSql] = useState(false);
   const [product, setProduct] = useState<DigitalProductRecord>(DEFAULT_HSK1_PRODUCT);
   const [orders, setOrders] = useState<DigitalOrderRecord[]>([]);
-  const [storageFiles, setStorageFiles] = useState<
-    Array<{ name: string; size: number; updatedAt: string | null }>
-  >([]);
   const [gatewayStatus, setGatewayStatus] = useState<{
     payosConfigured: boolean;
     sepayConfigured: boolean;
@@ -55,10 +55,8 @@ export function AdminDigitalCommercePanel({
     String(DEFAULT_HSK1_PRODUCT.original_price_vnd)
   );
   const [pdfPathInput, setPdfPathInput] = useState(DEFAULT_HSK1_PRODUCT.pdf_storage_path);
-  const [selectedPdf, setSelectedPdf] = useState<File | null>(null);
 
   const [savingProduct, setSavingProduct] = useState(false);
-  const [uploadingPdf, setUploadingPdf] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -117,7 +115,6 @@ export function AdminDigitalCommercePanel({
         setPdfPathInput(activeProd.pdf_storage_path);
       }
       setOrders(data.orders ?? []);
-      setStorageFiles(data.storageFiles ?? []);
       setGatewayStatus(data.gatewayStatus ?? null);
     } catch {
       setNotice({
@@ -194,57 +191,6 @@ export function AdminDigitalCommercePanel({
     }
   };
 
-  const handleUploadPdf = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedPdf) {
-      setNotice({ type: 'error', text: 'Vui lòng chọn tệp PDF để tải lên Private Bucket.' });
-      return;
-    }
-
-    const supabase = getBrowserSupabaseClient();
-    if (!supabase) return;
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData?.session?.access_token;
-    if (!token) return;
-
-    setUploadingPdf(true);
-    setNotice(null);
-    try {
-      const formData = new FormData();
-      formData.append('file', selectedPdf);
-      formData.append('productSlug', product.slug);
-
-      const res = await fetch('/api/admin/digital-commerce', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: formData,
-      });
-
-      const payload = (await res.json()) as {
-        ok?: boolean;
-        storagePath?: string;
-        error?: string;
-      };
-
-      if (!res.ok || !payload.ok || !payload.storagePath) {
-        setNotice({ type: 'error', text: payload.error || 'Tải tệp PDF lên thất bại.' });
-        return;
-      }
-
-      setPdfPathInput(payload.storagePath);
-      setSelectedPdf(null);
-      setNotice({
-        type: 'success',
-        text: `Đã tải file PDF lên Private Bucket "premium-materials" (${payload.storagePath}) và cập nhật đường dẫn tải bảo mật.`,
-      });
-      await loadCommerceData();
-    } finally {
-      setUploadingPdf(false);
-    }
-  };
-
   const paidOrdersCount = orders.filter((o) => o.status === 'paid').length;
   const totalRevenue = orders
     .filter((o) => o.status === 'paid')
@@ -259,7 +205,7 @@ export function AdminDigitalCommercePanel({
         <div>
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
             <ShoppingBag className="h-4 w-4" />
-            <span>Quản trị Admin · Bảng digital_products, orders &amp; Private Bucket premium-materials</span>
+            <span>Quản trị Admin · Bảng digital_products, orders &amp; Sách Điện Tử Tương Tác</span>
           </p>
           <h2
             id="admin-digital-commerce-heading"
@@ -277,7 +223,7 @@ export function AdminDigitalCommercePanel({
                   ? 'SePay (Đã cấu hình)'
                   : 'Chế độ kiểm thử Admin (Chưa gắn key PayOS/SePay)'}
               </strong>{' '}
-              · Signed URL Service Key:{' '}
+              · Quyền quản trị Service Key:{' '}
               <strong>{gatewayStatus.hasServiceRoleKey ? 'Sẵn sàng' : 'Chưa cấu hình'}</strong>
             </p>
           )}
@@ -290,7 +236,7 @@ export function AdminDigitalCommercePanel({
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/70 bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
           >
             {copiedSql ? <Check className="h-3.5 w-3.5 text-[#0F766E]" /> : <Copy className="h-3.5 w-3.5 text-[#D4AF37]" />}
-            <span>{copiedSql ? 'Đã chép SQL' : 'Sao chép SQL bảng & Bucket'}</span>
+            <span>{copiedSql ? 'Đã chép SQL' : 'Sao chép SQL cấu trúc bảng'}</span>
           </button>
 
           <button
@@ -307,10 +253,10 @@ export function AdminDigitalCommercePanel({
       {missingTables && (
         <div className="mt-4 rounded-xl border border-[#D4AF37] bg-[#FFFBEB] p-4 text-xs leading-relaxed text-[#92400E] dark:bg-[#2A2212] dark:text-[#FDE68A]">
           <p className="font-bold">
-            Supabase chưa có bảng digital_products / orders hoặc Private Bucket premium-materials.
+            Supabase chưa có bảng digital_products hoặc orders.
           </p>
           <p className="mt-1">
-            Hãy bấm nút <strong>&ldquo;Sao chép SQL bảng &amp; Bucket&rdquo;</strong> ở góc trên và chạy trong Supabase SQL Editor để kích hoạt đầy đủ luồng đơn hàng &amp; tải file bảo mật.
+            Hãy bấm nút <strong>&ldquo;Sao chép SQL cấu trúc bảng&rdquo;</strong> ở góc trên và chạy trong Supabase SQL Editor để kích hoạt đầy đủ luồng đơn hàng &amp; mở khóa Sách Điện Tử Tương Tác.
           </p>
         </div>
       )}
@@ -396,23 +342,6 @@ export function AdminDigitalCommercePanel({
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="dc-pdf-path"
-              className="mb-1 block text-xs font-semibold text-[var(--text-ink)]"
-            >
-              Đường dẫn file trong Private Bucket (premium-materials)
-            </label>
-            <input
-              id="dc-pdf-path"
-              type="text"
-              required
-              value={pdfPathInput}
-              onChange={(e) => setPdfPathInput(e.target.value)}
-              className="font-mono min-h-[42px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)]"
-            />
-          </div>
-
           <div className="flex justify-end">
             <button
               type="submit"
@@ -425,68 +354,51 @@ export function AdminDigitalCommercePanel({
           </div>
         </form>
 
-        {/* Right: Direct PDF Upload to Private Bucket premium-materials */}
-        <form
-          onSubmit={handleUploadPdf}
-          className="flex flex-col justify-between space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5"
-        >
+        {/* Right: Interactive Web E-book & Practice Room Overview */}
+        <div className="flex flex-col justify-between space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-              <Lock className="h-4 w-4 text-[#D4AF37]" />
-              <span>Tải Cẩm nang PDF lên Private Bucket (premium-materials)</span>
+              <Sparkles className="h-4 w-4 text-[#D4AF37]" />
+              <span>Mô hình Sách Điện Tử Tương Tác Trực Tiếp Trên Web</span>
             </div>
 
             <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-              File tải lên được khóa kín quyền công khai. Chỉ học viên có đơn hàng{' '}
-              <code className="font-mono">paid</code> mới được cấp link tải Signed URL 60 giây.
+              Phần tài liệu HSK 1 (3.0) đã được chuyển sang <strong>Cẩm Nang Tương Tác</strong> chạy trực tiếp trên trình duyệt — bỏ hoàn toàn việc tải file PDF thô. Tài khoản Admin và học viên đã kích hoạt gói được mở khóa cả 2 khu vực dưới đây (áp dụng giới hạn 5 thiết bị/tài khoản thường):
             </p>
 
-            <div>
-              <label
-                htmlFor="dc-pdf-file"
-                className="mb-1.5 block text-xs font-semibold text-[var(--text-ink)]"
-              >
-                Chọn file PDF Cẩm nang HSK 1 (3.0) (tối đa 50MB)
-              </label>
-              <input
-                id="dc-pdf-file"
-                type="file"
-                accept=".pdf,application/pdf"
-                onChange={(e) => setSelectedPdf(e.target.files?.[0] ?? null)}
-                className="block w-full cursor-pointer rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-ink)]"
-              />
-            </div>
-
-            {storageFiles.length > 0 && (
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs">
-                <p className="font-semibold text-[#0F294A] dark:text-[#D4AF37]">
-                  File hiện có trong Private Bucket:
-                </p>
-                <ul className="mt-1.5 space-y-1 text-[var(--text-muted)]">
-                  {storageFiles.slice(0, 4).map((f) => (
-                    <li key={f.name} className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                      <span className="truncate">{f.name}</span>
-                      <span className="shrink-0 font-mono-tabular">
-                        {f.size > 0 ? `${(f.size / 1024 / 1024).toFixed(2)} MB` : 'PDF'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <ul className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 text-xs text-[var(--text-ink)]">
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                <span>
+                  <strong>Cẩm Nang Tương Tác (/tai-lieu/cam-nang-hsk1):</strong> Lộ trình 4 bước, bảng thanh điệu &amp; biến điệu, từ vựng 8 chủ đề, 25 cấu trúc ngữ pháp kèm giọng Bắc Kinh 1.0x / 0.75x và nút In / Lưu PDF có watermark cá nhân.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                <span>
+                  <strong>Phòng Luyện Tập HSK 1 (/tai-lieu/luyen-tap-hsk1):</strong> 4 chuyên đề thực chiến tương tác &amp; tự chấm điểm lưu lịch sử học tập.
+                </span>
+              </li>
+            </ul>
           </div>
 
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={uploadingPdf || !selectedPdf}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158] disabled:opacity-50 cursor-pointer"
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <Link
+              href={HSK1_EBOOK_ROUTE}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158]"
             >
-              <FileUp className="h-3.5 w-3.5" />
-              <span>{uploadingPdf ? 'Đang tải lên Storage...' : 'Tải PDF lên Private Bucket'}</span>
-            </button>
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>Mở Cẩm Nang Tương Tác</span>
+            </Link>
+            <Link
+              href="/tai-lieu/luyen-tap-hsk1"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#0F294A] bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#0A1D36]"
+            >
+              <Dumbbell className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Vào Phòng Luyện Tập</span>
+            </Link>
           </div>
-        </form>
+        </div>
       </div>
 
       {/* Orders Table */}

@@ -236,3 +236,67 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Clean Print Styling for Interactive HSK 1 E-book (Personal Copyright Watermark) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 18mm 14mm 18mm 14mm;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #0F294A !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .site-header,
+  .site-safe-footer,
+  .no-print {
+    display: none !important;
+  }
+
+  .ebook-print-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #D4AF37;
+    padding: 4px 0 6px 0;
+    font-size: 9.5px;
+    color: rgba(15, 41, 74, 0.58) !important;
+    background: #FFFFFF !important;
+  }
+
+  .ebook-print-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid #D4AF37;
+    padding: 6px 0 2px 0;
+    font-size: 9.5px;
+    color: rgba(15, 41, 74, 0.58) !important;
+    background: #FFFFFF !important;
+  }
+
+  .ebook-print-body {
+    padding-top: 24px !important;
+    padding-bottom: 24px !important;
+  }
+
+  .ebook-print-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+  }
+}

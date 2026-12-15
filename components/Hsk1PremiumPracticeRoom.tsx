@@ -10,8 +10,6 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
-  Download,
-  ExternalLink,
   Headphones,
   Layers,
   Loader2,
@@ -22,7 +20,7 @@ import {
   Unlock,
   Volume2,
 } from 'lucide-react';
-import { useAuth } from '@/components/AuthProvider';
+import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
@@ -39,6 +37,7 @@ import {
 import {
   DEFAULT_HSK1_PRODUCT,
   HSK1_30_PRODUCT_SLUG,
+  HSK1_EBOOK_ROUTE,
   calculateDiscountPercent,
   formatVndCurrency,
   normalizeDigitalProductRecord,
@@ -93,6 +92,7 @@ function TopicIcon({ topicId }: { topicId: Hsk1TopicId }) {
 
 export function Hsk1PremiumPracticeRoom() {
   const { user, loading: authLoading } = useAuth();
+  const isAdmin = Boolean(user && isOfficialAdminEmail(user.email));
   const {
     isLoading: ttsLoading,
     isPlaying: ttsPlaying,
@@ -110,14 +110,6 @@ export function Hsk1PremiumPracticeRoom() {
   const [signInOpen, setSignInOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const openCheckoutAfterLoginRef = useRef(false);
-
-  // PDF Download state
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
-  const [downloadNotice, setDownloadNotice] = useState<{
-    type: 'success' | 'info';
-    text: string;
-    signedUrl?: string;
-  } | null>(null);
 
   // 5-device limit state
   const [currentDeviceId, setCurrentDeviceId] = useState('');
@@ -228,9 +220,9 @@ export function Hsk1PremiumPracticeRoom() {
 
       if (accessRes.ok) {
         const payload = (await accessRes.json()) as { ok?: boolean; owned?: boolean };
-        setIsOwned(Boolean(payload.ok && payload.owned));
+        setIsOwned(Boolean((payload.ok && payload.owned) || isAdmin));
       } else {
-        setIsOwned(false);
+        setIsOwned(isAdmin);
       }
 
       if (deviceRes && deviceRes.ok) {
@@ -238,15 +230,15 @@ export function Hsk1PremiumPracticeRoom() {
         if (devPayload.ok) {
           setLinkedDevices(devPayload.devices ?? []);
           setRemovalsUsed(devPayload.removalsUsedLast30Days ?? 0);
-          setDeviceLimitReached(Boolean(devPayload.limitReached));
+          setDeviceLimitReached(Boolean(devPayload.limitReached) && !isAdmin);
         }
       }
     } catch {
-      setIsOwned(false);
+      setIsOwned(isAdmin);
     } finally {
       setCheckingAccess(false);
     }
-  }, [authLoading, user]);
+  }, [authLoading, isAdmin, user]);
 
   useEffect(() => {
     void loadProductInfo();
@@ -459,87 +451,6 @@ export function Hsk1PremiumPracticeRoom() {
     setCheckoutOpen(true);
   }, [user]);
 
-  const handleDownloadProtectedPdf = useCallback(async () => {
-    if (!user) {
-      setSignInOpen(true);
-      return;
-    }
-
-    if (deviceLimitReached) {
-      setDeviceModalOpen(true);
-      return;
-    }
-
-    const supabase = getBrowserSupabaseClient();
-    if (!supabase) return;
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData?.session?.access_token;
-    if (!token) {
-      setSignInOpen(true);
-      return;
-    }
-
-    const devInfo = getOrCreateClientDeviceInfo();
-    const activeDevId = currentDeviceId || devInfo.deviceId;
-
-    setDownloadingPdf(true);
-    setDownloadNotice(null);
-    try {
-      const res = await fetch(
-        `/api/materials/download?productSlug=${encodeURIComponent(
-          product.slug
-        )}&deviceId=${encodeURIComponent(activeDevId)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'x-device-id': activeDevId,
-          },
-        }
-      );
-      const payload = (await res.json()) as {
-        ok?: boolean;
-        signedUrl?: string;
-        expiresIn?: number;
-        deviceBlocked?: boolean;
-        error?: string;
-      };
-      if (!res.ok || !payload.ok || !payload.signedUrl) {
-        if (payload.deviceBlocked) {
-          setDeviceModalOpen(true);
-          void checkAccess();
-        }
-        setDownloadNotice({
-          type: 'info',
-          text:
-            payload.error ||
-            'Không thể tạo liên kết tải Cẩm nang PDF lúc này. Vui lòng thử lại sau.',
-        });
-        return;
-      }
-
-      const anchor = document.createElement('a');
-      anchor.href = payload.signedUrl;
-      anchor.download = 'Cam-Nang-HSK1-Chuan-3.0-HanNguStudio.pdf';
-      anchor.rel = 'noopener noreferrer';
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-
-      setDownloadNotice({
-        type: 'success',
-        text: `Đã tạo liên kết tải bảo mật (hiệu lực ${payload.expiresIn ?? 60} giây).`,
-        signedUrl: payload.signedUrl,
-      });
-    } catch {
-      setDownloadNotice({
-        type: 'info',
-        text: 'Kết nối máy chủ tạm gián đoạn khi tải PDF.',
-      });
-    } finally {
-      setDownloadingPdf(false);
-    }
-  }, [checkAccess, currentDeviceId, deviceLimitReached, product.slug, user]);
-
   const handleToggleTile = (questionId: string, tileIndex: number) => {
     if (submitted) return;
     setTileSelections((prev) => {
@@ -596,7 +507,7 @@ export function Hsk1PremiumPracticeRoom() {
   }
 
   // Locked gate screen if user has not purchased
-  if (!isOwned) {
+  if (!isOwned && !isAdmin) {
     return (
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -653,7 +564,7 @@ export function Hsk1PremiumPracticeRoom() {
             <div className="flex flex-col gap-4 rounded-2xl border border-[#D4AF37]/60 bg-[#FAF8F5] p-5 dark:bg-[#171A21] sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-semibold text-[var(--text-muted)]">
-                  Trọn gói Cẩm nang PDF + Phòng Luyện Tập 4 chuyên đề
+                  Trọn gói Cẩm Nang Tương Tác + Phòng Luyện Tập 4 chuyên đề
                 </p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
                   <span className="font-mono-tabular text-2xl font-bold text-[#0F294A] dark:text-[#D4AF37]">
@@ -733,16 +644,13 @@ export function Hsk1PremiumPracticeRoom() {
             setIsOwned(true);
             void checkAccess();
           }}
-          onDownloadPdf={() => {
-            void handleDownloadProtectedPdf();
-          }}
         />
       </div>
     );
   }
 
   // Device limit lockout gate (when user owns package but already reached MAX_DEVICES = 5)
-  if (isOwned && deviceLimitReached) {
+  if ((isOwned || isAdmin) && deviceLimitReached && !isAdmin) {
     return (
       <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -773,7 +681,7 @@ export function Hsk1PremiumPracticeRoom() {
           <div className="space-y-4 p-6 sm:p-8">
             <div className="rounded-xl border border-[#B45309]/45 bg-[#FFFBEB] p-4 text-xs leading-relaxed text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]">
               <p className="font-semibold">
-                Cả Phòng Luyện Tập HSK 1 (3.0) và chức năng tải file Cẩm nang PDF đều được tạm khóa trên trình duyệt này cho tới khi bạn gỡ ít nhất 1 thiết bị cũ trong danh sách {MAX_DEVICES} thiết bị.
+                Cả Phòng Luyện Tập HSK 1 (3.0) và Cẩm Nang Tương Tác đều được tạm khóa trên trình duyệt này cho tới khi bạn gỡ ít nhất 1 thiết bị cũ trong danh sách {MAX_DEVICES} thiết bị.
               </p>
             </div>
 
@@ -850,47 +758,17 @@ export function Hsk1PremiumPracticeRoom() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={downloadingPdf}
-            onClick={() => void handleDownloadProtectedPdf()}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#0A1D36] disabled:opacity-55 whitespace-nowrap cursor-pointer"
+          <Link
+            href={HSK1_EBOOK_ROUTE}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158] whitespace-nowrap"
           >
-            {downloadingPdf ? (
-              <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
-            ) : (
-              <Download className="h-4 w-4 text-[#D4AF37]" />
-            )}
-            <span>{downloadingPdf ? 'Đang tạo link...' : 'Tải Cẩm nang PDF'}</span>
-          </button>
+            <BookOpen className="h-4 w-4" />
+            <span>Đọc Cẩm Nang Tương Tác</span>
+          </Link>
 
           <PlaybackSpeedControl compact />
         </div>
       </header>
-
-      {downloadNotice && (
-        <div
-          role="status"
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
-            downloadNotice.type === 'success'
-              ? 'border-[#0F766E]/45 bg-[#F0FDFA] text-[#0F766E] dark:bg-[#0F766E]/15 dark:text-[#5EEAD4]'
-              : 'border-[#B45309]/45 bg-[#FFFBEB] text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]'
-          }`}
-        >
-          <span>{downloadNotice.text}</span>
-          {downloadNotice.signedUrl && (
-            <a
-              href={downloadNotice.signedUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-bold underline"
-            >
-              <span>Mở liên kết tải trực tiếp</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          )}
-        </div>
-      )}
 
       {/* 4 Topic Switcher */}
       <nav

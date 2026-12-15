@@ -1,5 +1,9 @@
 export const HSK1_30_PRODUCT_SLUG = 'tron-bo-hsk1-chuan-30';
+export const HSK1_EBOOK_ROUTE = '/tai-lieu/cam-nang-hsk1';
 export const PREMIUM_MATERIALS_BUCKET = 'premium-materials';
+
+export const HSK1_EBOOK_FIRST_FEATURE =
+  'Đọc trọn bộ Cẩm nang Tương tác 300 từ vựng & 25 cấu trúc ngữ pháp HSK 1 (3.0) ngay trên web, tích hợp giọng đọc Bắc Kinh chuẩn cho từng từ và câu ví dụ';
 
 export interface DigitalProductRecord {
   id: string;
@@ -40,14 +44,15 @@ export interface DigitalOrderRecord {
 export const DEFAULT_HSK1_PRODUCT: DigitalProductRecord = {
   id: 'default-hsk1-30-bundle',
   slug: HSK1_30_PRODUCT_SLUG,
-  title: 'Trọn Bộ HSK 1 (Chuẩn HSK 3.0): Cẩm Nang PDF & Phòng Luyện Tập Thực Chiến',
-  subtitle: 'Lộ trình 300 từ vựng HSK 1 (3.0) · 4 Chuyên đề tương tác & Đề thi thử có giải thích chi tiết',
+  title: 'Trọn Bộ HSK 1 (Chuẩn HSK 3.0): Cẩm Nang Tương Tác & Phòng Luyện Tập Thực Chiến',
+  subtitle:
+    'Sách điện tử tương tác 3 chương (300 từ vựng · 25 ngữ pháp) & Phòng Luyện Tập 4 chuyên đề',
   description:
-    'Bộ học liệu số độc quyền được biên soạn theo chuẩn khung năng lực HSK 3.0 mới nhất: kết hợp Cẩm nang PDF trình bày khoa học (tải bảo mật) và Phòng Luyện Tập Tương Tác 4 chuyên đề tích hợp giọng đọc Neural Nam/Nữ Bắc Kinh.',
+    'Bộ học liệu số độc quyền được biên soạn theo chuẩn khung năng lực HSK 3.0 mới nhất: kết hợp Sách Điện Tử Tương Tác ngay trên web (nghe phát âm Bắc Kinh 1.0x / 0.75x, tìm kiếm nhanh, chế độ che Pinyin/Nghĩa ôn tập & in đóng dấu cá nhân) cùng Phòng Luyện Tập Thực Chiến 4 chuyên đề.',
   price_vnd: 149000,
   original_price_vnd: 299000,
   features: [
-    'Cẩm nang PDF 300 từ vựng HSK 1 (chuẩn 3.0) kèm Pinyin, Hán-Việt, quy tắc biến điệu & 25 cấu trúc ngữ pháp cốt lõi',
+    HSK1_EBOOK_FIRST_FEATURE,
     'Mở khóa vĩnh viễn Phòng Luyện Tập Thực Chiến 4 chuyên đề chuyên sâu ngay trên web (máy tính, iPad, điện thoại)',
     'Luyện Nghe hiểu tích hợp giọng đọc chuẩn Bắc Kinh Nam/Nữ ở hai tốc độ 0.75x và 1.0x cho từng câu hỏi',
     'Ghép từ thành câu tương tác, bộ đề thi thử tính giờ, chấm điểm tự động và đồng bộ lịch sử học tập cá nhân',
@@ -87,8 +92,13 @@ export function normalizeDigitalProductRecord(
   raw: Record<string, unknown>
 ): DigitalProductRecord | null {
   const slug = typeof raw.slug === 'string' && raw.slug.trim() ? raw.slug.trim() : '';
-  const title = typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : '';
-  if (!slug || !title) return null;
+  const rawTitle = typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : '';
+  if (!slug || !rawTitle) return null;
+
+  const title =
+    slug === HSK1_30_PRODUCT_SLUG && rawTitle.includes('Cẩm Nang PDF')
+      ? rawTitle.replace('Cẩm Nang PDF', 'Cẩm Nang Tương Tác')
+      : rawTitle;
 
   const rawPrice = Number(raw.price_vnd);
   const rawOriginal = Number(raw.original_price_vnd);
@@ -121,6 +131,9 @@ export function normalizeDigitalProductRecord(
   }
   if (features.length === 0) {
     features = [...DEFAULT_HSK1_PRODUCT.features];
+  } else if (slug === HSK1_30_PRODUCT_SLUG) {
+    // Always keep the first benefit aligned with the Interactive Web E-book model
+    features = [HSK1_EBOOK_FIRST_FEATURE, ...features.slice(1)];
   }
 
   return {
@@ -135,7 +148,9 @@ export function normalizeDigitalProductRecord(
         ? raw.subtitle.trim()
         : DEFAULT_HSK1_PRODUCT.subtitle,
     description:
-      typeof raw.description === 'string' && raw.description.trim()
+      typeof raw.description === 'string' &&
+      raw.description.trim() &&
+      !(slug === HSK1_30_PRODUCT_SLUG && raw.description.includes('Cẩm nang PDF'))
         ? raw.description.trim()
         : DEFAULT_HSK1_PRODUCT.description,
     price_vnd,

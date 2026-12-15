@@ -39,11 +39,11 @@ const POLICY_DETAILS: Record<
   },
   delivery: {
     title: 'Chính sách giao nhận tài liệu số',
-    subtitle: 'Kích hoạt quyền tải Cẩm nang PDF bảo mật & mở khóa Phòng luyện tập tức thì',
+    subtitle: 'Mở khóa Cẩm Nang Tương Tác & Phòng Luyện Tập HSK 1 (3.0) tức thì',
     paragraphs: [
-      'Sản phẩm số ("Trọn Bộ HSK 1 (Chuẩn HSK 3.0): Cẩm Nang PDF & Phòng Luyện Tập Thực Chiến") được bàn giao hoàn toàn trực tuyến gắn liền với tài khoản đã đăng nhập khi mua hàng.',
-      'Ngay sau khi giao dịch VietQR hoàn tất, tài khoản của bạn được cấp quyền tải trực tiếp Cẩm nang PDF từ kho lưu trữ bảo mật (đường dẫn tải riêng tư có hiệu lực trong 60 giây cho mỗi lượt bấm) và mở khóa vĩnh viễn Phòng Luyện Tập HSK 1 (3.0) gồm 4 chuyên đề ngay trên web.',
-      'Bạn có thể đăng nhập lại đúng tài khoản đã mua trên máy tính, iPad hoặc điện thoại bất kỳ lúc nào để tiếp tục luyện thi và tải lại tài liệu.',
+      'Sản phẩm số ("Trọn Bộ HSK 1 (Chuẩn HSK 3.0): Cẩm Nang Tương Tác & Phòng Luyện Tập Thực Chiến") được kích hoạt hoàn toàn trực tuyến gắn liền với tài khoản đã thanh toán hoặc kích hoạt mã học nhóm.',
+      'Ngay sau khi giao dịch VietQR hoàn tất hoặc nhập mã kích hoạt thành công, tài khoản của bạn được mở khóa trọn đời Sách Điện Tử Tương Tác 3 chương trên web (tích hợp giọng đọc Bắc Kinh 1.0x/0.75x, tìm kiếm, che phiên âm/nghĩa ôn tập & in bản quyền cá nhân) cùng Phòng Luyện Tập Thực Chiến 4 chuyên đề.',
+      'Bạn có thể đăng nhập lại đúng tài khoản đã mua trên tối đa 5 thiết bị (máy tính, iPad hoặc điện thoại) bất kỳ lúc nào để học tập liên tục.',
     ],
   },
   refund: {
