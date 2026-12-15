@@ -108,6 +108,23 @@ export async function POST(request: Request) {
     });
   }
 
+  const { data: existingRedemption } = await auth.dbClient
+    .from('code_redemptions')
+    .select('id, code_text, redeemed_at')
+    .eq('user_id', auth.user.id)
+    .eq('product_slug', product.slug)
+    .limit(1)
+    .maybeSingle();
+
+  if (existingRedemption) {
+    return NextResponse.json({
+      ok: true,
+      alreadyOwned: true,
+      order: null,
+      product,
+    });
+  }
+
   const orderCode = generateRandomOrderCode();
   const transferMemo = `HSK${orderCode}`;
   const amountVnd = product.price_vnd;

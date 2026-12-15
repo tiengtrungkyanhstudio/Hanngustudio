@@ -77,7 +77,7 @@ export async function GET(request: Request) {
     }
   }
 
-  // 1. Verify paid order for this user and product
+  // 1. Verify paid order or redeemed activation code for this user and product
   const { data: paidOrder, error: orderErr } = await auth.dbClient
     .from('orders')
     .select('id, order_code, status, paid_at')
@@ -87,21 +87,35 @@ export async function GET(request: Request) {
     .limit(1)
     .maybeSingle();
 
-  if (orderErr) {
-    if (isMissingTableError(orderErr)) {
-      return NextResponse.json(
-        { ok: false, error: 'Chưa khởi tạo bảng orders trên Supabase.' },
-        { status: 503 }
-      );
-    }
+  if (orderErr && !isMissingTableError(orderErr)) {
     return NextResponse.json({ ok: false, error: orderErr.message }, { status: 500 });
   }
 
+  let hasRedeemedCode = false;
   if (!paidOrder) {
+    const { data: redemptionRow, error: redErr } = await auth.dbClient
+      .from('code_redemptions')
+      .select('id')
+      .eq('user_id', auth.user.id)
+      .eq('product_slug', productSlug)
+      .limit(1)
+      .maybeSingle();
+
+    if (!redErr && redemptionRow) {
+      hasRedeemedCode = true;
+    } else if (orderErr && isMissingTableError(orderErr) && (!redErr || isMissingTableError(redErr))) {
+      return NextResponse.json(
+        { ok: false, error: 'Chưa khởi tạo bảng orders hoặc code_redemptions trên Supabase.' },
+        { status: 503 }
+      );
+    }
+  }
+
+  if (!paidOrder && !hasRedeemedCode) {
     return NextResponse.json(
       {
         ok: false,
-        error: 'Tài khoản chưa sở hữu gói tài liệu này. Vui lòng hoàn tất thanh toán để mở khóa.',
+        error: 'Tài khoản chưa sở hữu gói tài liệu này. Vui lòng hoàn tất thanh toán hoặc nhập mã kích hoạt để mở khóa.',
       },
       { status: 403 }
     );

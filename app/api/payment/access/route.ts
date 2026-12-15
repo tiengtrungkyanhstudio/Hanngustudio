@@ -26,17 +26,53 @@ export async function GET(request: Request) {
     .limit(1)
     .maybeSingle();
 
-  if (error) {
-    if (isMissingTableError(error)) {
-      return NextResponse.json({ ok: true, owned: false, missingTable: true });
-    }
+  if (error && !isMissingTableError(error)) {
     return NextResponse.json({ ok: false, owned: false, error: error.message }, { status: 500 });
+  }
+
+  if (data) {
+    return NextResponse.json({
+      ok: true,
+      owned: true,
+      orderCode: data.order_code ?? null,
+      paidAt: data.paid_at ?? null,
+      unlockSource: 'order',
+    });
+  }
+
+  // Also check code_redemptions (group / activation codes)
+  const { data: redemptionRow, error: redemptionErr } = await auth.dbClient
+    .from('code_redemptions')
+    .select('id, code_text, redeemed_at, product_slug')
+    .eq('user_id', auth.user.id)
+    .eq('product_slug', productSlug)
+    .order('redeemed_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (redemptionErr && !isMissingTableError(redemptionErr)) {
+    return NextResponse.json(
+      { ok: false, owned: false, error: redemptionErr.message },
+      { status: 500 }
+    );
+  }
+
+  if (redemptionRow) {
+    return NextResponse.json({
+      ok: true,
+      owned: true,
+      orderCode: null,
+      paidAt: redemptionRow.redeemed_at ?? null,
+      activationCode: redemptionRow.code_text ?? null,
+      unlockSource: 'activation_code',
+    });
   }
 
   return NextResponse.json({
     ok: true,
-    owned: Boolean(data),
-    orderCode: data?.order_code ?? null,
-    paidAt: data?.paid_at ?? null,
+    owned: false,
+    missingTable: Boolean(error && isMissingTableError(error)),
+    orderCode: null,
+    paidAt: null,
   });
 }

@@ -11,18 +11,26 @@ import {
   Eye,
   FileText,
   Headphones,
+  KeyRound,
   Link2,
   Loader2,
   Lock,
   Sparkles,
+  Tag,
   Unlock,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { AdminActivationCodesPanel } from '@/components/AdminActivationCodesPanel';
 import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
 import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
+import {
+  GROUP_PRICING_TIERS,
+  parseRedeemRpcResult,
+  sanitizeActivationCodeText,
+} from '@/lib/activationCodes';
 import {
   MAX_DEVICES,
   getOrCreateClientDeviceInfo,
@@ -124,6 +132,15 @@ export function StudyMaterialsHub() {
   const [removalsUsed, setRemovalsUsed] = useState(0);
   const [deviceLimitReached, setDeviceLimitReached] = useState(false);
   const [deviceModalOpen, setDeviceModalOpen] = useState(false);
+
+  // Student activation / group code redemption states
+  const [codeDrawerOpen, setCodeDrawerOpen] = useState(false);
+  const [activationCodeInput, setActivationCodeInput] = useState('');
+  const [redeemingCode, setRedeemingCode] = useState(false);
+  const [redeemNotice, setRedeemNotice] = useState<{
+    type: 'success' | 'info';
+    text: string;
+  } | null>(null);
 
   const openCheckoutAfterLoginRef = useRef(false);
 
@@ -383,6 +400,90 @@ export function StudyMaterialsHub() {
     }
   }, [currentDeviceId, deviceLimitReached, featuredProduct.slug, syncCurrentDevice, user]);
 
+  const handleRedeemActivationCode = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      const cleaned = sanitizeActivationCodeText(activationCodeInput);
+      if (!cleaned) {
+        setRedeemNotice({
+          type: 'info',
+          text: 'Vui lòng nhập mã kích hoạt hoặc mã học nhóm trước khi xác nhận.',
+        });
+        return;
+      }
+
+      if (!user) {
+        openCheckoutAfterLoginRef.current = false;
+        setRedeemNotice({
+          type: 'info',
+          text: 'Vui lòng đăng nhập tài khoản Gmail trước để gắn quyền sở hữu trọn bộ HSK 1 (3.0) vào tài khoản của bạn.',
+        });
+        setSignInModalOpen(true);
+        return;
+      }
+
+      const supabase = getBrowserSupabaseClient();
+      if (!supabase) {
+        setRedeemNotice({
+          type: 'info',
+          text: 'Không thể kết nối máy chủ xác thực lúc này. Vui lòng thử lại sau.',
+        });
+        return;
+      }
+
+      setRedeemingCode(true);
+      setRedeemNotice(null);
+      try {
+        const { data, error } = await supabase.rpc('redeem_activation_code', {
+          p_code: cleaned,
+        });
+
+        if (error) {
+          const msg = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
+          if (msg.includes('redeem_activation_code') || msg.includes('does not exist')) {
+            setRedeemNotice({
+              type: 'info',
+              text: 'Hệ thống kích hoạt mã đang chờ cập nhật bảng dữ liệu trên Supabase. Vui lòng báo Quản trị viên chạy SQL cập nhật.',
+            });
+          } else {
+            setRedeemNotice({
+              type: 'info',
+              text: error.message || 'Không thể kiểm tra mã kích hoạt lúc này.',
+            });
+          }
+          return;
+        }
+
+        const parsed = parseRedeemRpcResult(data);
+        if (!parsed.ok) {
+          setRedeemNotice({
+            type: 'info',
+            text: parsed.message,
+          });
+          return;
+        }
+
+        setIsOwned(true);
+        setCodeDrawerOpen(false);
+        setActivationCodeInput('');
+        setRedeemNotice({
+          type: 'success',
+          text: parsed.message,
+        });
+        void checkOwnership();
+        void syncCurrentDevice();
+      } catch {
+        setRedeemNotice({
+          type: 'info',
+          text: 'Kết nối bị gián đoạn khi kiểm tra mã kích hoạt. Vui lòng thử lại.',
+        });
+      } finally {
+        setRedeemingCode(false);
+      }
+    },
+    [activationCodeInput, checkOwnership, syncCurrentDevice, user]
+  );
+
   const filteredMaterials = useMemo(() => {
     return materials.filter((item) => {
       if (selectedCategory !== 'all' && item.category !== selectedCategory) {
@@ -526,6 +627,36 @@ export function StudyMaterialsHub() {
                 </span>
               </div>
 
+              {/* Group Pricing Tiers Box */}
+              <div className="rounded-xl border border-[#D4AF37]/50 bg-[#FAF8F5] p-3.5 dark:bg-[#171A21]">
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+                  <Tag className="h-3.5 w-3.5" />
+                  <span>Bảng giá ưu đãi Cá nhân &amp; Gói Học Nhóm</span>
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {GROUP_PRICING_TIERS.map((tier) => (
+                    <div
+                      key={tier.id}
+                      className="rounded-lg border border-[#D4AF37]/35 bg-[var(--bg-surface)] px-3 py-2"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xs font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                          {tier.name}
+                        </span>
+                        <span className="font-mono-tabular text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
+                          {tier.priceLabel}
+                        </span>
+                      </div>
+                      {tier.savingsNote && (
+                        <p className="mt-1 text-[11px] leading-snug text-[#0F766E] dark:text-[#5EEAD4]">
+                          {tier.savingsNote}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               {/* Benefits List */}
               <ul className="space-y-2 text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
                 {featuredProduct.features.map((feat) => (
@@ -639,6 +770,93 @@ export function StudyMaterialsHub() {
           </div>
         </div>
       </section>
+
+      {/* ===================================================================== */}
+      {/* STUDENT ACTIVATION / GROUP STUDY CODE REDEMPTION BAR                  */}
+      {/* ===================================================================== */}
+      {(!isOwned || redeemNotice) && (
+        <section
+          aria-label="Nhập mã kích hoạt hoặc mã học nhóm"
+          className="mb-8 rounded-2xl border border-[#D4AF37]/60 bg-[#FAF8F5] p-4 shadow-2xs dark:bg-[#171A21] sm:p-5"
+        >
+          {!isOwned && (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/65 bg-[#0F294A] text-[#D4AF37]">
+                  <KeyRound className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                    Bạn có mã kích hoạt hoặc mã học nhóm?
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Nhập mã nhận từ giảng viên hoặc nhóm học chung để mở khóa ngay Trọn Bộ HSK 1 (3.0).
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCodeDrawerOpen((prev) => !prev);
+                  setRedeemNotice(null);
+                }}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[var(--bg-surface)] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:text-[#FAF8F5] whitespace-nowrap cursor-pointer"
+              >
+                <KeyRound className="h-4 w-4 text-[#D4AF37]" />
+                <span>
+                  {codeDrawerOpen
+                    ? 'Thu gọn khung nhập mã'
+                    : 'Bạn có mã kích hoạt hoặc mã học nhóm? Nhập mã tại đây'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {!isOwned && codeDrawerOpen && (
+            <form
+              onSubmit={handleRedeemActivationCode}
+              className="mt-4 flex flex-col gap-2.5 border-t border-[var(--border-hairline)] pt-4 sm:flex-row sm:items-center"
+            >
+              <input
+                type="text"
+                value={activationCodeInput}
+                onChange={(e) => setActivationCodeInput(sanitizeActivationCodeText(e.target.value))}
+                placeholder="Nhập mã kích hoạt (VD: HNS-DOI-2026)"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                className="min-h-[46px] min-w-0 flex-1 rounded-xl border border-[#D4AF37]/70 bg-[var(--bg-surface)] px-4 py-2 font-mono-tabular text-base font-bold tracking-wider text-[#0F294A] uppercase outline-none focus:border-[#0F294A] dark:text-[#FAF8F5] dark:focus:border-[#D4AF37]"
+              />
+              <button
+                type="submit"
+                disabled={redeemingCode}
+                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#0A1D36] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              >
+                {redeemingCode ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 text-[#D4AF37]" />
+                )}
+                <span>{redeemingCode ? 'Đang kích hoạt...' : 'Kích hoạt ngay'}</span>
+              </button>
+            </form>
+          )}
+
+          {redeemNotice && (
+            <div
+              role="status"
+              className={`${!isOwned ? 'mt-3 ' : ''}rounded-xl border p-3.5 text-xs font-semibold leading-relaxed sm:text-sm ${
+                redeemNotice.type === 'success'
+                  ? 'border-[#0F766E]/40 bg-[#F0FDFA] text-[#0F766E] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]'
+                  : 'border-[#B45309]/50 bg-[#FFFBEB] text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]'
+              }`}
+            >
+              {redeemNotice.text}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* ===================================================================== */}
       {/* FREE STUDY MATERIALS FILTER & GRID (EXISTING SUPABASE DATA)           */}
@@ -893,6 +1111,9 @@ export function StudyMaterialsHub() {
           })}
         </div>
       )}
+
+      {/* Admin Activation & Group Study Codes Management Panel directly on /tai-lieu (Admin only) */}
+      <AdminActivationCodesPanel />
 
       {/* Admin Digital Commerce & Orders Panel directly on /tai-lieu (Admin only) */}
       <AdminDigitalCommercePanel

@@ -387,5 +387,207 @@ CREATE POLICY "Users can insert own removal logs or Admin"
   WITH CHECK (
     auth.uid() = user_id
     OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
-  );`;
+  );
+
+-- 6. Bảng mã kích hoạt & mã học nhóm (activation_codes)
+CREATE TABLE IF NOT EXISTS public.activation_codes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code text UNIQUE NOT NULL,
+  product_slug text NOT NULL DEFAULT 'tron-bo-hsk1-chuan-30',
+  max_uses int NOT NULL DEFAULT 1 CHECK (max_uses >= 1),
+  used_count int NOT NULL DEFAULT 0 CHECK (used_count >= 0),
+  note text NOT NULL DEFAULT '',
+  is_active boolean NOT NULL DEFAULT true,
+  expires_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_activation_codes_code ON public.activation_codes (upper(code));
+
+ALTER TABLE public.activation_codes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Admins can manage activation_codes" ON public.activation_codes;
+CREATE POLICY "Admins can manage activation_codes"
+  ON public.activation_codes FOR ALL
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+-- 7. Bảng lịch sử kích hoạt mã (code_redemptions)
+CREATE TABLE IF NOT EXISTS public.code_redemptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code_id uuid NOT NULL REFERENCES public.activation_codes(id) ON DELETE CASCADE,
+  code_text text NOT NULL DEFAULT '',
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_email text NOT NULL DEFAULT '',
+  product_slug text NOT NULL DEFAULT 'tron-bo-hsk1-chuan-30',
+  redeemed_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (code_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_code_redemptions_user_slug ON public.code_redemptions (user_id, product_slug);
+CREATE INDEX IF NOT EXISTS idx_code_redemptions_code_id ON public.code_redemptions (code_id, redeemed_at DESC);
+
+ALTER TABLE public.code_redemptions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users and Admins can view code_redemptions" ON public.code_redemptions;
+CREATE POLICY "Users and Admins can view code_redemptions"
+  ON public.code_redemptions FOR SELECT
+  USING (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+DROP POLICY IF EXISTS "Admins can manage code_redemptions" ON public.code_redemptions;
+CREATE POLICY "Admins can manage code_redemptions"
+  ON public.code_redemptions FOR ALL
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+-- 8. Hàm RPC kích hoạt mã bảo mật (chống trùng & khóa dòng an toàn)
+CREATE OR REPLACE FUNCTION public.redeem_activation_code(p_code text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_user_id uuid;
+  v_user_email text;
+  v_clean_code text;
+  v_rec public.activation_codes%ROWTYPE;
+BEGIN
+  v_user_id := auth.uid();
+  IF v_user_id IS NULL THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Vui lòng đăng nhập tài khoản trước khi nhập mã kích hoạt.'
+    );
+  END IF;
+
+  v_clean_code := upper(trim(coalesce(p_code, '')));
+  IF v_clean_code = '' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Vui lòng nhập mã kích hoạt hoặc mã học nhóm.'
+    );
+  END IF;
+
+  SELECT *
+  INTO v_rec
+  FROM public.activation_codes
+  WHERE upper(trim(code)) = v_clean_code
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Mã kích hoạt không tồn tại. Vui lòng kiểm tra lại từng ký tự.'
+    );
+  END IF;
+
+  IF NOT v_rec.is_active THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Mã kích hoạt này hiện đang tạm khóa.'
+    );
+  END IF;
+
+  IF v_rec.expires_at IS NOT NULL AND v_rec.expires_at <= now() THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Mã kích hoạt này đã hết hạn sử dụng.'
+    );
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.code_redemptions
+    WHERE code_id = v_rec.id AND user_id = v_user_id
+  ) THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Bạn đã kích hoạt mã này trước đó rồi.'
+    );
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.orders
+    WHERE user_id = v_user_id AND product_slug = v_rec.product_slug AND status = 'paid'
+  ) OR EXISTS (
+    SELECT 1 FROM public.code_redemptions
+    WHERE user_id = v_user_id AND product_slug = v_rec.product_slug
+  ) THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Tài khoản của bạn đã sở hữu trọn bộ gói tài liệu này rồi.'
+    );
+  END IF;
+
+  IF v_rec.used_count >= v_rec.max_uses THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', format('Mã kích hoạt này đã hết lượt sử dụng (%s/%s lượt).', v_rec.used_count, v_rec.max_uses)
+    );
+  END IF;
+
+  v_user_email := lower(coalesce(auth.jwt() ->> 'email', ''));
+
+  INSERT INTO public.code_redemptions (
+    code_id,
+    code_text,
+    user_id,
+    user_email,
+    product_slug
+  ) VALUES (
+    v_rec.id,
+    v_rec.code,
+    v_user_id,
+    v_user_email,
+    v_rec.product_slug
+  );
+
+  UPDATE public.activation_codes
+  SET used_count = used_count + 1,
+      updated_at = now()
+  WHERE id = v_rec.id;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'code', v_rec.code,
+    'product_slug', v_rec.product_slug,
+    'message', 'Chúc mừng! Kích hoạt thành công Trọn Bộ HSK 1 (Chuẩn HSK 3.0). Đã mở khóa tải PDF và Phòng Luyện Tập ngay lập tức.'
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.redeem_activation_code(text) TO authenticated, anon;`;
+
 
