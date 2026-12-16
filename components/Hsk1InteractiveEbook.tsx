@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  Compass,
   Eye,
   EyeOff,
   Loader2,
@@ -31,7 +32,10 @@ import { QuickSignInModal } from '@/components/QuickSignInModal';
 import { RadicalFlashcardDeck } from '@/components/RadicalFlashcardDeck';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
+import { VipRoadmapWizardModal } from '@/components/VipRoadmapWizardModal';
 import type { GrammarIllustrationRecord } from '@/lib/grammarIllustrations';
+import type { UserLearningAnalyticsRecord } from '@/lib/hsk1Analytics';
+import { FOUNDATION_LEVEL_MAP, type FoundationLevelId, type PresetVipContextKey } from '@/lib/vipContexts';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import {
   MAX_DEVICES,
@@ -122,6 +126,11 @@ export function Hsk1InteractiveEbook() {
     Record<string, GrammarIllustrationRecord>
   >({});
   const [phoneticTarget, setPhoneticTarget] = useState<PhoneticTargetItem | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [foundationLevel, setFoundationLevel] = useState<FoundationLevelId>('zero');
+  const [selectedContexts, setSelectedContexts] = useState<PresetVipContextKey[]>([]);
+  const [customContextGoal, setCustomContextGoal] = useState('');
+  const [wizardSavedToast, setWizardSavedToast] = useState(false);
 
   useEffect(() => {
     warmUpMandarinVoices();
@@ -260,6 +269,31 @@ export function Hsk1InteractiveEbook() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!user || (!isOwned && !isAdmin)) return;
+    let cancelled = false;
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data: sessionData }) => {
+      const token = sessionData?.session?.access_token;
+      if (!token || cancelled) return;
+      fetch('/api/hsk1/analytics', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => res.json())
+        .then((payload: { ok?: boolean; analytics?: UserLearningAnalyticsRecord }) => {
+          if (cancelled || !payload.ok || !payload.analytics) return;
+          setFoundationLevel(payload.analytics.foundation_level);
+          setSelectedContexts(payload.analytics.selected_contexts);
+          setCustomContextGoal(payload.analytics.custom_context_goal);
+        })
+        .catch(() => null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, isOwned, user]);
 
   const toggleRevealItem = useCallback((key: string) => {
     setRevealedKeys((prev) => ({
@@ -698,6 +732,15 @@ export function Hsk1InteractiveEbook() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setWizardOpen(true)}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#FAF8F5] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:bg-[#171A21] dark:text-[#FAF8F5] whitespace-nowrap cursor-pointer"
+            >
+              <Compass className="h-4 w-4 text-[#D4AF37]" />
+              <span>Lộ trình 2 Bước ({FOUNDATION_LEVEL_MAP[foundationLevel].title})</span>
+            </button>
+
             <Link
               href={product.practice_route}
               className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap"
@@ -716,6 +759,23 @@ export function Hsk1InteractiveEbook() {
             </button>
           </div>
         </div>
+
+        {wizardSavedToast && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#0F766E]/45 bg-[#F0FDFA] px-4 py-2.5 text-xs font-semibold text-[#0F766E] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]"
+          >
+            <span>
+              Đã lưu Lộ trình 2 Bước thành công! Bạn có thể vào Phòng Thực Chiến Ngữ Cảnh để học từ vựng &amp; nhập vai AI ngay.
+            </span>
+            <Link
+              href={`${product.practice_route}#luyen-tap-thuc-chien-ngu-canh`}
+              className="font-bold underline"
+            >
+              Mở Phòng Thực Chiến →
+            </Link>
+          </div>
+        )}
 
         <div className="border-t border-[var(--border-hairline)] pt-4">
           <p className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
@@ -1787,6 +1847,21 @@ export function Hsk1InteractiveEbook() {
       <BeijingPhoneticModal
         target={phoneticTarget}
         onClose={() => setPhoneticTarget(null)}
+      />
+
+      <VipRoadmapWizardModal
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
+        initialFoundation={foundationLevel}
+        initialContexts={selectedContexts}
+        initialCustomGoal={customContextGoal}
+        isAdmin={isAdmin}
+        onSaved={(updated) => {
+          setFoundationLevel(updated.foundation_level);
+          setSelectedContexts(updated.selected_contexts);
+          setCustomContextGoal(updated.custom_context_goal);
+          setWizardSavedToast(true);
+        }}
       />
     </main>
   );

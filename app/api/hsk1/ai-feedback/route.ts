@@ -259,6 +259,10 @@ ${wrongSummary}`;
           wrong_question_ids: current.wrong_question_ids,
           last_ai_feedback: feedbackText,
           last_ai_feedback_at: generatedAt,
+          foundation_level: current.foundation_level,
+          selected_contexts: current.selected_contexts,
+          custom_context_goal: current.custom_context_goal,
+          context_progress: current.context_progress,
           updated_at: generatedAt,
         },
         { onConflict: 'user_id' }

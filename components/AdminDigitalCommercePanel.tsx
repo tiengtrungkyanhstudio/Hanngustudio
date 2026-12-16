@@ -26,6 +26,7 @@ import { CheckCircle2 } from 'lucide-react';
 import {
   DIGITAL_COMMERCE_SETUP_SQL,
   GUEST_VIP_CHECKOUT_AND_GRAMMAR_SQL,
+  VIP_2STEP_PERSONALIZATION_SQL,
 } from '@/lib/learningSql';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 
@@ -63,6 +64,7 @@ export function AdminDigitalCommercePanel({
   const [savingProduct, setSavingProduct] = useState(false);
   const [approvingOrderCode, setApprovingOrderCode] = useState<number | null>(null);
   const [copiedUpgradeSql, setCopiedUpgradeSql] = useState(false);
+  const [copied2StepSql, setCopied2StepSql] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -155,6 +157,16 @@ export function AdminDigitalCommercePanel({
       await navigator.clipboard.writeText(GUEST_VIP_CHECKOUT_AND_GRAMMAR_SQL);
       setCopiedUpgradeSql(true);
       setTimeout(() => setCopiedUpgradeSql(false), 2200);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const handleCopy2StepSql = async () => {
+    try {
+      await navigator.clipboard.writeText(VIP_2STEP_PERSONALIZATION_SQL);
+      setCopied2StepSql(true);
+      setTimeout(() => setCopied2StepSql(false), 2200);
     } catch {
       // Ignore clipboard failures
     }
@@ -296,6 +308,19 @@ export function AdminDigitalCommercePanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleCopy2StepSql()}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4AF37] bg-[#0F294A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
+          >
+            {copied2StepSql ? (
+              <Check className="h-3.5 w-3.5 text-[#D4AF37]" />
+            ) : (
+              <Copy className="h-3.5 w-3.5 text-[#D4AF37]" />
+            )}
+            <span>{copied2StepSql ? 'Đã chép SQL 2 Bước' : 'SQL Lộ trình 2 Bước VIP'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => void handleCopyUpgradeSql()}

@@ -18,17 +18,26 @@ import {
   computeSkillDiagnostics,
   type UserLearningAnalyticsRecord,
 } from '@/lib/hsk1Analytics';
-import { VIP_THEMES_AND_ANALYTICS_SQL } from '@/lib/learningSql';
+import {
+  VIP_2STEP_PERSONALIZATION_SQL,
+  VIP_THEMES_AND_ANALYTICS_SQL,
+} from '@/lib/learningSql';
+import {
+  FOUNDATION_LEVEL_MAP,
+  VIP_CONTEXT_MAP,
+} from '@/lib/vipContexts';
 
 interface Hsk1AnalyticsRoadmapPanelProps {
   analytics: UserLearningAnalyticsRecord;
   loading: boolean;
   missingTable: boolean;
+  missing2StepColumns?: boolean;
   isAdmin: boolean;
   isWrongReviewActive: boolean;
   onStartWrongReview: () => void;
   onExitWrongReview: () => void;
   onRetrySync: () => void;
+  onOpenWizard: () => void;
 }
 
 const PROGRESS_WIDTH_STEPS = [
@@ -79,19 +88,23 @@ export function Hsk1AnalyticsRoadmapPanel({
   analytics,
   loading,
   missingTable,
+  missing2StepColumns = false,
   isAdmin,
   isWrongReviewActive,
   onStartWrongReview,
   onExitWrongReview,
   onRetrySync,
+  onOpenWizard,
 }: Hsk1AnalyticsRoadmapPanelProps) {
   const [copiedSql, setCopiedSql] = useState(false);
+  const [copied2StepSql, setCopied2StepSql] = useState(false);
 
   const diagnostics = useMemo(
     () => computeSkillDiagnostics(analytics.skill_stats),
     [analytics.skill_stats]
   );
 
+  const foundationMeta = FOUNDATION_LEVEL_MAP[analytics.foundation_level];
   const wrongCount = analytics.wrong_question_ids.length;
 
   const handleCopySql = async () => {
@@ -99,6 +112,16 @@ export function Hsk1AnalyticsRoadmapPanel({
       await navigator.clipboard.writeText(VIP_THEMES_AND_ANALYTICS_SQL);
       setCopiedSql(true);
       window.setTimeout(() => setCopiedSql(false), 2500);
+    } catch {
+      // Ignore clipboard restriction
+    }
+  };
+
+  const handleCopy2StepSql = async () => {
+    try {
+      await navigator.clipboard.writeText(VIP_2STEP_PERSONALIZATION_SQL);
+      setCopied2StepSql(true);
+      window.setTimeout(() => setCopied2StepSql(false), 2500);
     } catch {
       // Ignore clipboard restriction
     }
@@ -114,19 +137,89 @@ export function Hsk1AnalyticsRoadmapPanel({
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
             <Compass className="h-3.5 w-3.5" />
-            <span>Đặc quyền Học viên · Lộ trình Cá nhân hóa</span>
+            <span>Đặc quyền Học viên · Lộ trình Cá nhân hóa 2 Bước</span>
           </div>
           <h2 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
             Chẩn đoán 4 Kỹ năng &amp; Sổ Tay Lỗi Sai Thông Minh
           </h2>
         </div>
 
-        {loading && (
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D4AF37]" />
-            <span>Đang đồng bộ...</span>
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {loading && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D4AF37]" />
+              <span>Đang đồng bộ...</span>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onOpenWizard}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer"
+          >
+            <Compass className="h-3.5 w-3.5 text-[#D4AF37]" />
+            <span>Thiết lập Lộ trình 2 Bước</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2-Stage Personalization Overview Banner */}
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#D4AF37]/55 bg-[#FAF8F5] p-4 dark:bg-[#171A21] lg:grid-cols-2">
+        <div className="flex flex-col justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+              Bước 1 · Nền tảng cơ bản đã chọn
+            </p>
+            <p className="text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+              {foundationMeta.title}
+            </p>
+            <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+              {foundationMeta.recommendedFocus}
+            </p>
+          </div>
+          <Link
+            href={foundationMeta.ebookHref}
+            className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-bold text-[#0F766E] hover:underline dark:text-[#5EEAD4]"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>{foundationMeta.ebookButtonLabel}</span>
+          </Link>
+        </div>
+
+        <div className="flex flex-col justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F766E] dark:text-[#5EEAD4]">
+              Bước 2 · Ngữ cảnh thực chiến đang theo học
+            </p>
+            {analytics.selected_contexts.length === 0 && !analytics.custom_context_goal ? (
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                Bạn chưa chọn ngành nghề / mục tiêu thực chiến. Hãy bấm &ldquo;Thiết lập Lộ trình 2 Bước&rdquo; để mở bài luyện theo đúng công việc của bạn.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {analytics.selected_contexts.map((ctxKey) => (
+                  <span
+                    key={ctxKey}
+                    className="inline-flex items-center rounded-md border border-[#D4AF37]/50 bg-[#FAF8F5] px-2 py-0.5 text-[11px] font-bold text-[#0F294A] dark:bg-[#20242D] dark:text-[#D4AF37]"
+                  >
+                    {VIP_CONTEXT_MAP[ctxKey]?.shortTitle ?? ctxKey}
+                  </span>
+                ))}
+                {analytics.custom_context_goal && (
+                  <span className="inline-flex items-center rounded-md border border-[#0F766E]/45 bg-[#F0FDFA] px-2 py-0.5 text-[11px] font-bold text-[#0F766E] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]">
+                    {analytics.custom_context_goal}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onOpenWizard}
+            className="inline-flex w-fit items-center gap-1 text-xs font-bold text-[#0F294A] hover:underline dark:text-[#D4AF37] cursor-pointer"
+          >
+            <span>Đổi nền tảng hoặc thêm ngành nghề mới →</span>
+          </button>
+        </div>
       </div>
 
       {missingTable && isAdmin && (
@@ -146,6 +239,35 @@ export function Hsk1AnalyticsRoadmapPanel({
                 <Copy className="h-3.5 w-3.5 text-[#D4AF37]" />
               )}
               <span>{copiedSql ? 'Đã sao chép SQL' : 'Sao chép SQL khởi tạo'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onRetrySync}
+              className="inline-flex min-h-[36px] items-center rounded-lg border border-[#D4AF37]/50 bg-white px-3 py-1 text-xs font-semibold text-[#0F294A] cursor-pointer"
+            >
+              Kiểm tra lại
+            </button>
+          </div>
+        </div>
+      )}
+
+      {missing2StepColumns && !missingTable && isAdmin && (
+        <div className="space-y-2 rounded-xl border border-[#B45309]/55 bg-[#FFFBEB] p-3.5 text-xs text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]">
+          <p className="font-bold">
+            Admin: Cần chạy SQL mở rộng Lộ trình 2 Bước (thêm cột cho <code>user_learning_analytics</code> &amp; tạo bảng <code>vip_context_scenarios</code>).
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopy2StepSql}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37] bg-[#0F294A] px-3 py-1 text-xs font-bold text-white cursor-pointer"
+            >
+              {copied2StepSql ? (
+                <Check className="h-3.5 w-3.5 text-[#D4AF37]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-[#D4AF37]" />
+              )}
+              <span>{copied2StepSql ? 'Đã sao chép SQL' : 'Sao chép SQL Lộ trình 2 Bước'}</span>
             </button>
             <button
               type="button"

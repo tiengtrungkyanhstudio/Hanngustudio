@@ -1329,6 +1329,77 @@ CREATE POLICY "Admins manage grammar-illustrations"
     AND lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
   );`;
 
+export const VIP_2STEP_PERSONALIZATION_SQL = `-- Nâng cấp Hệ thống Cá Nhân Hóa 2 Bước cho VIP (Nền tảng Cơ bản -> Thực chiến Ngành nghề)
+
+-- 1. Mở rộng bảng user_learning_analytics với hồ sơ Lộ trình 2 Bước & Tiến độ theo ngữ cảnh
+ALTER TABLE public.user_learning_analytics
+  ADD COLUMN IF NOT EXISTS foundation_level text DEFAULT 'zero',
+  ADD COLUMN IF NOT EXISTS selected_contexts text[] NOT NULL DEFAULT '{}'::text[],
+  ADD COLUMN IF NOT EXISTS custom_context_goal text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS context_progress jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+-- 2. Bảng lưu trữ kịch bản thực chiến theo ngữ cảnh do Gemini AI biên soạn & cache dùng chung (vip_context_scenarios)
+CREATE TABLE IF NOT EXISTS public.vip_context_scenarios (
+  context_key text PRIMARY KEY,
+  title text NOT NULL,
+  is_custom boolean NOT NULL DEFAULT false,
+  vocab_items jsonb NOT NULL DEFAULT '[]'::jsonb,
+  exercises jsonb NOT NULL DEFAULT '[]'::jsonb,
+  roleplay_script jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_vip_context_scenarios_updated_at
+  ON public.vip_context_scenarios (updated_at DESC);
+
+ALTER TABLE public.vip_context_scenarios ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users can read vip_context_scenarios" ON public.vip_context_scenarios;
+CREATE POLICY "Authenticated users can read vip_context_scenarios"
+  ON public.vip_context_scenarios FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "VIP users and Admins can insert vip_context_scenarios" ON public.vip_context_scenarios;
+CREATE POLICY "VIP users and Admins can insert vip_context_scenarios"
+  ON public.vip_context_scenarios FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.orders o
+      WHERE o.user_id = auth.uid()
+        AND o.product_slug = 'tron-bo-hsk1-chuan-30'
+        AND o.status = 'paid'
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.code_redemptions r
+      WHERE r.user_id = auth.uid()
+        AND r.product_slug = 'tron-bo-hsk1-chuan-30'
+    )
+  );
+
+DROP POLICY IF EXISTS "VIP users and Admins can update vip_context_scenarios" ON public.vip_context_scenarios;
+CREATE POLICY "VIP users and Admins can update vip_context_scenarios"
+  ON public.vip_context_scenarios FOR UPDATE
+  TO authenticated
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.orders o
+      WHERE o.user_id = auth.uid()
+        AND o.product_slug = 'tron-bo-hsk1-chuan-30'
+        AND o.status = 'paid'
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.code_redemptions r
+      WHERE r.user_id = auth.uid()
+        AND r.product_slug = 'tron-bo-hsk1-chuan-30'
+    )
+  );
+`;
+
 
 
 

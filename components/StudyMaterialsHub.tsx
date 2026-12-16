@@ -903,7 +903,7 @@ export function StudyMaterialsHub() {
                 <li className="flex items-start gap-2.5">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E] dark:text-[#2DD4BF]" />
                   <span>
-                    <strong>Học thử 10 từ, 10 bộ thủ &amp; 5 câu HSK 1 (3.0):</strong> Trải nghiệm trực tiếp E-book, Flashcard Bộ thủ &amp; câu hỏi mẫu có giọng Bắc Kinh.
+                    <strong>Học thử 10 từ, 10 bộ thủ, 5 câu HSK 1 (3.0) &amp; 2 câu mẫu mỗi ngành (8+ ngành):</strong> Trải nghiệm trực tiếp E-book, Bộ thủ &amp; nghe thử mẫu giao tiếp Văn phòng, Công xưởng, Bảo trì, Đầu bếp, Phục vụ, XKLĐ, Thương lượng...
                   </span>
                 </li>
               </ul>
@@ -978,6 +978,12 @@ export function StudyMaterialsHub() {
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
                   <span>
                     <strong>Phòng Luyện Tập 4 Chuyên Đề Thực Chiến</strong> (Nghe hiểu giọng Bắc Kinh 0.75x/1.0x, Ghép từ thành câu, Bộ đề thi thử tính giờ).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
+                  <span>
+                    <strong>Lộ Trình Cá Nhân Hóa 2 Bước &amp; Luyện Giao Tiếp 8+ Ngành Nghề (Văn phòng, Công xưởng, Bảo trì, Đầu bếp, Phục vụ, XKLĐ, Thương lượng...):</strong> Mở khóa toàn bộ câu cửa miệng theo ngành (có chế độ chỉ hiện Pinyin nói nhanh), 6 tình huống ghép câu thực tế &amp; Nhập vai Đối đáp AI.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">

@@ -4,6 +4,14 @@ import {
   type Hsk1DrillQuestion,
   type Hsk1TopicId,
 } from '@/lib/hsk1PremiumData';
+import {
+  normalizeContextProgress,
+  normalizeFoundationLevel,
+  normalizeSelectedContexts,
+  type ContextProgressMap,
+  type FoundationLevelId,
+  type PresetVipContextKey,
+} from '@/lib/vipContexts';
 
 export interface SkillStatEntry {
   correct: number;
@@ -17,6 +25,10 @@ export interface UserLearningAnalyticsRecord {
   wrong_question_ids: string[];
   last_ai_feedback: string;
   last_ai_feedback_at: string | null;
+  foundation_level: FoundationLevelId;
+  selected_contexts: PresetVipContextKey[];
+  custom_context_goal: string;
+  context_progress: ContextProgressMap;
   updated_at: string | null;
 }
 
@@ -148,6 +160,10 @@ export function normalizeLearningAnalyticsRecord(
       wrong_question_ids: [],
       last_ai_feedback: '',
       last_ai_feedback_at: null,
+      foundation_level: 'zero',
+      selected_contexts: [],
+      custom_context_goal: '',
+      context_progress: {},
       updated_at: null,
     };
   }
@@ -159,6 +175,11 @@ export function normalizeLearningAnalyticsRecord(
       typeof row.last_ai_feedback === 'string' ? row.last_ai_feedback.trim() : '',
     last_ai_feedback_at:
       typeof row.last_ai_feedback_at === 'string' ? row.last_ai_feedback_at : null,
+    foundation_level: normalizeFoundationLevel(row.foundation_level),
+    selected_contexts: normalizeSelectedContexts(row.selected_contexts),
+    custom_context_goal:
+      typeof row.custom_context_goal === 'string' ? row.custom_context_goal.trim() : '',
+    context_progress: normalizeContextProgress(row.context_progress),
     updated_at: typeof row.updated_at === 'string' ? row.updated_at : null,
   };
 }

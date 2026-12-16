@@ -34,6 +34,8 @@ import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
+import { VipContextPracticeArena } from '@/components/VipContextPracticeArena';
+import { VipRoadmapWizardModal } from '@/components/VipRoadmapWizardModal';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import {
   MAX_DEVICES,
@@ -146,10 +148,16 @@ export function Hsk1PremiumPracticeRoom() {
     wrong_question_ids: [],
     last_ai_feedback: '',
     last_ai_feedback_at: null,
+    foundation_level: 'zero',
+    selected_contexts: [],
+    custom_context_goal: '',
+    context_progress: {},
     updated_at: null,
   });
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsMissingTable, setAnalyticsMissingTable] = useState(false);
+  const [analyticsMissing2Step, setAnalyticsMissing2Step] = useState(false);
+  const [roadmapWizardOpen, setRoadmapWizardOpen] = useState(false);
   const [isWrongReviewMode, setIsWrongReviewMode] = useState(false);
   const [wrongReviewQuestions, setWrongReviewQuestions] = useState<Hsk1DrillQuestion[]>([]);
   const [aiTutorFeedback, setAiTutorFeedback] = useState<string>('');
@@ -300,11 +308,13 @@ export function Hsk1PremiumPracticeRoom() {
       const payload = (await res.json()) as {
         ok?: boolean;
         missingTable?: boolean;
+        missing2StepColumns?: boolean;
         analytics?: UserLearningAnalyticsRecord;
       };
       if (payload.ok && payload.analytics) {
         setAnalytics(payload.analytics);
         setAnalyticsMissingTable(Boolean(payload.missingTable));
+        setAnalyticsMissing2Step(Boolean(payload.missing2StepColumns));
       }
     } catch {
       // Ignore transient analytics fetch error
@@ -1029,11 +1039,22 @@ export function Hsk1PremiumPracticeRoom() {
         analytics={analytics}
         loading={analyticsLoading}
         missingTable={analyticsMissingTable}
+        missing2StepColumns={analyticsMissing2Step}
         isAdmin={isAdmin}
         isWrongReviewActive={isWrongReviewMode}
         onStartWrongReview={handleStartWrongReview}
         onExitWrongReview={handleExitWrongReview}
         onRetrySync={() => void loadAnalytics()}
+        onOpenWizard={() => setRoadmapWizardOpen(true)}
+      />
+
+      {/* Step 2: VIP Real-World Context Practice Arena */}
+      <VipContextPracticeArena
+        analytics={analytics}
+        isAdmin={isAdmin}
+        onOpenWizard={() => setRoadmapWizardOpen(true)}
+        onAnalyticsUpdated={(updated) => setAnalytics(updated)}
+        onOpenPhoneticModal={(target) => setPhoneticTarget(target)}
       />
 
       {/* 4 Topic Switcher */}
@@ -1613,6 +1634,19 @@ export function Hsk1PremiumPracticeRoom() {
       <BeijingPhoneticModal
         target={phoneticTarget}
         onClose={() => setPhoneticTarget(null)}
+      />
+
+      <VipRoadmapWizardModal
+        open={roadmapWizardOpen}
+        onClose={() => setRoadmapWizardOpen(false)}
+        initialFoundation={analytics.foundation_level}
+        initialContexts={analytics.selected_contexts}
+        initialCustomGoal={analytics.custom_context_goal}
+        isAdmin={isAdmin}
+        onSaved={(updated) => {
+          setAnalytics(updated);
+          setAnalyticsMissing2Step(false);
+        }}
       />
     </div>
   );

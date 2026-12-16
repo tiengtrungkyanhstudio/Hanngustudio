@@ -21,6 +21,7 @@ import {
 import { GrammarIllustrationFrame } from '@/components/GrammarIllustrationFrame';
 import { RadicalFlashcardDeck } from '@/components/RadicalFlashcardDeck';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
+import { VipContextIcon } from '@/components/VipContextIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import type { GrammarIllustrationRecord } from '@/lib/grammarIllustrations';
 import {
@@ -29,6 +30,7 @@ import {
 } from '@/lib/hsk1PremiumData';
 import { HSK1_RADICALS_52 } from '@/lib/hsk1RadicalsData';
 import { formatVndCurrency, type DigitalProductRecord } from '@/lib/digitalProducts';
+import { VIP_CONTEXT_CATALOG } from '@/lib/vipContexts';
 
 interface Hsk1PreviewModalProps {
   open: boolean;
@@ -58,7 +60,7 @@ export function Hsk1PreviewModal({
   } = useBeijingTTS();
 
   const [mounted, setMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<'pdf' | 'radicals' | 'quiz'>('pdf');
+  const [activeTab, setActiveTab] = useState<'pdf' | 'radicals' | 'contexts' | 'quiz'>('pdf');
   const [pageIdx, setPageIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -192,6 +194,21 @@ export function Hsk1PreviewModal({
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === 'contexts'}
+              onClick={() => setActiveTab('contexts')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                activeTab === 'contexts'
+                  ? 'bg-[#0F294A] text-white'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Tab 3 · Thực chiến 8 Ngành nghề</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === 'quiz'}
               onClick={() => setActiveTab('quiz')}
               className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
@@ -201,7 +218,7 @@ export function Hsk1PreviewModal({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
-              <span>Tab 3 · Làm thử {HSK1_PREVIEW_QUESTIONS.length} câu hỏi mẫu</span>
+              <span>Tab 4 · Làm thử {HSK1_PREVIEW_QUESTIONS.length} câu hỏi mẫu</span>
             </button>
           </div>
 
@@ -419,6 +436,117 @@ export function Hsk1PreviewModal({
                   : undefined
               }
             />
+          ) : activeTab === 'contexts' ? (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-[#D4AF37]/60 bg-[#FAF8F5] p-4 dark:bg-[#171A21] sm:p-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+                  Đặc quyền Lộ trình Cá nhân hóa 2 Bước cho VIP
+                </p>
+                <h3 className="font-display mt-1 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                  Nghe thử 2 câu thực chiến mỗi ngành (8 Ngành nghề trọng điểm)
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
+                  Học viên Miễn phí được nghe thử 2 câu giao tiếp chuẩn Bắc Kinh ở mỗi ngành bên dưới.
+                  Nâng cấp VIP để mở khóa trọn bộ 12 câu cửa miệng/ngành, 6 bài tập xử lý tình huống,
+                  tùy chỉnh ngành nghề riêng và Nhập vai Đối đáp AI.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {VIP_CONTEXT_CATALOG.map((ctx) => (
+                  <article
+                    key={ctx.key}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/70 bg-[#0F294A] text-[#D4AF37]">
+                            <VipContextIcon name={ctx.iconName} className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <h4 className="text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                              {ctx.title}
+                            </h4>
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                              Nghe thử 2/12 câu mẫu miễn phí
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {ctx.previewPhrases.map((phrase, idx) => {
+                          const tag1x = `prev-ctx-${ctx.key}-${idx}-1x`;
+                          const tag075 = `prev-ctx-${ctx.key}-${idx}-075`;
+                          return (
+                            <div
+                              key={phrase.hanzi}
+                              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-[11px]">
+                                <span className="font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
+                                  {phrase.situation}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => speak(phrase.hanzi, { tag: tag1x, rate: 1.0 })}
+                                    className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-[#D4AF37]/70 bg-[#0F294A] px-2 py-0.5 text-[11px] font-bold text-white cursor-pointer"
+                                  >
+                                    <SpeakerWaveIcon
+                                      active={ttsPlaying && activeTag === tag1x}
+                                      loading={ttsLoading && activeTag === tag1x}
+                                      className="h-3 w-3 text-[#D4AF37]"
+                                    />
+                                    <span>1.0x</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => speak(phrase.hanzi, { tag: tag075, rate: 0.75 })}
+                                    className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-[#D4AF37]/60 bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-bold text-[#0F294A] dark:text-[#FAF8F5] cursor-pointer"
+                                  >
+                                    <span>0.75x</span>
+                                  </button>
+                                </div>
+                              </div>
+                              <p className="mt-1.5 text-sm font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                                {phrase.pinyin}
+                              </p>
+                              <p className="font-hanzi text-base font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                {phrase.hanzi}
+                              </p>
+                              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                                {phrase.meaning}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {!isOwned && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#D4AF37]/50 bg-[#FAF8F5] px-3 py-2 text-[11px] dark:bg-[#171A21]">
+                        <span className="flex items-center gap-1.5 font-semibold text-[#92400E] dark:text-[#D4AF37]">
+                          <Lock className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                          <span>Còn 10 câu + 6 bài tập &amp; Nhập vai AI</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleClose();
+                            onRequestPurchase();
+                          }}
+                          className="shrink-0 font-bold text-[#0F294A] underline hover:text-[#B45309] dark:text-[#D4AF37] cursor-pointer"
+                        >
+                          Mở khóa VIP
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </div>
           ) : (
             <div className="space-y-5">
               {submitted && (
