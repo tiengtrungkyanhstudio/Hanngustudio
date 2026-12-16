@@ -64,7 +64,7 @@ import {
   HSK1_GRAMMAR_4_LAYERS_BY_ID,
   type FormulaBlockTone,
 } from '@/lib/hsk1Grammar4LayerData';
-import { HSK1_RADICALS_52 } from '@/lib/hsk1RadicalsData';
+import { HSK1_RADICALS_36 } from '@/lib/hsk1RadicalsData';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
@@ -377,7 +377,7 @@ export function Hsk1InteractiveEbook() {
     return HSK1_SANDHI_RULES.filter((s) => {
       const haystack = normalizeSearchText(
         `${s.title} ${s.formula} ${s.rule} ${s.vietnameseTip} ${s.examples
-          .map((e) => `${e.hanzi} ${e.pinyin} ${e.meaning}`)
+          .map((e) => `${e.hanzi} ${e.writtenPinyin} ${e.spokenPinyin} ${e.ruleGroupLabel ?? ''} ${e.meaning}`)
           .join(' ')}`
       );
       return haystack.includes(normalizedQuery);
@@ -467,10 +467,10 @@ export function Hsk1InteractiveEbook() {
                   Chuyên đề Bộ thủ
                 </p>
                 <h2 className="mt-1 text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                  52 Bộ Thủ Minh Họa — Học 1 Nhớ 10
+                  36 Bộ Thủ Minh Họa — Học 1 Nhớ 10
                 </h2>
                 <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
-                  Flashcard lật 2 mặt có hình minh họa tượng hình, mẹo nhớ và 4 chữ Hán ghép có loa đọc Bắc Kinh.
+                  Flashcard lật 2 mặt có hình minh họa tượng hình, mẹo nhớ và từ ghép HSK 1 có loa đọc Bắc Kinh.
                 </p>
               </article>
 
@@ -785,7 +785,7 @@ export function Hsk1InteractiveEbook() {
             Cẩm Nang HSK 1 Toàn Tập (Chuẩn HSK 3.0)
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
-            4 Phần chuyên sâu: Lộ trình 4 bước &amp; Quy tắc Biến điệu · {HSK1_RADICALS_52.length} Bộ Thủ Minh Họa (Học 1 Nhớ 10) · Hệ thống Từ vựng 8 chủ đề · 25 Ngữ pháp Phân tích 4 Lớp.
+            4 Phần chuyên sâu: Lộ trình 4 bước &amp; Quy tắc Biến điệu · {HSK1_RADICALS_36.length} Bộ Thủ Minh Họa (Học 1 Nhớ 10) · Hệ thống Từ vựng 8 chủ đề · 25 Ngữ pháp Phân tích 4 Lớp.
           </p>
         </div>
       </header>
@@ -866,7 +866,7 @@ export function Hsk1InteractiveEbook() {
             [
               { id: 'all', label: 'Toàn bộ Cẩm nang' },
               { id: 'ch1', label: 'Chương 1 · Lộ trình & Biến điệu' },
-              { id: 'radicals', label: `Bộ Thủ Minh Họa (${HSK1_RADICALS_52.length})` },
+              { id: 'radicals', label: `Bộ Thủ Minh Họa (${HSK1_RADICALS_36.length})` },
               { id: 'ch2', label: `Chương 2 · Từ vựng 8 chủ đề (${HSK1_VOCAB_ITEMS.length})` },
               { id: 'ch3', label: 'Chương 3 · 25 Ngữ pháp 4 Lớp' },
             ] as const
@@ -1105,23 +1105,28 @@ export function Hsk1InteractiveEbook() {
 
           {/* 3 Mandatory Sandhi Rules (Thanh 3, 一, 不) */}
           <div className="space-y-4 pt-2">
-            <h3 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-              3 Quy tắc Biến điệu bắt buộc: Thanh 3 · 一 (yī) · 不 (bù)
-            </h3>
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                3 Quy tắc Biến điệu chuẩn Bắc Kinh: Thanh 3 · 一 (yī) · 不 (bù)
+              </h3>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Mỗi ví dụ đều có nút loa đối chiếu trực tiếp giữa <strong>Cách viết gốc</strong> (đọc tách từng âm) và <strong>Cách đọc thực tế</strong> (biến điệu chuẩn Bắc Kinh).
+              </p>
+            </div>
 
             {filteredSandhiRules.length === 0 ? (
               <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-xs text-[var(--text-muted)]">
                 Không có quy tắc biến điệu nào khớp với từ khóa &ldquo;{searchQuery}&rdquo;.
               </p>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {filteredSandhiRules.map((sandhi) => (
                   <article
                     key={sandhi.id}
-                    className="ebook-print-card space-y-3.5 rounded-xl border border-[#D4AF37]/50 bg-[#FAF8F5] p-4 dark:bg-[#171A21] sm:p-5"
+                    className="ebook-print-card space-y-4 rounded-2xl border border-[#D4AF37]/55 bg-[#FAF8F5] p-4 dark:bg-[#171A21] sm:p-5"
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h4 className="text-base font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                      <h4 className="text-base font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-lg">
                         {sandhi.title}
                       </h4>
                       <span className="font-mono text-xs font-bold text-[#0F766E] dark:text-[#5EEAD4]">
@@ -1129,57 +1134,113 @@ export function Hsk1InteractiveEbook() {
                       </span>
                     </div>
 
-                    <div className="rounded-lg border border-[#D4AF37]/45 bg-[var(--bg-surface)] px-3.5 py-2.5 font-mono text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37]">
+                    <div className="rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] px-3.5 py-2.5 font-mono text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37]">
                       {sandhi.formula}
                     </div>
+
+                    <GrammarIllustrationFrame
+                      grammarKey={sandhi.id}
+                      customIllustration={illustrationsByKey[sandhi.id]}
+                      compact
+                    />
 
                     <p className="text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
                       {sandhi.rule}
                     </p>
 
-                    <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       {sandhi.examples.map((ex, idx) => {
                         const pinyinKey = `pinyin:${sandhi.id}-${idx}`;
                         const meaningKey = `meaning:${sandhi.id}-${idx}`;
                         const maskPinyin = hidePinyin && !revealedKeys[pinyinKey];
                         const maskMeaning = hideMeaning && !revealedKeys[meaningKey];
+                        const tagOrig = `ebook-sandhi-${sandhi.id}-${idx}-orig`;
                         const tag1x = `ebook-sandhi-${sandhi.id}-${idx}-1x`;
                         const tag075 = `ebook-sandhi-${sandhi.id}-${idx}-075`;
 
                         return (
                           <div
-                            key={ex.hanzi}
-                            className="flex flex-col justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
+                            key={`${sandhi.id}-${ex.hanzi}-${idx}`}
+                            className="flex flex-col justify-between gap-3 rounded-xl border border-[#D4AF37]/40 bg-[var(--bg-surface)] p-3.5"
                           >
-                            <div>
-                              <p className="font-hanzi text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                                {ex.hanzi}
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
-                                className={`mt-0.5 block text-left text-xs font-semibold ${
-                                  maskPinyin
-                                    ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
-                                    : 'text-[#B45309] dark:text-[#D4AF37]'
-                                }`}
-                              >
-                                {maskPinyin ? 'Chạm xem Pinyin' : ex.pinyin}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
-                                className={`mt-0.5 block text-left text-xs ${
-                                  maskMeaning
-                                    ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
-                                    : 'text-[var(--text-muted)]'
-                                }`}
-                              >
-                                {maskMeaning ? 'Chạm xem nghĩa' : ex.meaning}
-                              </button>
+                            <div className="space-y-2">
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                  <p className="font-hanzi text-2xl font-bold leading-tight text-[#0F294A] dark:text-[#FAF8F5]">
+                                    {ex.hanzi}
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
+                                    className={`mt-0.5 block text-left text-xs font-medium ${
+                                      maskMeaning
+                                        ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                        : 'text-[var(--text-muted)]'
+                                    }`}
+                                  >
+                                    {maskMeaning ? 'Chạm xem nghĩa' : ex.meaning}
+                                  </button>
+                                </div>
+
+                                {ex.ruleGroupLabel && (
+                                  <span className="rounded-lg border border-[#D4AF37]/50 bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-bold text-[#B45309] dark:bg-[#20242D] dark:text-[#D4AF37]">
+                                    {ex.ruleGroupLabel}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* So sánh Cách viết gốc vs Cách đọc thực tế */}
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-2">
+                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                                    Cách viết gốc
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
+                                    className={`mt-0.5 block text-left text-xs font-semibold ${
+                                      maskPinyin
+                                        ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                        : 'text-[#0F294A] dark:text-[#FAF8F5]'
+                                    }`}
+                                  >
+                                    {maskPinyin ? 'Chạm xem Pinyin' : ex.writtenPinyin}
+                                  </button>
+                                </div>
+
+                                <div className="rounded-lg border border-[#0F766E]/40 bg-[#F0FDFA] px-2.5 py-2 dark:bg-[#0F766E]/20">
+                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#0F766E] dark:text-[#5EEAD4]">
+                                    Cách đọc thực tế
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
+                                    className={`mt-0.5 block text-left text-xs font-bold ${
+                                      maskPinyin
+                                        ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                        : 'text-[#B45309] dark:text-[#D4AF37]'
+                                    }`}
+                                  >
+                                    {maskPinyin ? 'Chạm xem Pinyin' : ex.spokenPinyin}
+                                  </button>
+                                </div>
+                              </div>
                             </div>
 
-                            <div className="no-print flex flex-wrap items-center gap-1.5 pt-1">
+                            <div className="no-print flex flex-wrap items-center gap-1.5 border-t border-[var(--border-hairline)] pt-2.5">
+                              <button
+                                type="button"
+                                onClick={() => speak(ex.writtenAudioText, { tag: tagOrig, rate: 0.85 })}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-semibold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
+                              >
+                                <SpeakerWaveIcon
+                                  active={ttsPlaying && activeTag === tagOrig}
+                                  loading={ttsLoading && activeTag === tagOrig}
+                                  className="h-3.5 w-3.5 text-[#D4AF37]"
+                                />
+                                <span>Nghe gốc</span>
+                              </button>
+
                               <button
                                 type="button"
                                 onClick={() => speak(ex.hanzi, { tag: tag1x, rate: 1.0 })}
@@ -1190,8 +1251,9 @@ export function Hsk1InteractiveEbook() {
                                   loading={ttsLoading && activeTag === tag1x}
                                   className="h-3.5 w-3.5 text-[#D4AF37]"
                                 />
-                                <span>1.0x</span>
+                                <span>Đọc thực tế 1.0x</span>
                               </button>
+
                               <button
                                 type="button"
                                 onClick={() => speak(ex.hanzi, { tag: tag075, rate: 0.75 })}
@@ -1204,12 +1266,13 @@ export function Hsk1InteractiveEbook() {
                                 />
                                 <span>0.75x</span>
                               </button>
+
                               <button
                                 type="button"
                                 onClick={() =>
                                   setPhoneticTarget({
                                     hanzi: ex.hanzi,
-                                    pinyin: ex.pinyin,
+                                    pinyin: ex.spokenPinyin,
                                     meaning: ex.meaning,
                                   })
                                 }
@@ -1236,7 +1299,7 @@ export function Hsk1InteractiveEbook() {
       )}
 
       {/* ===================================================================== */}
-      {/* CHAPTER RADICALS: 52 VISUAL RADICAL FLASHCARDS ("HỌC 1 NHỚ 10")       */}
+      {/* CHAPTER RADICALS: 36 VISUAL RADICAL FLASHCARDS ("HỌC 1 NHỚ 10")       */}
       {/* ===================================================================== */}
       {showRadicals && (
         <section
@@ -1252,21 +1315,22 @@ export function Hsk1InteractiveEbook() {
                 id="ebook-radicals-heading"
                 className="font-display mt-1 text-xl font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-2xl"
               >
-                Bộ Thủ Minh Họa — Học 1 Nhớ 10 ({HSK1_RADICALS_52.length} Bộ cốt lõi HSK 1 3.0)
+                Bộ Thủ Minh Họa — Học 1 Nhớ 10 ({HSK1_RADICALS_36.length} Bộ cốt lõi HSK 1 3.0)
               </h2>
               <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[var(--text-muted)]">
-                Nhìn hình tượng hình để nhớ bản chất bộ thủ, lật mặt sau để xem âm Hán-Việt, mẹo nhớ và chạm vào từng chữ Hán HSK 1 để nghe phát âm Bắc Kinh.
+                Nhìn hình tượng hình để nhớ bản chất bộ thủ, lật mặt sau để xem âm Hán-Việt, mẹo nhớ và chạm vào từng từ vựng ví dụ để nghe phát âm Bắc Kinh.
               </p>
             </div>
 
             <span className="font-mono-tabular text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
-              {HSK1_RADICALS_52.length} Bộ thủ · 4 nhóm nghĩa
+              {HSK1_RADICALS_36.length} Bộ thủ · 4 chương học thuật
             </span>
           </div>
 
           <RadicalFlashcardDeck
-            radicals={HSK1_RADICALS_52}
+            radicals={HSK1_RADICALS_36}
             searchQuery={searchQuery}
+            customIllustrationsByKey={illustrationsByKey}
             speak={speak}
             ttsPlaying={ttsPlaying}
             ttsLoading={ttsLoading}

@@ -622,6 +622,30 @@ function renderGrammarSvg(grammarKey: string): { caption: string; svg: React.Rea
         ),
       };
 
+    case 'sandhi-yi':
+      return {
+        caption: 'Quy tắc biến điệu 一 (yī): Độc lập/Số đếm giữ yī · Trước T4 đọc yí · Trước T1,2,3 đọc yì',
+        svg: (
+          <svg viewBox="0 0 560 116" className="w-full h-auto" aria-hidden="true">
+            <rect x="0" y="0" width="560" height="116" rx="12" fill={IVORY} />
+            <rect x={14} y={16} width={166} height={84} rx={10} fill="#FFFFFF" stroke={NAVY} strokeWidth={1.6} />
+            <text x="97" y="38" textAnchor="middle" fill={NAVY} fontSize="12" fontWeight="800">Số đếm / Độc lập</text>
+            <text x="97" y="61" textAnchor="middle" fill={NAVY} fontSize="15" fontWeight="800">第一 (dì-yī)</text>
+            <text x="97" y="82" textAnchor="middle" fill="#475569" fontSize="10">Giữ nguyên Thanh 1 (yī)</text>
+
+            <rect x={196} y={16} width={168} height={84} rx={10} fill={NAVY} />
+            <text x="280" y="38" textAnchor="middle" fill={GOLD} fontSize="12" fontWeight="800">Trước Thanh 4 (Đổi T2)</text>
+            <text x="280" y="61" textAnchor="middle" fill={IVORY} fontSize="14" fontWeight="800">一个 · 一样 · 一定</text>
+            <text x="280" y="82" textAnchor="middle" fill={GOLD} fontSize="10">Đọc thành yí (yí gè)</text>
+
+            <rect x={380} y={16} width={166} height={84} rx={10} fill={GOLD} />
+            <text x="463" y="38" textAnchor="middle" fill={NAVY} fontSize="12" fontWeight="800">Trước T1, 2, 3 (Đổi T4)</text>
+            <text x="463" y="61" textAnchor="middle" fill={NAVY} fontSize="14" fontWeight="800">一天 · 一年 · 一起</text>
+            <text x="463" y="82" textAnchor="middle" fill={NAVY} fontSize="10">Đọc thành yì (yì tiān)</text>
+          </svg>
+        ),
+      };
+
     case 'sandhi-bu':
       return {
         caption: 'Quy tắc biến điệu 不: Trước Thanh 4 (huyền nặng) bắt buộc đổi thành bú (dấu sắc)',

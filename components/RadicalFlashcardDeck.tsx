@@ -5,8 +5,9 @@ import { RotateCcw, Shuffle, Sparkles, Volume2 } from 'lucide-react';
 import { RadicalPictogramSvg } from '@/components/RadicalPictogramSvg';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
+import type { GrammarIllustrationRecord } from '@/lib/grammarIllustrations';
 import {
-  HSK1_RADICALS_52,
+  HSK1_RADICALS_36,
   RADICAL_GROUPS,
   type Hsk1RadicalItem,
   type RadicalGroupId,
@@ -17,6 +18,7 @@ interface RadicalFlashcardDeckProps {
   isPreviewMode?: boolean;
   totalCountInFullEdition?: number;
   searchQuery?: string;
+  customIllustrationsByKey?: Record<string, GrammarIllustrationRecord>;
   speak?: (
     text: string,
     options?: { tag?: string; rate?: number; voice?: 'female' | 'male' }
@@ -37,17 +39,39 @@ function normalizeText(raw: string): string {
 }
 
 const GROUP_LABEL_BY_ID: Record<RadicalGroupId, string> = {
-  'con-nguoi': 'Con người & Cơ thể',
-  'thien-nhien': 'Thiên nhiên & Vật chất',
-  'nha-cua': 'Nhà cửa & Đồ vật',
-  'hanh-dong': 'Hành động & Tâm lý',
+  'chuong-1': 'Chương 1 · Con người & Gia đình',
+  'chuong-2': 'Chương 2 · Lời nói & Cơ thể',
+  'chuong-3': 'Chương 3 · Thiên nhiên & Ẩm thực',
+  'chuong-4': 'Chương 4 · Nhà cửa & Di chuyển',
 };
 
+function renderRadicalGlyph(radical: string): React.ReactNode {
+  if (!radical.includes('/')) {
+    return (
+      <span className="font-hanzi text-5xl font-bold leading-none text-[#FAF8F5]">
+        {radical}
+      </span>
+    );
+  }
+  const [primary, variant] = radical.split('/').map((part) => part.trim());
+  return (
+    <div className="flex flex-col items-center justify-center leading-none">
+      <span className="font-hanzi text-4xl font-bold leading-none text-[#FAF8F5]">
+        {primary}
+      </span>
+      <span className="font-hanzi mt-1 text-sm font-semibold leading-none text-[#D4AF37]">
+        / {variant}
+      </span>
+    </div>
+  );
+}
+
 export function RadicalFlashcardDeck({
-  radicals = HSK1_RADICALS_52,
+  radicals = HSK1_RADICALS_36,
   isPreviewMode = false,
-  totalCountInFullEdition = HSK1_RADICALS_52.length,
+  totalCountInFullEdition = HSK1_RADICALS_36.length,
   searchQuery = '',
+  customIllustrationsByKey,
   speak: externalSpeak,
   ttsPlaying: externalPlaying,
   ttsLoading: externalLoading,
@@ -84,10 +108,10 @@ export function RadicalFlashcardDeck({
 
   const groupCounts = useMemo(() => {
     const counts: Record<RadicalGroupId, number> = {
-      'con-nguoi': 0,
-      'thien-nhien': 0,
-      'nha-cua': 0,
-      'hanh-dong': 0,
+      'chuong-1': 0,
+      'chuong-2': 0,
+      'chuong-3': 0,
+      'chuong-4': 0,
     };
     for (const item of radicals) {
       counts[item.groupId] += 1;
@@ -151,7 +175,7 @@ export function RadicalFlashcardDeck({
               Học thử miễn phí {radicals.length} / {totalCountInFullEdition} Bộ thủ cốt lõi HSK 1 (3.0)
             </p>
             <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-              Chạm vào từng thẻ để lật xem âm Hán-Việt, mẹo hình ảnh và bấm trực tiếp chữ Hán ghép để nghe phát âm Bắc Kinh.
+              Chạm vào từng thẻ để lật xem âm Hán-Việt, mẹo hình ảnh và bấm trực tiếp từ vựng ví dụ để nghe phát âm Bắc Kinh.
             </p>
           </div>
           {onRequestUnlock && (
@@ -167,7 +191,7 @@ export function RadicalFlashcardDeck({
         </div>
       )}
 
-      {/* Group Filter Chips + Shuffle Bar */}
+      {/* Chapter Filter Chips + Shuffle Bar */}
       <div className="no-print flex flex-col gap-2.5 rounded-xl border border-[#D4AF37]/45 bg-[#FAF8F5] p-3.5 dark:bg-[#171A21] lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -261,12 +285,13 @@ export function RadicalFlashcardDeck({
             const activeExIdx = selectedExampleIdx[item.id] ?? 0;
             const activeExample = item.examples[activeExIdx] ?? item.examples[0];
             const audioTag = `rad-main-${item.id}`;
+            const customIllustration = customIllustrationsByKey?.[item.id];
+            const hasActiveCustomImage = Boolean(
+              customIllustration && customIllustration.is_active && customIllustration.image_url
+            );
 
             return (
-              <div
-                key={item.id}
-                className="perspective-1000 w-full"
-              >
+              <div key={item.id} className="perspective-1000 w-full">
                 <div
                   role="button"
                   tabIndex={0}
@@ -279,12 +304,12 @@ export function RadicalFlashcardDeck({
                       handleToggleFlip(item.id);
                     }
                   }}
-                  className={`preserve-3d relative h-[410px] w-full cursor-pointer transition-transform duration-500 ${
+                  className={`preserve-3d relative h-[415px] w-full cursor-pointer transition-transform duration-500 ${
                     isFlipped ? 'rotate-y-180' : ''
                   }`}
                 >
                   {/* ======================================================= */}
-                  {/* FRONT SIDE: SVG PICTOGRAM + LARGE HANZI + PINYIN + TTS  */}
+                  {/* FRONT SIDE: SVG/CUSTOM IMAGE + HANZI + PINYIN + TTS     */}
                   {/* ======================================================= */}
                   <article className="backface-hidden absolute inset-0 flex h-full w-full flex-col justify-between rounded-2xl border border-[#D4AF37]/65 bg-[var(--bg-surface)] p-4 shadow-2xs transition-colors hover:border-[#D4AF37]">
                     {/* Card Top Metadata */}
@@ -297,28 +322,32 @@ export function RadicalFlashcardDeck({
                       </span>
                     </div>
 
-                    {/* Visual Vector Pictogram Morphing Box */}
+                    {/* Visual Vector Pictogram or Custom Admin Image Box */}
                     <div className="flex flex-col items-center gap-2 rounded-xl border border-[#D4AF37]/35 bg-[#FAF8F5] px-3 py-3 dark:bg-[#171A21]">
                       <div className="flex items-center gap-4">
-                        <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-[#D4AF37]/45 bg-white p-1.5 shadow-2xs dark:bg-[#FAF8F5]">
-                          <RadicalPictogramSvg
-                            radicalId={item.id}
-                            radicalChar={item.radical}
-                            className="h-full w-full"
-                          />
+                        <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-[#D4AF37]/45 bg-white p-1.5 shadow-2xs dark:bg-[#FAF8F5]">
+                          {hasActiveCustomImage ? (
+                            <img
+                              src={customIllustration!.image_url}
+                              alt={`Ảnh minh họa bộ ${item.nameHanViet}`}
+                              loading="lazy"
+                              className="h-full w-full rounded-lg object-contain"
+                            />
+                          ) : (
+                            <RadicalPictogramSvg
+                              radicalId={item.id}
+                              radicalChar={item.radical}
+                              className="h-full w-full"
+                            />
+                          )}
                         </div>
 
-                        <span
-                          aria-hidden="true"
-                          className="text-lg font-bold text-[#D4AF37]"
-                        >
+                        <span aria-hidden="true" className="text-lg font-bold text-[#D4AF37]">
                           →
                         </span>
 
-                        <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-[#0F294A]/20 bg-[#0F294A] shadow-2xs">
-                          <span className="font-hanzi text-5xl font-bold leading-none text-[#FAF8F5]">
-                            {item.radical}
-                          </span>
+                        <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-[#0F294A]/20 bg-[#0F294A] px-1 text-center shadow-2xs">
+                          {renderRadicalGlyph(item.radical)}
                         </div>
                       </div>
 
@@ -358,7 +387,7 @@ export function RadicalFlashcardDeck({
 
                     {/* Flip Hint Footer */}
                     <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)]">
-                      <span>Chạm thẻ để lật xem Hán-Việt &amp; 4 chữ ghép</span>
+                      <span>Chạm thẻ để lật xem Hán-Việt &amp; từ ghép</span>
                       <span className="text-[#B45309] dark:text-[#D4AF37]">Mặt trước ↻</span>
                     </div>
                   </article>
@@ -370,8 +399,8 @@ export function RadicalFlashcardDeck({
                     <div className="space-y-2.5">
                       {/* Header */}
                       <div className="flex items-center justify-between gap-2 border-b border-[#D4AF37]/35 pb-2">
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-hanzi text-2xl font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <span className="font-hanzi text-xl font-bold text-[#0F294A] dark:text-[#FAF8F5]">
                             {item.radical}
                           </span>
                           <span className="text-sm font-bold text-[#B45309] dark:text-[#D4AF37]">
@@ -388,7 +417,7 @@ export function RadicalFlashcardDeck({
                             e.stopPropagation();
                             handleToggleFlip(item.id);
                           }}
-                          className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:border-[#D4AF37] hover:text-[#0F294A] cursor-pointer"
+                          className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:border-[#D4AF37] hover:text-[#0F294A] cursor-pointer"
                         >
                           Lật lại ↺
                         </button>
@@ -413,13 +442,23 @@ export function RadicalFlashcardDeck({
                       {/* 3-4 Interactive HSK 1 (3.0) Examples */}
                       <div className="space-y-1.5">
                         <p className="text-[11px] font-bold text-[var(--text-muted)]">
-                          Chữ HSK 1 (3.0) chứa bộ này (chạm chữ để nghe &amp; xem nghĩa):
+                          Từ HSK 1 (3.0) chứa bộ này (chạm từ để nghe &amp; xem nghĩa):
                         </p>
-                        <div className="grid grid-cols-4 gap-1.5">
+                        <div
+                          className={`grid gap-1.5 ${
+                            item.examples.length <= 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
+                          }`}
+                        >
                           {item.examples.map((ex, exIdx) => {
                             const selected = exIdx === activeExIdx;
                             const exTag = `rad-ex-${item.id}-${exIdx}`;
                             const isPlayingThis = ttsPlaying && activeTag === exTag;
+                            const sizeClass =
+                              ex.hanzi.length >= 3
+                                ? 'text-sm'
+                                : ex.hanzi.length === 2
+                                  ? 'text-base'
+                                  : 'text-xl';
 
                             return (
                               <button
@@ -433,13 +472,13 @@ export function RadicalFlashcardDeck({
                                   }));
                                   speak(ex.hanzi, { tag: exTag, rate: 0.9 });
                                 }}
-                                className={`flex min-h-[46px] flex-col items-center justify-center rounded-xl border px-1 py-1 transition-colors cursor-pointer ${
+                                className={`flex min-h-[46px] flex-col items-center justify-center rounded-xl border px-1.5 py-1 transition-colors cursor-pointer ${
                                   selected
                                     ? 'border-[#D4AF37] bg-[#0F294A] text-white'
                                     : 'border-[#D4AF37]/45 bg-[var(--bg-surface)] text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5]'
                                 }`}
                               >
-                                <span className="font-hanzi text-xl font-bold leading-none">
+                                <span className={`font-hanzi font-bold leading-tight ${sizeClass}`}>
                                   {ex.hanzi}
                                 </span>
                                 {isPlayingThis && (
@@ -474,7 +513,7 @@ export function RadicalFlashcardDeck({
 
                         <button
                           type="button"
-                          aria-label={`Nghe lại chữ ${activeExample.hanzi}`}
+                          aria-label={`Nghe lại từ ${activeExample.hanzi}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             speak(activeExample.hanzi, {

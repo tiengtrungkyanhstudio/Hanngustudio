@@ -17,17 +17,23 @@ export interface ToneRuleItem {
   audioText: string;
 }
 
+export interface SandhiExampleItem {
+  hanzi: string;
+  pinyin: string;
+  writtenPinyin: string;
+  spokenPinyin: string;
+  writtenAudioText: string;
+  ruleGroupLabel?: string;
+  meaning: string;
+}
+
 export interface SandhiRuleItem {
   id: string;
   title: string;
   badge: string;
   formula: string;
   rule: string;
-  examples: ReadonlyArray<{
-    hanzi: string;
-    pinyin: string;
-    meaning: string;
-  }>;
+  examples: readonly SandhiExampleItem[];
   vietnameseTip: string;
 }
 
@@ -184,45 +190,189 @@ export const HSK1_TONE_RULES: readonly ToneRuleItem[] = [
 export const HSK1_SANDHI_RULES: readonly SandhiRuleItem[] = [
   {
     id: 'sandhi-t3',
-    title: '1. Quy tắc Biến điệu Thanh 3 (Bắt buộc)',
+    title: 'Quy tắc 1 — Biến điệu hai thanh 3 đi liền nhau',
     badge: 'Thanh 3 + Thanh 3 → Thanh 2 + Thanh 3',
-    formula: 'T3 + T3 → T2 + T3  |  T3 + T1/T2/T4 → Nửa T3 (21) + T1/T2/T4',
-    rule: 'Khi hai âm tiết mang thanh 3 đứng cạnh nhau, chữ thứ nhất đổi sang thanh 2 (kéo lên), chữ thứ hai giữ nguyên thanh 3. Nếu đi với thanh 1, 2, 4 thì chỉ đọc nửa dưới thanh 3 (hạ thấp giọng rồi nối sang chữ sau).',
+    formula: 'T3 + T3 → T2 + T3  |  T3 + T3 + T3 → Chia theo cụm nghĩa (vd: 我 + 很好 → wǒ + hén hǎo)',
+    rule: 'Hai thanh 3 đứng cạnh nhau thì âm tiết đầu đọc thành thanh 2 (kéo giọng lên nhẹ), âm tiết sau giữ nguyên thanh 3. Nếu ba thanh 3 đi liền nhau, chia theo cụm nghĩa tự nhiên (ví dụ: 我很好 chia thành 我 + 很好 nên đọc là wǒ hén hǎo).',
     examples: [
-      { hanzi: '你好', pinyin: 'ní hǎo (gốc nǐ hǎo)', meaning: 'Xin chào' },
-      { hanzi: '可以', pinyin: 'ké yǐ (gốc kě yǐ)', meaning: 'Có thể' },
-      { hanzi: '我很好', pinyin: 'wó hén hǎo / wǒ hén hǎo', meaning: 'Tôi rất khỏe' },
+      {
+        hanzi: '你好',
+        pinyin: 'nǐ hǎo → ní hǎo',
+        writtenPinyin: 'nǐ hǎo',
+        spokenPinyin: 'ní hǎo',
+        writtenAudioText: '你。好',
+        ruleGroupLabel: '2 thanh 3 liền nhau',
+        meaning: 'Xin chào',
+      },
+      {
+        hanzi: '很好',
+        pinyin: 'hěn hǎo → hén hǎo',
+        writtenPinyin: 'hěn hǎo',
+        spokenPinyin: 'hén hǎo',
+        writtenAudioText: '很。好',
+        ruleGroupLabel: '2 thanh 3 liền nhau',
+        meaning: 'Rất tốt / Rất khỏe',
+      },
+      {
+        hanzi: '可以',
+        pinyin: 'kěyǐ → kéyǐ',
+        writtenPinyin: 'kěyǐ',
+        spokenPinyin: 'kéyǐ',
+        writtenAudioText: '可。以',
+        ruleGroupLabel: '2 thanh 3 liền nhau',
+        meaning: 'Có thể',
+      },
+      {
+        hanzi: '我很好',
+        pinyin: 'wǒ hěn hǎo → wǒ hén hǎo',
+        writtenPinyin: 'wǒ hěn hǎo',
+        spokenPinyin: 'wǒ hén hǎo',
+        writtenAudioText: '我。很。好',
+        ruleGroupLabel: '3 thanh 3 · chia cụm nghĩa',
+        meaning: 'Tôi rất khỏe',
+      },
     ],
     vietnameseTip:
-      'Người Việt hay cố uốn cả hai chữ thanh 3 khiến câu bị nặng nề. Chỉ đọc vút lên ở chữ trước và hạ trầm chữ sau.',
+      'Người Việt hay cố uốn cả hai chữ thanh 3 khiến câu bị nặng nề. Khi nghe đối chiếu, chữ đầu vút lên thanh 2 và chữ sau hạ trầm tự nhiên.',
   },
   {
     id: 'sandhi-yi',
-    title: '2. Quy tắc Biến điệu của chữ 一 (yī — Một)',
-    badge: 'Đứng riêng yī · Trước T4 → yí · Trước T1/T2/T3 → yì',
-    formula: 'Độc lập / Số thứ tự: yī  |  一 + T4 → yí  |  一 + T1/T2/T3 → yì',
-    rule: 'Chữ 一 bản chất là thanh 1 (yī) khi đếm số (一, 二, 三) hoặc chỉ số thứ tự (第一 dì-yī). Khi ghép với lượng từ/động từ: đứng trước thanh 4 đọc thành thanh 2 (yí); đứng trước thanh 1, 2, 3 đọc thành thanh 4 (yì).',
+    title: 'Quy tắc 2 — Biến điệu của 一 (yī)',
+    badge: 'Độc lập: yī · Trước T4 → yí · Trước T1/T2/T3 → yì',
+    formula: 'Đứng riêng / Số đếm: yī (Thanh 1)  |  一 + Thanh 4 → yí (Thanh 2)  |  一 + Thanh 1, 2, 3 → yì (Thanh 4)',
+    rule: 'Chữ 一 đứng một mình hoặc làm số đếm / số thứ tự đọc thanh 1 (yī: 第一 dì-yī). Khi đứng trước âm tiết thanh 4 đọc thành thanh 2 (yí); khi đứng trước âm tiết thanh 1, 2, 3 đọc thành thanh 4 (yì).',
     examples: [
-      { hanzi: '一个 · 一件 · 一半', pinyin: 'yí gè · yí jiàn · yí bàn', meaning: 'Một cái · Một chiếc áo · Một nửa' },
-      { hanzi: '一天 · 一年 · 一起', pinyin: 'yì tiān · yì nián · yì qǐ', meaning: 'Một ngày · Một năm · Cùng nhau' },
-      { hanzi: '第一 · 星期一', pinyin: 'dì-yī · xīngqīyī', meaning: 'Thứ nhất · Thứ Hai (giữ nguyên yī)' },
+      {
+        hanzi: '第一',
+        pinyin: 'dì-yī → dì-yī',
+        writtenPinyin: 'dì-yī',
+        spokenPinyin: 'dì-yī (giữ thanh 1)',
+        writtenAudioText: '一',
+        ruleGroupLabel: 'Đứng riêng / Số đếm (yī)',
+        meaning: 'Thứ nhất',
+      },
+      {
+        hanzi: '一个',
+        pinyin: 'yī gè → yí gè',
+        writtenPinyin: 'yī gè',
+        spokenPinyin: 'yí gè',
+        writtenAudioText: '一。个',
+        ruleGroupLabel: 'Trước Thanh 4 → yí',
+        meaning: 'Một cái',
+      },
+      {
+        hanzi: '一样',
+        pinyin: 'yīyàng → yíyàng',
+        writtenPinyin: 'yīyàng',
+        spokenPinyin: 'yíyàng',
+        writtenAudioText: '一。样',
+        ruleGroupLabel: 'Trước Thanh 4 → yí',
+        meaning: 'Giống nhau',
+      },
+      {
+        hanzi: '一定',
+        pinyin: 'yīdìng → yídìng',
+        writtenPinyin: 'yīdìng',
+        spokenPinyin: 'yídìng',
+        writtenAudioText: '一。定',
+        ruleGroupLabel: 'Trước Thanh 4 → yí',
+        meaning: 'Nhất định',
+      },
+      {
+        hanzi: '一天',
+        pinyin: 'yī tiān → yì tiān',
+        writtenPinyin: 'yī tiān',
+        spokenPinyin: 'yì tiān',
+        writtenAudioText: '一。天',
+        ruleGroupLabel: 'Trước Thanh 1 → yì',
+        meaning: 'Một ngày',
+      },
+      {
+        hanzi: '一年',
+        pinyin: 'yī nián → yì nián',
+        writtenPinyin: 'yī nián',
+        spokenPinyin: 'yì nián',
+        writtenAudioText: '一。年',
+        ruleGroupLabel: 'Trước Thanh 2 → yì',
+        meaning: 'Một năm',
+      },
+      {
+        hanzi: '一起',
+        pinyin: 'yīqǐ → yìqǐ',
+        writtenPinyin: 'yīqǐ',
+        spokenPinyin: 'yìqǐ',
+        writtenAudioText: '一。起',
+        ruleGroupLabel: 'Trước Thanh 3 → yì',
+        meaning: 'Cùng nhau',
+      },
     ],
     vietnameseTip:
-      'Lưu ý: sách giáo khoa thường in nguyên âm gốc là yī, bạn phải tự đổi giọng sang yí hoặc yì theo thanh điệu chữ đứng ngay sau.',
+      'Sách giáo khoa thường in nguyên âm gốc là yī, bạn phải nhìn thanh điệu của chữ đứng ngay sau để đọc thành yí (trước thanh 4) hoặc yì (trước thanh 1, 2, 3).',
   },
   {
     id: 'sandhi-bu',
-    title: '3. Quy tắc Biến điệu của chữ 不 (bù — Không)',
-    badge: 'Trước T4 → bú · Trước T1/T2/T3 → bù',
-    formula: 'Độc lập / 不 + T1, T2, T3 → bù  |  不 + T4 → bú',
-    rule: 'Chữ 不 vốn mang thanh 4 (bù). Khi đứng một mình hoặc đứng trước thanh 1, 2, 3 thì giữ nguyên đọc bù. Khi đứng trước một chữ mang thanh 4 khác, 不 biến thành thanh 2 (bú) để tránh hai âm giáng mạnh liên tiếp.',
+    title: 'Quy tắc 3 — Biến điệu của 不 (bù)',
+    badge: 'Độc lập / Trước T1,2,3: bù · Trước T4 → bú',
+    formula: 'Đứng riêng / 不 + Thanh 1, 2, 3 → bù (Thanh 4)  |  不 + Thanh 4 → bú (Thanh 2)',
+    rule: 'Chữ 不 đứng một mình hoặc đứng trước thanh 1, 2, 3 giữ nguyên thanh 4 (bù). Khi đứng trước một âm tiết thanh 4 khác, 不 biến điệu đọc thành thanh 2 (bú) để câu nói nhẹ và chuẩn Bắc Kinh.',
     examples: [
-      { hanzi: '不是 · 不去 · 不对', pinyin: 'bú shì · bú qù · bú duì', meaning: 'Không phải · Không đi · Không đúng' },
-      { hanzi: '不忙 · 不好 · 不喝', pinyin: 'bù máng · bù hǎo · bù hē', meaning: 'Không bận · Không tốt · Không uống' },
-      { hanzi: '差不多 · 不客气', pinyin: 'chàbuduō · bú kèqi', meaning: 'Xấp xỉ · Không có gì / Đừng khách sáo' },
+      {
+        hanzi: '不喝',
+        pinyin: 'bù hē → bù hē',
+        writtenPinyin: 'bù hē',
+        spokenPinyin: 'bù hē (giữ thanh 4)',
+        writtenAudioText: '不。喝',
+        ruleGroupLabel: 'Trước Thanh 1 → giữ bù',
+        meaning: 'Không uống',
+      },
+      {
+        hanzi: '不忙',
+        pinyin: 'bù máng → bù máng',
+        writtenPinyin: 'bù máng',
+        spokenPinyin: 'bù máng (giữ thanh 4)',
+        writtenAudioText: '不。忙',
+        ruleGroupLabel: 'Trước Thanh 2 → giữ bù',
+        meaning: 'Không bận',
+      },
+      {
+        hanzi: '不好',
+        pinyin: 'bù hǎo → bù hǎo',
+        writtenPinyin: 'bù hǎo',
+        spokenPinyin: 'bù hǎo (giữ thanh 4)',
+        writtenAudioText: '不。好',
+        ruleGroupLabel: 'Trước Thanh 3 → giữ bù',
+        meaning: 'Không tốt',
+      },
+      {
+        hanzi: '不是',
+        pinyin: 'bù shì → bú shì',
+        writtenPinyin: 'bù shì',
+        spokenPinyin: 'bú shì',
+        writtenAudioText: '不。是',
+        ruleGroupLabel: 'Trước Thanh 4 → bú',
+        meaning: 'Không phải',
+      },
+      {
+        hanzi: '不去',
+        pinyin: 'bù qù → bú qù',
+        writtenPinyin: 'bù qù',
+        spokenPinyin: 'bú qù',
+        writtenAudioText: '不。去',
+        ruleGroupLabel: 'Trước Thanh 4 → bú',
+        meaning: 'Không đi',
+      },
+      {
+        hanzi: '不客气',
+        pinyin: 'bù kèqi → bú kèqi',
+        writtenPinyin: 'bù kèqi',
+        spokenPinyin: 'bú kèqi',
+        writtenAudioText: '不。客气',
+        ruleGroupLabel: 'Trước Thanh 4 → bú',
+        meaning: 'Đừng khách sáo',
+      },
     ],
     vietnameseTip:
-      'Ba cụm gặp nhiều nhất trong đề nghe HSK 1 là 不是 (bú shì), 不去 (bú qù) và 不客气 (bú kèqi) — luôn đọc là bú.',
+      'Ba cụm xuất hiện nhiều nhất trong đề nghe HSK 1 là 不是 (bú shì), 不去 (bú qù) và 不客气 (bú kèqi) — luôn đọc là bú.',
   },
 ];
 

@@ -19,11 +19,11 @@ export const FOUNDATION_LEVEL_OPTIONS: readonly FoundationLevelOption[] = [
     title: 'Mới bắt đầu từ số 0',
     badge: 'Nền tảng sơ khai',
     description:
-      'Ưu tiên làm quen Bảng Pinyin, quy tắc biến điệu, 52 Bộ thủ minh họa tượng hình và 100 từ vựng sinh tồn thiết yếu.',
+      'Ưu tiên làm quen Bảng Pinyin, quy tắc biến điệu, 36 Bộ thủ minh họa tượng hình (4 chương) và 100 từ vựng sinh tồn thiết yếu.',
     recommendedFocus:
-      'Lộ trình gợi ý: Chương 1 (4 thanh điệu & biến điệu) → 52 Bộ thủ Minh họa → 100 từ sinh tồn đầu tiên.',
+      'Lộ trình gợi ý: Chương 1 (4 thanh điệu & biến điệu) → 36 Bộ thủ Minh họa → 100 từ sinh tồn đầu tiên.',
     ebookHref: `${HSK1_EBOOK_ROUTE}?chuong=radicals`,
-    ebookButtonLabel: 'Học ngay 52 Bộ thủ & Bảng Pinyin',
+    ebookButtonLabel: 'Học ngay 36 Bộ thủ & Bảng Pinyin',
     recommendedPracticeTopicId: 'vocab-pinyin',
   },
   {

@@ -959,7 +959,7 @@ export function StudyMaterialsHub() {
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
                   <span>
-                    <strong>50+ Flashcard Bộ Thủ Minh Họa Trực Quan (Học thử 10 bộ miễn phí):</strong> Lật 2 mặt có hình tượng hình, mẹo nhớ Hán-Việt &amp; 4 chữ Hán ghép có loa đọc.
+                    <strong>36 Flashcard Bộ Thủ Minh Họa Trực Quan (Học thử 10 bộ miễn phí):</strong> Chia 4 chương có hình tượng hình 2 màu, mẹo nhớ Hán-Việt &amp; từ ghép HSK 1 có loa đọc Bắc Kinh.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">

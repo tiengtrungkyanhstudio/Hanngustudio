@@ -258,10 +258,10 @@ export function AdminGrammarIllustrationsPanel() {
             <span>Quản trị Admin · Minh họa Cẩm nang E-book</span>
           </p>
           <h2 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
-            Quản Lý Minh Họa 25 Cấu Trúc Ngữ Pháp
+            Quản Lý Minh Họa 25 Ngữ Pháp, Biến Điệu &amp; 36 Bộ Thủ
           </h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Mỗi cấu trúc đều có sẵn Sơ đồ 2 màu trực quan. Khi Admin tải ảnh lên, E-book &amp; bản Xem thử sẽ ưu tiên hiển thị ảnh tùy chỉnh (bucket <code>grammar-illustrations</code>).
+            Mỗi ngữ pháp và 36 bộ thủ đều có sẵn Sơ đồ / Vector 2 màu. Khi Admin tải ảnh lên, Cẩm nang E-book &amp; bản Xem thử sẽ ưu tiên hiển thị ảnh tùy chỉnh (bucket <code>grammar-illustrations</code>).
           </p>
         </div>
 
@@ -301,7 +301,7 @@ export function AdminGrammarIllustrationsPanel() {
             htmlFor="grammar-diagram-select"
             className="block text-xs font-bold text-[#0F294A] dark:text-[#FAF8F5]"
           >
-            Chọn cấu trúc ngữ pháp (g-01 đến g-25)
+            Chọn Cấu trúc Ngữ pháp (g-01→g-25), Biến điệu hoặc Bộ thủ (rad-*)
           </label>
           <select
             id="grammar-diagram-select"
@@ -309,11 +309,27 @@ export function AdminGrammarIllustrationsPanel() {
             onChange={(e) => setSelectedKey(e.target.value)}
             className="min-h-[46px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm font-semibold text-[var(--text-ink)] focus:border-[#D4AF37] focus:outline-none"
           >
-            {GRAMMAR_DIAGRAM_OPTIONS.map((opt) => (
-              <option key={opt.key} value={opt.key}>
-                {opt.label} ({opt.subtitle})
-              </option>
-            ))}
+            <optgroup label="25 Cấu trúc Ngữ pháp (g-01 → g-25)">
+              {GRAMMAR_DIAGRAM_OPTIONS.filter((opt) => opt.category === 'grammar').map((opt) => (
+                <option key={opt.key} value={opt.key}>
+                  {opt.label} ({opt.subtitle})
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="3 Quy tắc Biến điệu Chương 1 (sandhi-*)">
+              {GRAMMAR_DIAGRAM_OPTIONS.filter((opt) => opt.category === 'sandhi').map((opt) => (
+                <option key={opt.key} value={opt.key}>
+                  {opt.label} ({opt.subtitle})
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="36 Bộ thủ Minh họa HSK 1 (rad-*)">
+              {GRAMMAR_DIAGRAM_OPTIONS.filter((opt) => opt.category === 'radical').map((opt) => (
+                <option key={opt.key} value={opt.key}>
+                  {opt.label} ({opt.subtitle})
+                </option>
+              ))}
+            </optgroup>
           </select>
 
           <button
@@ -326,7 +342,7 @@ export function AdminGrammarIllustrationsPanel() {
             ) : (
               <Upload className="h-4 w-4 text-[#D4AF37]" />
             )}
-            <span>{uploading ? 'Đang tải ảnh minh họa...' : 'Lưu ảnh minh họa cho cấu trúc này'}</span>
+            <span>{uploading ? 'Đang tải ảnh minh họa...' : 'Lưu ảnh minh họa cho mục này'}</span>
           </button>
         </div>
 

@@ -28,7 +28,7 @@ import {
   HSK1_PREVIEW_PAGES,
   HSK1_PREVIEW_QUESTIONS,
 } from '@/lib/hsk1PremiumData';
-import { HSK1_RADICALS_52 } from '@/lib/hsk1RadicalsData';
+import { HSK1_RADICALS_36 } from '@/lib/hsk1RadicalsData';
 import { formatVndCurrency, type DigitalProductRecord } from '@/lib/digitalProducts';
 import { VIP_CONTEXT_CATALOG } from '@/lib/vipContexts';
 
@@ -420,9 +420,10 @@ export function Hsk1PreviewModal({
             </div>
           ) : activeTab === 'radicals' ? (
             <RadicalFlashcardDeck
-              radicals={HSK1_RADICALS_52.slice(0, 10)}
+              radicals={HSK1_RADICALS_36.slice(0, 10)}
               isPreviewMode
-              totalCountInFullEdition={HSK1_RADICALS_52.length}
+              totalCountInFullEdition={HSK1_RADICALS_36.length}
+              customIllustrationsByKey={illustrationsByKey}
               speak={speak}
               ttsPlaying={ttsPlaying}
               ttsLoading={ttsLoading}
