@@ -1,4 +1,8 @@
 import { HSK1_VOCAB_300_ITEMS } from '@/lib/hsk1Vocab300Data';
+import {
+  HSK1_GRAMMAR_4_LAYERS_BY_ID,
+  HSK1_GRAMMAR_25_RULES,
+} from '@/lib/hsk1Grammar25Data';
 
 export type Hsk1DrillQuestionKind = 'choice' | 'listening' | 'sentence_order';
 
@@ -109,111 +113,41 @@ export const HSK1_PREVIEW_PAGES: readonly Hsk1PreviewPage[] = [
   {
     pageNumber: 2,
     chapterLabel: 'Trang 2 / 3 · Trích đoạn 300 Từ vựng HSK 1 (Chuẩn 3.0)',
-    title: 'Nhóm Từ vựng Thực chiến Mới trong Đề thi HSK 1 (3.0)',
+    title: '10 Từ Vựng Đầu Tiên (#001–#010) — Chào hỏi, Đại từ & Giao tiếp',
     intro:
-      'Dưới đây là 8 từ vựng tiêu biểu xuất hiện xuyên suốt trong phần Nghe hiểu và Đọc hiểu HSK 1 (3.0). Bấm vào nút loa ở mỗi dòng để nghe giọng Bắc Kinh đối chiếu.',
-    vocabRows: [
-      {
-        hanzi: '刚才',
-        pinyin: 'gāng cái',
-        hanViet: 'Cương tài',
-        meaning: 'Vừa nãy, lúc nãy',
-        example: '刚才谁给你打电话了？',
-        exampleMeaning: 'Lúc nãy ai gọi điện cho bạn thế?',
-      },
-      {
-        hanzi: '觉得',
-        pinyin: 'jué de',
-        hanViet: 'Giác đắc',
-        meaning: 'Cảm thấy, cho rằng',
-        example: '我觉得汉语很有意思。',
-        exampleMeaning: 'Tôi cảm thấy tiếng Trung rất thú vị.',
-      },
-      {
-        hanzi: '准备',
-        pinyin: 'zhǔn bèi',
-        hanViet: 'Chuẩn bị',
-        meaning: 'Chuẩn bị, dự định',
-        example: '我已经准备好行李了。',
-        exampleMeaning: 'Tôi đã chuẩn bị xong hành lý rồi.',
-      },
-      {
-        hanzi: '帮助',
-        pinyin: 'bāng zhù',
-        hanViet: 'Bang trợ',
-        meaning: 'Giúp đỡ',
-        example: '谢谢你经常帮助我学习。',
-        exampleMeaning: 'Cảm ơn bạn thường xuyên giúp tôi học tập.',
-      },
-      {
-        hanzi: '手机',
-        pinyin: 'shǒu jī',
-        hanViet: 'Thủ cơ',
-        meaning: 'Điện thoại di động',
-        example: '我的手机放在桌子上。',
-        exampleMeaning: 'Điện thoại của tôi đặt ở trên bàn.',
-      },
-      {
-        hanzi: '已经',
-        pinyin: 'yǐ jīng',
-        hanViet: 'Dĩ kinh',
-        meaning: 'Đã, rồi',
-        example: '现在已经晚上十点了。',
-        exampleMeaning: 'Bây giờ đã là 10 giờ tối rồi.',
-      },
-      {
-        hanzi: '明白',
-        pinyin: 'míng bai',
-        hanViet: 'Minh bạch',
-        meaning: 'Hiểu rõ, biết rõ',
-        example: '老师说的话我都明白了。',
-        exampleMeaning: 'Những lời thầy giáo nói tôi đều hiểu cả rồi.',
-      },
-      {
-        hanzi: '休息',
-        pinyin: 'xiū xi',
-        hanViet: 'Hưu tức',
-        meaning: 'Nghỉ ngơi',
-        example: '你工作太累了，早点休息吧。',
-        exampleMeaning: 'Bạn làm việc mệt quá rồi, nghỉ ngơi sớm đi nhé.',
-      },
-    ],
+      'Dưới đây là 10 từ vựng mở đầu trích từ bộ 300 từ HSK 1 (3.0) theo định dạng Chữ Hán | Pinyin | Hán-Việt | Nghĩa tiếng Việt kèm câu ví dụ thực tế. Bấm nút 1x hoặc 0.75x để nghe giọng Bắc Kinh.',
+    vocabRows: HSK1_VOCAB_300_ITEMS.slice(0, 10).map((item) => ({
+      order: item.order,
+      hanzi: item.hanzi,
+      pinyin: item.pinyin,
+      hanViet: item.hanViet,
+      meaning: item.meaning,
+      example: item.exampleHanzi,
+      examplePinyin: item.examplePinyin,
+      exampleMeaning: item.exampleMeaning,
+    })),
   },
   {
     pageNumber: 3,
-    chapterLabel: 'Trang 3 / 3 · Ngữ pháp Vàng & Công thức Ghép câu HSK 1 (3.0)',
-    title: 'Trật tự Câu Chuẩn & 3 Cấu trúc Hay Thi Nhất',
+    chapterLabel: 'Trang 3 / 3 · Phân Tích Ngữ Pháp 4 Lớp (3 / 25 Cấu trúc)',
+    title: '3 Cấu Trúc Ngữ Pháp Cốt Lõi Đầu Tiên (g01–g03)',
     intro:
-      'Người Việt hay đặt trạng ngữ chỉ thời gian hoặc nơi chốn ra cuối câu giống tiếng Việt. Trong tiếng Trung chuẩn Bắc Kinh, Thời gian và Địa điểm luôn đứng TRƯỚC Động từ.',
-    grammarBlocks: [
-      {
-        grammarKey: 'g-01',
-        pattern: 'Chủ ngữ + Thời gian + Địa điểm + Động từ + Tân ngữ',
-        title: '1. Công thức Trật tự câu Vàng (STPVO)',
-        rule: 'Tuyệt đối không nói "我去医院明天" hay "我吃饭在食堂". Hãy đưa Thời gian (明天) và Địa điểm (在食堂) lên trước Động từ.',
-        exampleHanzi: '我明天早上在公司开会。',
-        examplePinyin: 'Wǒ míngtiān zǎoshang zài gōngsī kāihuì.',
-        exampleMeaning: 'Sáng mai tôi họp ở công ty.',
-      },
-      {
-        grammarKey: 'g-21',
-        pattern: 'A + 比 + B + 很(X) → A + 比 + B + Tính từ + 一点儿 / 得多',
-        title: '2. Câu so sánh hơn với 比 (Không dùng 很)',
-        rule: 'Trong câu so sánh có 比, không đặt phó từ 很 trước tính từ. Muốn nhấn mạnh mức độ, đặt 一点儿 (một chút) hoặc 得多 (nhiều) ra SAU tính từ.',
-        exampleHanzi: '今天的天气比昨天暖和一点儿。',
-        examplePinyin: 'Jīntiān de tiānqì bǐ zuótiān nuǎnhuo yìdiǎnr.',
-        exampleMeaning: 'Thời tiết hôm nay ấm hơn hôm qua một chút.',
-      },
-      {
-        grammarKey: 'g-24',
-        pattern: '因为……，所以…… / 虽然……，但是……',
-        title: '3. Cặp liên từ Nguyên nhân – Kết quả & Nhượng bộ',
-        rule: 'HSK 1 (3.0) bắt đầu kiểm tra câu ghép cơ bản. Có thể lược bỏ 因为 hoặc 虽然, nhưng vế sau vẫn giữ 所以 / 但是 để câu mạch lạc.',
-        exampleHanzi: '因为下雨，所以我们坐出租车去。',
-        examplePinyin: 'Yīnwèi xiàyǔ, suǒyǐ wǒmen zuò chūzūchē qù.',
-        exampleMeaning: 'Vì trời mưa nên chúng tôi bắt taxi đi.',
-      },
-    ],
+      'Mỗi cấu trúc trong Chương 3 Cẩm Nang E-book đều được trình bày theo 4 lớp: (1) Sơ đồ công thức khối màu, (2) Giải mã tư duy Việt–Trung, (3) Cảnh báo bẫy dịch từng chữ và (4) Ví dụ thực tế bóc tách từng cụm từ với giọng đọc 1.0x & 0.75x.',
+    grammarBlocks: HSK1_GRAMMAR_25_RULES.slice(0, 3).map((rule) => {
+      const layer = HSK1_GRAMMAR_4_LAYERS_BY_ID[rule.id];
+      const firstEx = rule.examples[0];
+      return {
+        grammarKey: rule.id,
+        pattern: rule.formula,
+        title: `${String(rule.index).padStart(2, '0')}. ${rule.title}`,
+        rule: layer
+          ? `${layer.mindsetNote} • Cảnh báo bẫy dịch: Cần tránh "${layer.trapComparison.wrongHanzi}" (${layer.trapComparison.wrongLiteral}) → Chuẩn xác: "${layer.trapComparison.correctHanzi}" (${layer.trapComparison.correctMeaning}).`
+          : `${rule.explanation} ${rule.vietnameseMistake}`,
+        exampleHanzi: firstEx.hanzi,
+        examplePinyin: firstEx.pinyin,
+        exampleMeaning: firstEx.meaning,
+      };
+    }),
   },
 ];
 

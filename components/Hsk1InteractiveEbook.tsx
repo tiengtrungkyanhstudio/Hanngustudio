@@ -372,7 +372,7 @@ export function Hsk1InteractiveEbook() {
             .join(' ')}`
         : '';
       const haystack = normalizeSearchText(
-        `${rule.index} ${rule.title} ${rule.formula} ${rule.explanation} ${rule.vietnameseMistake} ${layerText} ${rule.examples
+        `${rule.id} ${rule.index} ${rule.title} ${rule.formula} ${rule.explanation} ${rule.vietnameseMistake} ${layerText} ${rule.examples
           .map((e) => `${e.hanzi} ${e.pinyin} ${e.meaning}`)
           .join(' ')}`
       );
@@ -692,6 +692,236 @@ export function Hsk1InteractiveEbook() {
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>Mở khóa trọn bộ 300 từ</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Inline Free Preview: First 3 Grammar Structures (4-Layer Analysis) */}
+            <div className="space-y-4 border-t border-[var(--border-hairline)] pt-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
+                    Học thử miễn phí trực tiếp · Chương 3 (3 / {HSK1_GRAMMAR_25_RULES.length} cấu trúc)
+                  </p>
+                  <h2 className="font-display mt-0.5 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                    3 Cấu Trúc Ngữ Pháp Đầu Tiên — Phân Tích Chuyên Sâu 4 Lớp
+                  </h2>
+                </div>
+                <span className="font-mono-tabular text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
+                  Cấu trúc #01 – #03 mở miễn phí
+                </span>
+              </div>
+
+              <div className="space-y-5">
+                {HSK1_GRAMMAR_25_RULES.slice(0, 3).map((rule) => {
+                  const layer = HSK1_GRAMMAR_4_LAYERS_BY_ID[rule.id];
+                  const examplesList = layer ? layer.chunkedExamples : [];
+
+                  return (
+                    <article
+                      key={`free-grammar-${rule.id}`}
+                      className="space-y-4 rounded-2xl border border-[#D4AF37]/55 bg-[#FAF8F5] p-4 dark:bg-[#171A21] sm:p-5"
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#D4AF37]/30 pb-3">
+                        <h3 className="font-display text-base font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-lg">
+                          <span className="font-mono-tabular mr-2 text-[#B45309] dark:text-[#D4AF37]">
+                            {String(rule.index).padStart(2, '0')}.
+                          </span>
+                          {rule.title}
+                        </h3>
+                      </div>
+
+                      <GrammarIllustrationFrame
+                        grammarKey={rule.id}
+                        customIllustration={illustrationsByKey[rule.id]}
+                        compact
+                      />
+
+                      {/* Lớp 1 */}
+                      <div className="space-y-2 rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-3.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+                          Lớp 1 · Sơ đồ công thức khối màu
+                        </p>
+                        {layer ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {layer.formulaBlocks.map((block, bIdx) =>
+                              block.tone === 'operator' ? (
+                                <span
+                                  key={`free-${rule.id}-op-${bIdx}`}
+                                  className="px-0.5 font-mono text-sm font-bold text-[var(--text-muted)]"
+                                >
+                                  {block.text}
+                                </span>
+                              ) : (
+                                <span
+                                  key={`free-${rule.id}-blk-${bIdx}`}
+                                  className={`inline-flex min-h-[32px] items-center rounded-lg border px-2.5 py-1 text-xs font-bold shadow-2xs ${
+                                    FORMULA_BLOCK_STYLES[block.tone]
+                                  }`}
+                                >
+                                  {block.text}
+                                </span>
+                              )
+                            )}
+                          </div>
+                        ) : (
+                          <div className="rounded-lg bg-[#0F294A] px-3 py-2 font-mono text-xs font-bold text-white">
+                            {rule.formula}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Lớp 2 */}
+                      <div className="space-y-1.5 rounded-xl border border-[#0F294A]/20 bg-[var(--bg-surface)] p-3.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F294A] dark:text-[#D4AF37]">
+                          Lớp 2 · Giải mã tư duy Việt – Trung
+                        </p>
+                        <p className="text-xs leading-relaxed text-[var(--text-ink)] sm:text-sm">
+                          {layer ? layer.mindsetNote : rule.explanation}
+                        </p>
+                      </div>
+
+                      {/* Lớp 3 */}
+                      {layer && (
+                        <div className="space-y-2.5 rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-3.5">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+                            Lớp 3 · Cảnh báo &ldquo;Bẫy dịch từng chữ&rdquo; (Cần tránh vs. Chuẩn xác)
+                          </p>
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            <div className="rounded-xl border-2 border-[#B45309]/50 bg-[#FFFBEB] p-3 dark:bg-[#2A2212]">
+                              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B45309] dark:text-[#FCD34D]">
+                                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                                <span>Cần tránh (Bẫy dịch từng chữ)</span>
+                              </p>
+                              <p className="font-hanzi mt-1 text-base font-bold text-[#92400E] line-through decoration-[#B45309]/60 dark:text-[#FDE68A]">
+                                {layer.trapComparison.wrongHanzi}
+                              </p>
+                              <p className="mt-0.5 text-xs font-medium text-[#B45309] dark:text-[#FCD34D]">
+                                {layer.trapComparison.wrongPinyin}
+                              </p>
+                              <p className="mt-1 text-xs text-[#92400E]/90 dark:text-[#FDE68A]/85">
+                                {layer.trapComparison.wrongLiteral}
+                              </p>
+                            </div>
+
+                            <div className="rounded-xl border-2 border-[#0F766E]/55 bg-[#F0FDFA] p-3 dark:bg-[#0F766E]/20">
+                              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F766E] dark:text-[#5EEAD4]">
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                <span>Cách nói chuẩn bản xứ</span>
+                              </p>
+                              <p className="font-hanzi mt-1 text-base font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                {layer.trapComparison.correctHanzi}
+                              </p>
+                              <p className="mt-0.5 text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
+                                {layer.trapComparison.correctPinyin}
+                              </p>
+                              <p className="mt-1 text-xs text-[#0F766E]/90 dark:text-[#FAF8F5]/85">
+                                {layer.trapComparison.correctMeaning}
+                              </p>
+                            </div>
+                          </div>
+                          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                            <strong className="text-[#0F294A] dark:text-[#FAF8F5]">Vì sao cần sửa:</strong>{' '}
+                            {layer.trapComparison.reason}
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Lớp 4 */}
+                      <div className="space-y-2.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F766E] dark:text-[#5EEAD4]">
+                          Lớp 4 · Ví dụ thực tế bóc tách từng cụm từ
+                        </p>
+                        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                          {(examplesList.length > 0 ? examplesList : rule.examples).map((ex, idx) => {
+                            const tag1x = `free-g-${rule.id}-${idx}-1x`;
+                            const tag075 = `free-g-${rule.id}-${idx}-075`;
+                            const chunks = 'chunks' in ex ? ex.chunks : [];
+
+                            return (
+                              <div
+                                key={`free-${rule.id}-ex-${idx}`}
+                                className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0 space-y-1">
+                                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                                      Ví dụ {idx + 1}
+                                    </p>
+                                    <p className="font-hanzi text-base font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
+                                      {ex.hanzi}
+                                    </p>
+                                    <p className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                                      {ex.pinyin}
+                                    </p>
+                                    <p className="text-xs text-[var(--text-muted)]">{ex.meaning}</p>
+                                  </div>
+
+                                  <div className="flex shrink-0 flex-col gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => speak(ex.hanzi, { tag: tag1x, rate: 1.0 })}
+                                      className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[#D4AF37] bg-[#0F294A] px-2.5 text-[11px] font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
+                                    >
+                                      <SpeakerWaveIcon
+                                        active={ttsPlaying && activeTag === tag1x}
+                                        loading={ttsLoading && activeTag === tag1x}
+                                        className="h-3.5 w-3.5 text-[#D4AF37]"
+                                      />
+                                      <span>1.0x</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => speak(ex.hanzi, { tag: tag075, rate: 0.75 })}
+                                      className="inline-flex h-8 items-center justify-center rounded-lg border border-[#D4AF37]/70 bg-[var(--bg-canvas)] px-2.5 text-[11px] font-bold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
+                                    >
+                                      <span>0.75x</span>
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {chunks.length > 0 && (
+                                  <div className="border-t border-[var(--border-hairline)] pt-2">
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {chunks.map((chunk, cIdx) => (
+                                        <div
+                                          key={`free-${rule.id}-ex-${idx}-ch-${cIdx}`}
+                                          className="rounded-lg border border-[#D4AF37]/35 bg-[#FAF8F5] px-2 py-1 dark:bg-[#1E222B]"
+                                        >
+                                          <p className="font-hanzi text-xs font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                            {chunk.hanzi}
+                                          </p>
+                                          <p className="text-[10px] font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                                            {chunk.pinyin}
+                                          </p>
+                                          <p className="text-[10px] text-[#0F766E] dark:text-[#5EEAD4]">
+                                            {chunk.meaning}
+                                          </p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4AF37]/60 bg-[#0F294A] px-4 py-3.5 text-white">
+                <p className="text-xs leading-relaxed text-[#FAF8F5]">
+                  <strong className="text-[#D4AF37]">22 cấu trúc còn lại (#04–#25)</strong> gồm Từ ly hợp, Phương vị từ, Bổ ngữ 得, Câu liên tiếp 了…就… và Câu chữ 把 được mở toàn bộ cho học viên VIP.
+                </p>
+                <Link
+                  href="/tai-lieu"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#D4AF37] px-3.5 py-1.5 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158] whitespace-nowrap"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Mở khóa trọn bộ 25 cấu trúc</span>
                 </Link>
               </div>
             </div>

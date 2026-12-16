@@ -301,7 +301,7 @@ export function AdminGrammarIllustrationsPanel() {
             htmlFor="grammar-diagram-select"
             className="block text-xs font-bold text-[#0F294A] dark:text-[#FAF8F5]"
           >
-            Chọn Cấu trúc Ngữ pháp (g-01→g-25), Biến điệu hoặc Bộ thủ (rad-*)
+            Chọn Cấu trúc Ngữ pháp (g01_shi → g25_ba_sentence), Biến điệu hoặc Bộ thủ (rad-*)
           </label>
           <select
             id="grammar-diagram-select"
@@ -309,7 +309,7 @@ export function AdminGrammarIllustrationsPanel() {
             onChange={(e) => setSelectedKey(e.target.value)}
             className="min-h-[46px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm font-semibold text-[var(--text-ink)] focus:border-[#D4AF37] focus:outline-none"
           >
-            <optgroup label="25 Cấu trúc Ngữ pháp (g-01 → g-25)">
+            <optgroup label="25 Cấu trúc Ngữ pháp (g01_shi → g25_ba_sentence)">
               {GRAMMAR_DIAGRAM_OPTIONS.filter((opt) => opt.category === 'grammar').map((opt) => (
                 <option key={opt.key} value={opt.key}>
                   {opt.label} ({opt.subtitle})

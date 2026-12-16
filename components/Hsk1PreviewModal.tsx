@@ -297,23 +297,39 @@ export function Hsk1PreviewModal({
                               {block.examplePinyin} · {block.exampleMeaning}
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              speak(block.exampleHanzi, {
-                                tag: `prev-block-${block.title}`,
-                                rate: 0.9,
-                              })
-                            }
-                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/70 bg-[#0F294A] px-3 py-1 text-xs font-semibold text-white hover:bg-[#0A1D36] cursor-pointer"
-                          >
-                            <SpeakerWaveIcon
-                              active={ttsPlaying && activeTag === `prev-block-${block.title}`}
-                              loading={ttsLoading && activeTag === `prev-block-${block.title}`}
-                              className="h-3.5 w-3.5 text-[#D4AF37]"
-                            />
-                            <span>Nghe mẫu</span>
-                          </button>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speak(block.exampleHanzi, {
+                                  tag: `prev-block-1x-${block.title}`,
+                                  rate: 1.0,
+                                })
+                              }
+                              aria-label={`Nghe mẫu ${block.title} tốc độ 1.0x`}
+                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/70 bg-[#0F294A] px-3 py-1 text-xs font-semibold text-white hover:bg-[#0A1D36] cursor-pointer"
+                            >
+                              <SpeakerWaveIcon
+                                active={ttsPlaying && activeTag === `prev-block-1x-${block.title}`}
+                                loading={ttsLoading && activeTag === `prev-block-1x-${block.title}`}
+                                className="h-3.5 w-3.5 text-[#D4AF37]"
+                              />
+                              <span>1.0x</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speak(block.exampleHanzi, {
+                                  tag: `prev-block-075-${block.title}`,
+                                  rate: 0.75,
+                                })
+                              }
+                              aria-label={`Nghe mẫu ${block.title} tốc độ 0.75x`}
+                              className="inline-flex min-h-[36px] items-center rounded-lg border border-[#D4AF37]/70 bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-bold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
+                            >
+                              <span>0.75x</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
