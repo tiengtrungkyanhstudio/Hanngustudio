@@ -24,6 +24,7 @@ import {
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { AdminActivationCodesPanel } from '@/components/AdminActivationCodesPanel';
 import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
+import { AdminVipAccessPanel } from '@/components/AdminVipAccessPanel';
 import { AdminVipBackgroundsPanel } from '@/components/AdminVipBackgroundsPanel';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
@@ -1244,6 +1245,9 @@ export function StudyMaterialsHub() {
           })}
         </div>
       )}
+
+      {/* Admin VIP Access & Test Accounts Management Panel directly on /tai-lieu (Admin only) */}
+      <AdminVipAccessPanel />
 
       {/* Admin VIP Exclusive Backgrounds Manager directly on /tai-lieu (Admin only) */}
       <AdminVipBackgroundsPanel />

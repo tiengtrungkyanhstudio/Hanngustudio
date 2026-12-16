@@ -695,5 +695,260 @@ CREATE POLICY "Users can update own learning analytics"
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);`;
 
+export const ADMIN_VIP_ACCESS_SQL = `-- Quản lý Cấp quyền VIP & Tài khoản Test cho Admin (truongduckyanh@gmail.com)
+
+-- 1. Cấp VIP nhanh theo Email (hỗ trợ cả ghi chú test)
+CREATE OR REPLACE FUNCTION public.admin_grant_vip_by_email(
+  p_email text,
+  p_note text DEFAULT 'Admin cấp trực tiếp'
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_caller_email text;
+  v_clean_email text;
+  v_clean_note text;
+  v_user_id uuid;
+  v_user_email text;
+  v_existing_order_id uuid;
+  v_new_order_code bigint;
+BEGIN
+  v_caller_email := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+  IF v_caller_email <> 'truongduckyanh@gmail.com' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Chỉ tài khoản Admin chính thức mới có quyền cấp VIP.'
+    );
+  END IF;
+
+  v_clean_email := lower(trim(coalesce(p_email, '')));
+  IF v_clean_email = '' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Vui lòng nhập email tài khoản cần cấp quyền VIP.'
+    );
+  END IF;
+
+  v_clean_note := coalesce(nullif(trim(coalesce(p_note, '')), ''), 'Admin cấp trực tiếp');
+
+  SELECT id, lower(email)
+  INTO v_user_id, v_user_email
+  FROM auth.users
+  WHERE lower(email) = v_clean_email
+  LIMIT 1;
+
+  IF v_user_id IS NULL THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', format('Không tìm thấy tài khoản "%s". Hãy đăng nhập tài khoản đó 1 lần trước khi cấp VIP.', v_clean_email)
+    );
+  END IF;
+
+  SELECT id
+  INTO v_existing_order_id
+  FROM public.orders
+  WHERE user_id = v_user_id
+    AND product_slug = 'tron-bo-hsk1-chuan-30'
+    AND status = 'paid'
+  ORDER BY paid_at DESC NULLS LAST
+  LIMIT 1;
+
+  IF v_existing_order_id IS NOT NULL THEN
+    UPDATE public.orders
+    SET payment_reference = v_clean_note
+    WHERE id = v_existing_order_id
+      AND payment_provider = 'admin_grant';
+
+    RETURN jsonb_build_object(
+      'ok', true,
+      'user_id', v_user_id,
+      'email', v_user_email,
+      'message', format('Tài khoản %s đang có quyền VIP (đã cập nhật ghi chú).', v_user_email)
+    );
+  END IF;
+
+  LOOP
+    v_new_order_code := floor(100000000 + random() * 899999999)::bigint;
+    EXIT WHEN NOT EXISTS (
+      SELECT 1 FROM public.orders WHERE order_code = v_new_order_code
+    );
+  END LOOP;
+
+  INSERT INTO public.orders (
+    order_code,
+    user_id,
+    user_email,
+    product_id,
+    product_slug,
+    product_title,
+    amount_vnd,
+    status,
+    payment_provider,
+    payment_reference,
+    paid_at
+  ) VALUES (
+    v_new_order_code,
+    v_user_id,
+    v_user_email,
+    'tron-bo-hsk1-chuan-30',
+    'tron-bo-hsk1-chuan-30',
+    'Trọn Bộ HSK 1 (Chuẩn HSK 3.0)',
+    0,
+    'paid',
+    'admin_grant',
+    v_clean_note,
+    now()
+  );
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'user_id', v_user_id,
+    'email', v_user_email,
+    'message', format('Đã cấp VIP thành công cho %s (%s).', v_user_email, v_clean_note)
+  );
+END;
+$$;
+
+-- 2. Thu hồi quyền VIP về tài khoản Miễn phí (phục vụ kiểm thử & quản lý)
+CREATE OR REPLACE FUNCTION public.admin_revoke_vip(p_user_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_caller_email text;
+  v_target_email text;
+BEGIN
+  v_caller_email := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+  IF v_caller_email <> 'truongduckyanh@gmail.com' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Chỉ tài khoản Admin chính thức mới có quyền thu hồi VIP.'
+    );
+  END IF;
+
+  SELECT lower(email)
+  INTO v_target_email
+  FROM auth.users
+  WHERE id = p_user_id
+  LIMIT 1;
+
+  IF v_target_email IS NULL THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Không tìm thấy tài khoản cần thu hồi.'
+    );
+  END IF;
+
+  IF v_target_email = 'truongduckyanh@gmail.com' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Không thể thu hồi quyền VIP của tài khoản Admin chính.'
+    );
+  END IF;
+
+  UPDATE public.orders
+  SET status = 'revoked'
+  WHERE user_id = p_user_id
+    AND product_slug = 'tron-bo-hsk1-chuan-30'
+    AND status = 'paid';
+
+  DELETE FROM public.code_redemptions
+  WHERE user_id = p_user_id
+    AND product_slug = 'tron-bo-hsk1-chuan-30';
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'user_id', p_user_id,
+    'email', v_target_email,
+    'message', format('Đã thu hồi quyền VIP của %s — chuyển về Tài khoản Miễn phí.', v_target_email)
+  );
+END;
+$$;
+
+-- 3. Lấy danh sách toàn bộ tài khoản và trạng thái VIP hiện tại
+CREATE OR REPLACE FUNCTION public.admin_get_all_users_status()
+RETURNS TABLE (
+  user_id uuid,
+  email text,
+  created_at timestamptz,
+  is_vip boolean,
+  vip_source text,
+  vip_note text,
+  granted_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_caller_email text;
+BEGIN
+  v_caller_email := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+  IF v_caller_email <> 'truongduckyanh@gmail.com' THEN
+    RAISE EXCEPTION 'Chỉ tài khoản Admin chính thức mới có quyền xem danh sách thành viên.';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    u.id AS user_id,
+    coalesce(u.email, '')::text AS email,
+    u.created_at AS created_at,
+    (
+      lower(coalesce(u.email, '')) = 'truongduckyanh@gmail.com'
+      OR ord.id IS NOT NULL
+      OR cr.id IS NOT NULL
+    ) AS is_vip,
+    CASE
+      WHEN lower(coalesce(u.email, '')) = 'truongduckyanh@gmail.com' THEN 'Admin'
+      WHEN ord.id IS NOT NULL AND ord.payment_provider = 'admin_grant' THEN 'Admin cấp'
+      WHEN ord.id IS NOT NULL THEN 'Thanh toán'
+      WHEN cr.id IS NOT NULL THEN 'Mã nhóm'
+      ELSE 'Miễn phí'
+    END AS vip_source,
+    CASE
+      WHEN lower(coalesce(u.email, '')) = 'truongduckyanh@gmail.com' THEN 'Quản trị viên toàn quyền'
+      WHEN ord.id IS NOT NULL THEN coalesce(ord.payment_reference, '')
+      WHEN cr.id IS NOT NULL THEN concat('Mã: ', coalesce(cr.code_text, ''))
+      ELSE ''
+    END AS vip_note,
+    coalesce(ord.paid_at, cr.redeemed_at) AS granted_at
+  FROM auth.users u
+  LEFT JOIN LATERAL (
+    SELECT o.id, o.payment_provider, o.payment_reference, o.paid_at
+    FROM public.orders o
+    WHERE o.user_id = u.id
+      AND o.product_slug = 'tron-bo-hsk1-chuan-30'
+      AND o.status = 'paid'
+    ORDER BY o.paid_at DESC NULLS LAST, o.created_at DESC
+    LIMIT 1
+  ) ord ON true
+  LEFT JOIN LATERAL (
+    SELECT r.id, r.code_text, r.redeemed_at
+    FROM public.code_redemptions r
+    WHERE r.user_id = u.id
+      AND r.product_slug = 'tron-bo-hsk1-chuan-30'
+    ORDER BY r.redeemed_at DESC
+    LIMIT 1
+  ) cr ON true
+  ORDER BY
+    (
+      lower(coalesce(u.email, '')) = 'truongduckyanh@gmail.com'
+      OR ord.id IS NOT NULL
+      OR cr.id IS NOT NULL
+    ) DESC,
+    u.created_at DESC;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.admin_grant_vip_by_email(text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_revoke_vip(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_get_all_users_status() TO authenticated;`;
+
+
 
 
