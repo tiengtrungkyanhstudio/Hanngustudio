@@ -1,0 +1,768 @@
+import type { Hsk1DrillQuestion } from '@/lib/hsk1PremiumData';
+
+/**
+ * Ngân hàng 75 câu hỏi thực chiến chuẩn HSK 1 (3.0) — Phần 2 (45 câu):
+ * - Chuyên đề 3 (Ngữ pháp & Trật tự câu, không audio): q_g01 .. q_g15 (15 câu)
+ * - Đề Thi Thử Số 01 (mock-1, 15 câu): q_m1_01 .. q_m1_15 (01..05 có audioText, 06..15 không audio)
+ * - Đề Thi Thử Số 02 (mock-2, 15 câu): q_m2_01 .. q_m2_15 (01..05 có audioText, 06..15 không audio)
+ */
+
+export const HSK1_GRAMMAR_15_QUESTIONS: readonly Hsk1DrillQuestion[] = [
+  {
+    id: 'q_g01',
+    kind: 'choice',
+    sectionTag: 'Ghép trật tự câu · Liên động & Thời gian',
+    prompt: 'Sắp xếp các từ sau thành câu tiếng Trung ĐÚNG: ① 图书馆  ② 明天上午  ③ 看书  ④ 我  ⑤ 去',
+    options: [
+      '④ ⑤ ① ③ ②',
+      '④ ② ⑤ ① ③',
+      '④ ③ ⑤ ① ②',
+      '⑤ ① ③ ④ ②',
+    ],
+    correctAnswer: '④ ② ⑤ ① ③',
+    correctSentenceHanzi: '我明天上午去图书馆看书。',
+    correctPinyin: 'Wǒ míngtiān shàngwǔ qù túshūguǎn kànshū.',
+    explanation:
+      'Câu chuẩn là “我明天上午去图书馆看书。” (Sáng mai tôi đi thư viện đọc sách). Quy tắc vàng: Chủ ngữ (我) + Thời gian (明天上午) + Đi đâu (去图书馆) + Làm gì (看书).',
+  },
+  {
+    id: 'q_g02',
+    kind: 'choice',
+    sectionTag: 'Ghép trật tự câu · Thời gian + Địa điểm 在',
+    prompt: 'Sắp xếp thành câu ĐÚNG: ① 喝茶  ② 在客厅  ③ 爸爸  ④ 每天晚上  ⑤ 喜欢',
+    options: [
+      '③ ④ ⑤ ② ①',
+      '③ ⑤ ① ② ④',
+      '② ③ ④ ⑤ ①',
+      '③ ④ ② ① ⑤',
+    ],
+    correctAnswer: '③ ④ ⑤ ② ①',
+    correctSentenceHanzi: '爸爸每天晚上喜欢在客厅喝茶。',
+    correctPinyin: 'Bàba měitiān wǎnshang xǐhuan zài kètīng hē chá.',
+    explanation:
+      'Câu hoàn chỉnh: “爸爸每天晚上喜欢在客厅喝茶。” (Bố mỗi tối thích uống trà ở phòng khách). Trạng ngữ thời gian (每天晚上) đứng trước động từ/tính từ, cụm địa điểm (在客厅) đứng trước hành động (喝茶).',
+  },
+  {
+    id: 'q_g03',
+    kind: 'choice',
+    sectionTag: 'Ghép trật tự câu · Đang diễn ra 正在……呢',
+    prompt: 'Sắp xếp thành câu ĐÚNG: ① 呢  ② 正在  ③ 写作业  ④ 弟弟  ⑤ 房间里',
+    options: [
+      '④ ② ③ ⑤ ①',
+      '④ ⑤ ② ③ ①',
+      '④ ② ⑤ ③ ①',
+      '② ④ ③ ⑤ ①',
+    ],
+    correctAnswer: '④ ② ⑤ ③ ①',
+    correctSentenceHanzi: '弟弟正在房间里写作业呢。',
+    correctPinyin: 'Dìdi zhèngzài fángjiān lǐ xiě zuòyè ne.',
+    explanation:
+      'Trật tự chuẩn khi kết hợp 正在 với nơi chốn: Chủ ngữ (弟弟) + 正在 + Địa điểm (房间里) + Động từ + Tân ngữ (写作业) + 呢 (cuối câu). Đừng tách 正在 ra sau hành động như tiếng Việt.',
+  },
+  {
+    id: 'q_g04',
+    kind: 'choice',
+    sectionTag: 'Ghép trật tự câu · Sở hữu với 的 & Động từ 有',
+    prompt: 'Sắp xếp thành câu ĐÚNG: ① 有  ② 很多  ③ 我的书包里  ④ 汉语书  ⑤ 新的',
+    options: [
+      '③ ① ② ⑤ ④',
+      '③ ① ④ ⑤ ②',
+      '① ③ ② ④ ⑤',
+      '② ⑤ ④ ① ③',
+    ],
+    correctAnswer: '③ ① ② ⑤ ④',
+    correctSentenceHanzi: '我的书包里有很多新的汉语书。',
+    correctPinyin: 'Wǒ de shūbāo lǐ yǒu hěn duō xīn de Hànyǔ shū.',
+    explanation:
+      'Định ngữ miêu tả (很多, 新的) luôn đứng TRƯỚC danh từ trung tâm (汉语书): “我的书包里有很多新的汉语书。” (Trong cặp sách của tôi có rất nhiều sách tiếng Hán mới).',
+  },
+  {
+    id: 'q_g05',
+    kind: 'choice',
+    sectionTag: 'Ghép trật tự câu · Hai hành động nối tiếp 就',
+    prompt: 'Sắp xếp thành câu ĐÚNG: ① 就  ② 吃完了  ③ 睡觉  ④ 我  ⑤ 晚饭',
+    options: [
+      '④ ② ⑤ ① ③',
+      '④ ① ② ⑤ ③',
+      '② ⑤ ④ ① ③',
+      '④ ⑤ ② ③ ①',
+    ],
+    correctAnswer: '④ ② ⑤ ① ③',
+    correctSentenceHanzi: '我吃完了晚饭就睡觉。',
+    correctPinyin: 'Wǒ chīwán le wǎnfàn jiù shuìjiào.',
+    explanation:
+      'Cấu trúc nối tiếp hành động: Chủ ngữ (我) + V1了 (吃完了) + O1 (晚饭) + 就 + V2 (睡觉) — "Tôi ăn xong cơm tối là đi ngủ ngay."',
+  },
+  {
+    id: 'q_g06',
+    kind: 'choice',
+    sectionTag: 'Ghép trật tự câu · Câu chữ 把 cơ bản',
+    prompt: 'Sắp xếp thành câu ĐÚNG: ① 桌子上  ② 请  ③ 词典  ④ 把  ⑤ 放在',
+    options: [
+      '② ④ ③ ⑤ ①',
+      '② ⑤ ③ ④ ①',
+      '④ ③ ② ⑤ ①',
+      '② ③ ④ ⑤ ①',
+    ],
+    correctAnswer: '② ④ ③ ⑤ ①',
+    correctSentenceHanzi: '请把词典放在桌子上。',
+    correctPinyin: 'Qǐng bǎ cídiǎn fàng zài zhuōzi shàng.',
+    explanation:
+      'Mẫu câu cầu khiến kết hợp 把: 请 + 把 + Đối tượng (词典) + Động từ (放) + Địa điểm (在桌子上) — "Xin hãy đặt quyển từ điển lên trên bàn."',
+  },
+  {
+    id: 'q_g07',
+    kind: 'choice',
+    sectionTag: 'Ghép trật tự câu · Đánh giá trạng thái với 得',
+    prompt: 'Sắp xếp thành câu ĐÚNG: ① 非常流利  ② 说  ③ 汉语  ④ 她  ⑤ 得',
+    options: [
+      '④ ② ⑤ ① ③',
+      '④ ② ⑤ ③ ①',
+      '④ ③ ② ⑤ ①',
+      '③ ② ⑤ ④ ①',
+    ],
+    correctAnswer: '④ ③ ② ⑤ ①',
+    correctSentenceHanzi: '她汉语说得非常流利。',
+    correctPinyin: 'Tā Hànyǔ shuō de fēicháng liúlì.',
+    explanation:
+      'Khi động từ có tân ngữ (说汉语) dùng bổ ngữ trình độ 得, tân ngữ phải đưa lên trước động từ (hoặc lặp lại động từ): “她汉语说得非常流利。” (Cô ấy nói tiếng Hán vô cùng lưu loát).',
+  },
+  {
+    id: 'q_g08',
+    kind: 'choice',
+    sectionTag: 'Ghép trật tự câu · Phủ định động từ ly hợp',
+    prompt: 'Sắp xếp thành câu ĐÚNG: ① 没  ② 我  ③ 昨晚  ④ 睡  ⑤ 好觉',
+    options: [
+      '② ③ ① ④ ⑤',
+      '② ① ③ ④ ⑤',
+      '③ ② ④ ① ⑤',
+      '② ③ ④ ⑤ ①',
+    ],
+    correctAnswer: '② ③ ① ④ ⑤',
+    correctSentenceHanzi: '我昨晚没睡好觉。',
+    correctPinyin: 'Wǒ zuówǎn méi shuì hǎo jiào.',
+    explanation:
+      '睡觉 là động từ ly hợp (睡 = ngủ, 觉 = giấc), nên bổ ngữ kết quả 好 chèn vào GIỮA 睡 và 觉: “我昨晚没睡好觉。” (Tối qua tôi không ngủ ngon giấc).',
+  },
+  {
+    id: 'q_g09',
+    kind: 'choice',
+    sectionTag: 'Bẫy dịch Việt–Trung · Câu chữ 是',
+    prompt: 'Chọn câu ĐÚNG ngữ pháp tiếng Trung cho ý: “Tôi rất khỏe, còn anh trai tôi là bác sĩ.”',
+    options: [
+      '我很好，我哥哥是医生。',
+      '我是很好，我哥哥很医生。',
+      '我很好，我哥哥是很有医生。',
+      '我好很，我哥哥是医生。',
+    ],
+    correctAnswer: '我很好，我哥哥是医生。',
+    correctPinyin: '我很好 (Cụm tính từ không dùng 是) · 我哥哥是医生 (Danh từ nghề nghiệp dùng 是)',
+    explanation:
+      'Bẫy dịch phổ biến nhất của người Việt: dịch "Tôi thì khỏe" thành "我是好" là SAI. Trước tính từ miêu tả dùng phó từ 很 (我很好), không dùng 是; chỉ dùng 是 trước danh từ (医生).',
+  },
+  {
+    id: 'q_g10',
+    kind: 'choice',
+    sectionTag: 'Bẫy ngữ pháp · Phân biệt 一点儿 và 有点儿',
+    prompt: 'Hoàn thành hai vế câu sao cho chuẩn HSK 3.0: “这件衣服（①）大，可以小（②）吗？”',
+    options: [
+      '① 有点儿 · ② 一点儿',
+      '① 一点儿 · ② 有点儿',
+      '① 一点儿 · ② 一点儿',
+      '① 有点儿 · ② 有点儿',
+    ],
+    correctAnswer: '① 有点儿 · ② 一点儿',
+    correctPinyin: '有点儿大 (hơi to — trước tính từ) · 小一点儿 (nhỏ hơn chút — sau tính từ)',
+    explanation:
+      '有点儿 đứng TRƯỚC tính từ để phàn nàn/chỉ mức độ hơi không vừa ý (有点儿大 — hơi to). 一点儿 đứng SAU tính từ để đề nghị/so sánh nhẹ (小一点儿 — nhỏ lại một chút).',
+  },
+  {
+    id: 'q_g11',
+    kind: 'choice',
+    sectionTag: 'Bẫy ngữ pháp · Vị trí phó từ 都 và 也',
+    prompt: 'Chọn câu diễn đạt CHUẨN ý: “Cả hai chúng tôi đều là sinh viên đại học.”',
+    options: [
+      '我们两个都是大学生。',
+      '都我们两个是大学生。',
+      '我们两个是都大学生。',
+      '我们两个是大学生都。',
+    ],
+    correctAnswer: '我们两个都是大学生。',
+    correctPinyin: 'Wǒmen liǎng gè dōu shì dàxuéshēng.',
+    explanation:
+      'Phó từ 都 (đều) và 也 (cũng) trong tiếng Trung BẮT BUỘC đứng sau chủ ngữ (我们两个) và ngay TRƯỚC động từ 是 (không đặt đầu câu như "Đều chúng tôi" hay cuối câu).',
+  },
+  {
+    id: 'q_g12',
+    kind: 'choice',
+    sectionTag: 'Bẫy ngữ pháp · Trợ từ 了 & Phủ định 没',
+    prompt: 'Chọn câu phủ định ĐÚNG cho hành động đã không xảy ra trong quá khứ: “Hôm qua tôi không đi mua sắm.”',
+    options: [
+      '昨天我没去买东西。',
+      '昨天我没去买东西了。',
+      '昨天我不去买东西了。',
+      '昨天我去了不买东西。',
+    ],
+    correctAnswer: '昨天我没去买东西。',
+    correctPinyin: 'Zuótiān wǒ méi qù mǎi dōngxi.',
+    explanation:
+      'Phủ định hành động trong quá khứ dùng 没 / 没有 + Động từ, và tuyệt đối KHÔNG giữ trợ từ 了 ở cuối câu (loại bỏ 了 khi chuyển sang thể phủ định 没).',
+  },
+  {
+    id: 'q_g13',
+    kind: 'choice',
+    sectionTag: 'Bẫy ngữ pháp · Động từ ly hợp 帮忙',
+    prompt: 'Câu nào dưới đây dùng SAI ngữ pháp với động từ ly hợp “帮忙 (giúp đỡ)”?',
+    options: [
+      '请你帮忙我查一下词典。',
+      '请你帮我查一下词典。',
+      '谢谢你帮了我的大忙。',
+      '有什么事我可以帮忙吗？',
+    ],
+    correctAnswer: '请你帮忙我查一下词典。',
+    correctPinyin: 'Sai: 帮忙我 → Đúng: 帮我 (hoặc 帮我的忙)',
+    explanation:
+      '帮忙 đã chứa sẵn tân ngữ 忙 (việc bận), nên KHÔNG thể mang thêm tân ngữ trực tiếp phía sau ("帮忙我" là sai). Phải dùng 帮我 hoặc 帮我的忙.',
+  },
+  {
+    id: 'q_g14',
+    kind: 'choice',
+    sectionTag: 'Bẫy ngữ pháp · Câu hỏi chính phản V 不 V',
+    prompt: 'Chọn câu hỏi chính phản (V 不 V) viết ĐÚNG chuẩn ngữ pháp:',
+    options: [
+      '你明天去不去图书馆？',
+      '你明天去不去图书馆吗？',
+      '你去图书馆不去吗？',
+      '明天你去图书馆还是不去吗？',
+    ],
+    correctAnswer: '你明天去不去图书馆？',
+    correctPinyin: 'Nǐ míngtiān qù bu qù túshūguǎn?',
+    explanation:
+      'Câu hỏi chính phản (V 不 V) tự thân đã mang nghĩa nghi vấn Có/Không, nên KHÔNG bao giờ thêm trợ từ 吗 ở cuối câu.',
+  },
+  {
+    id: 'q_g15',
+    kind: 'choice',
+    sectionTag: 'Bẫy ngữ pháp · Động từ năng nguyện 会 / 能 / 可以',
+    prompt: 'Chọn từ thích hợp điền vào câu nói kỹ năng học được qua rèn luyện: “我哥哥（　）说汉语，也会写汉字。”',
+    options: [
+      '会 (huì)',
+      '在 (zài)',
+      '有 (yǒu)',
+      '太 (tài)',
+    ],
+    correctAnswer: '会 (huì)',
+    correctPinyin: 'Wǒ gēge huì shuō Hànyǔ, yě huì xiě Hànzì.',
+    explanation:
+      'Động từ năng nguyện 会 (huì) biểu thị kỹ năng biết làm gì thông qua học tập/rèn luyện (biết nói tiếng Hán, biết viết chữ Hán).',
+  },
+];
+
+export const HSK1_MOCK_1_15_QUESTIONS: readonly Hsk1DrillQuestion[] = [
+  {
+    id: 'q_m1_01',
+    kind: 'listening',
+    sectionTag: 'Đề 01 · Phần 1: Nghe hiểu (1/5)',
+    prompt: 'Nghe câu nói và chọn thông tin đúng về nghề nghiệp của nhân vật:',
+    audioText: '我姐姐在医院工作，她不是医生，她是护士。',
+    audioPinyin: 'Wǒ jiějie zài yīyuàn gōngzuò, tā bú shì yīshēng, tā shì hùshi.',
+    options: [
+      'Chị gái làm y tá tại bệnh viện',
+      'Chị gái là bác sĩ trưởng khoa tại bệnh viện',
+      'Chị gái làm giáo viên ở trường gần bệnh viện',
+      'Em gái đang nằm điều trị tại bệnh viện',
+    ],
+    correctAnswer: 'Chị gái làm y tá tại bệnh viện',
+    correctPinyin: '不是医生，是护士 (không phải bác sĩ, là y tá)',
+    explanation:
+      'Người nói đính chính rõ ràng: "她不是医生，她是护士" (Chị ấy không phải bác sĩ, chị ấy là y tá).',
+  },
+  {
+    id: 'q_m1_02',
+    kind: 'listening',
+    sectionTag: 'Đề 01 · Phần 1: Nghe hiểu (2/5)',
+    prompt: 'Nghe và cho biết hôm nay thời tiết thế nào:',
+    audioText: '今天早上出了太阳，一点儿也不冷，我们去公园散步吧。',
+    audioPinyin: 'Jīntiān zǎoshang chū le tàiyáng, yìdiǎnr yě bù lěng, wǒmen qù gōngyuán sànbù ba.',
+    options: [
+      'Trời có nắng và hoàn toàn không lạnh',
+      'Trời mưa nhỏ và gió hơi lạnh',
+      'Trời âm u và sắp có bão lớn',
+      'Trời nóng nực nên chỉ muốn ở trong phòng',
+    ],
+    correctAnswer: 'Trời có nắng và hoàn toàn không lạnh',
+    correctPinyin: '出了太阳 (có nắng) · 一点儿也不冷 (chút nào cũng không lạnh)',
+    explanation:
+      'Cấu trúc nhấn mạnh phủ định "一点儿也不冷" nghĩa là "không lạnh chút nào cả", trời 出了太阳 (có nắng).',
+  },
+  {
+    id: 'q_m1_03',
+    kind: 'listening',
+    sectionTag: 'Đề 01 · Phần 1: Nghe hiểu (3/5)',
+    prompt: 'Nghe đoạn thoại mua hàng và chọn số tiền chính xác:',
+    audioText: '这本汉语词典三十八块钱，那支黑笔五块钱，一共四十三块。',
+    audioPinyin: 'Zhè běn Hànyǔ cídiǎn sānshíbā kuài qián, nà zhī hēibǐ wǔ kuài qián, yígòng sìshísān kuài.',
+    options: [
+      'Từ điển 38 tệ, bút đen 5 tệ, tổng 43 tệ',
+      'Từ điển 35 tệ, bút đen 8 tệ, tổng 43 tệ',
+      'Từ điển 48 tệ, bút đen 5 tệ, tổng 53 tệ',
+      'Từ điển 38 tệ, bút đen 15 tệ, tổng 53 tệ',
+    ],
+    correctAnswer: 'Từ điển 38 tệ, bút đen 5 tệ, tổng 43 tệ',
+    correctPinyin: '三十八 (38) + 五 (5) = 四十三 (43)',
+    explanation:
+      'Chú ý nghe đúng con số: 词典三十八 (từ điển 38 tệ) + 黑笔五 (bút 5 tệ) = 一共四十三 (tổng 43 tệ).',
+  },
+  {
+    id: 'q_m1_04',
+    kind: 'listening',
+    sectionTag: 'Đề 01 · Phần 1: Nghe hiểu (4/5)',
+    prompt: 'Nghe câu hỏi và chọn đáp án phản xạ tự nhiên nhất:',
+    audioText: '请问，从这里去火车站坐几路公共汽车？',
+    audioPinyin: 'Qǐngwèn, cóng zhèlǐ qù huǒchēzhàn zuò jǐ lù gōnggòng qìchē?',
+    options: [
+      '坐102路，在前面的路口上车。',
+      '火车站旁边有一个大超市。',
+      '我坐火车去北京出差三天。',
+      '现在已经晚上九点半了。',
+    ],
+    correctAnswer: '坐102路，在前面的路口上车。',
+    correctPinyin: '坐几路 (đi tuyến xe số mấy?) → 坐102路 (đi tuyến 102)',
+    explanation:
+      'Câu hỏi hỏi tuyến xe buýt "坐几路公共汽车？" nên câu đáp đúng là chỉ rõ số tuyến (102路) và điểm lên xe.',
+  },
+  {
+    id: 'q_m1_05',
+    kind: 'listening',
+    sectionTag: 'Đề 01 · Phần 1: Nghe hiểu (5/5)',
+    prompt: 'Nghe kỹ và chọn thời gian bắt đầu cuộc họp/buổi học:',
+    audioText: '老师说今天的汉语课改到下午两点半，别迟到了。',
+    audioPinyin: 'Lǎoshī shuō jīntiān de Hànyǔ kè gǎi dào xiàwǔ liǎng diǎn bàn, bié chídào le.',
+    options: [
+      'Tiết học đổi sang 2 giờ 30 phút chiều nay',
+      'Tiết học bắt đầu lúc 2 giờ kém 15 chiều nay',
+      'Tiết học hôm nay được nghỉ vì thầy giáo bận',
+      'Tiết học vẫn giữ nguyên lúc 8 giờ 30 sáng',
+    ],
+    correctAnswer: 'Tiết học đổi sang 2 giờ 30 phút chiều nay',
+    correctPinyin: '改到下午两点半 (đổi sang 2h30 chiều)',
+    explanation:
+      '"改到下午两点半" nghĩa là đổi sang 2 giờ rưỡi chiều (14:30), và nhắc nhở "别迟到了" (đừng đến muộn).',
+  },
+  {
+    id: 'q_m1_06',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 2: Từ vựng & Bộ thủ (6/15)',
+    prompt: 'Chọn cách biến điệu ĐÚNG cho cụm từ “不太忙” (không bận lắm) và “一件事” (một việc):',
+    options: [
+      'bú tài máng · yí jiàn shì',
+      'bù tài máng · yì jiàn shì',
+      'bú tài máng · yì jiàn shì',
+      'bù tài máng · yí jiàn shì',
+    ],
+    correctAnswer: 'bú tài máng · yí jiàn shì',
+    correctPinyin: '太 (tài) và 件 (jiàn) đều mang Thanh 4 nên 不→bú và 一→yí',
+    explanation:
+      'Cả 太 (tài) và 件 (jiàn) đều mang Thanh 4, do đó 不 đứng trước 太 biến thành bú, và 一 đứng trước 件 biến thành yí.',
+  },
+  {
+    id: 'q_m1_07',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 2: Từ vựng & Bộ thủ (7/15)',
+    prompt: 'Bộ thủ “氵 (Chấm thủy — nước)” xuất hiện trong tất cả các chữ nào sau đây?',
+    options: [
+      '洗、海、汉、没',
+      '热、黑、点、照',
+      '茶、草、菜、药',
+      '银、钱、错、钟',
+    ],
+    correctAnswer: '洗、海、汉、没',
+    correctPinyin: '洗 (rửa) · 海 (biển) · 汉 (Hán) · 没 (không/chìm)',
+    explanation:
+      'Nhóm A dùng bộ Chấm thủy 氵. Nhóm B dùng bộ Hỏa bốn chấm 灬, nhóm C dùng bộ Thảo 艹, nhóm D dùng bộ Kim 钅.',
+  },
+  {
+    id: 'q_m1_08',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 2: Từ vựng HSK 3.0 (8/15)',
+    prompt: 'Điền từ thích hợp nhất: “老师讲得很慢，所以我都听（　）了。” (Thầy giảng rất chậm nên tôi đều nghe hiểu hết rồi.)',
+    options: [
+      '懂 (dǒng)',
+      '找 (zhǎo)',
+      '住 (zhù)',
+      '开 (kāi)',
+    ],
+    correctAnswer: '懂 (dǒng)',
+    correctPinyin: '听懂了 (tīngdǒng le): nghe hiểu rồi',
+    explanation:
+      '听懂 (nghe hiểu) là kết hợp bổ ngữ kết quả rất phổ biến trong HSK 1 (3.0) bên cạnh 看懂 (đọc hiểu).',
+  },
+  {
+    id: 'q_m1_09',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 2: Lượng từ (9/15)',
+    prompt: 'Chọn lượng từ chuẩn điền vào câu: “我想买两（　）去上海的火车票。” (Tôi muốn mua 2 tấm vé tàu hỏa đi Thượng Hải).',
+    options: [
+      '张 (zhāng)',
+      '本 (běn)',
+      '杯 (bēi)',
+      '口 (kǒu)',
+    ],
+    correctAnswer: '张 (zhāng)',
+    correctPinyin: '两张火车票 (liǎng zhāng huǒchēpiào)',
+    explanation:
+      'Vé tàu, vé xem phim, giấy, ảnh, bàn mặt phẳng đều dùng lượng từ 张 (zhāng).',
+  },
+  {
+    id: 'q_m1_10',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 2: Ngày tháng (10/15)',
+    prompt: 'Cách viết đúng theo chuẩn ngữ pháp Trung Quốc cho ngày “Thứ Ba, ngày 15 tháng 10 năm 2026” là:',
+    options: [
+      '2026年10月15日星期二',
+      '星期二15日10月2026年',
+      '15日10月2026年星期二',
+      '2026年15日10月星期二',
+    ],
+    correctAnswer: '2026年10月15日星期二',
+    correctPinyin: 'Quy tắc từ LỚN đến NHỎ: Năm (年) → Tháng (月) → Ngày (日/号) → Thứ (星期)',
+    explanation:
+      'Tiếng Trung luôn sắp xếp thời gian theo thứ tự từ đơn vị lớn đến đơn vị nhỏ: Năm → Tháng → Ngày → Thứ.',
+  },
+  {
+    id: 'q_m1_11',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 3: Đọc hiểu (11/15)',
+    prompt: 'Đọc đoạn ngắn: “今天是小李的生日，朋友们晚上六点在他家一起吃晚饭，还给他买了一个大蛋糕 và 一本书。” — Bữa tối tổ chức ở đâu?',
+    hanziHint: 'Gợi ý từ khóa trong đoạn: 在他家 (tại nhà anh ấy)',
+    options: [
+      'Tại nhà của Tiểu Lý',
+      'Tại một nhà hàng gần trường học',
+      'Tại phòng làm việc của công ty',
+      'Tại thư viện thành phố',
+    ],
+    correctAnswer: 'Tại nhà của Tiểu Lý',
+    correctPinyin: '在他家一起吃晚饭 (cùng nhau ăn cơm tối tại nhà anh ấy)',
+    explanation:
+      'Đoạn văn nêu rõ "晚上六点在他家一起吃晚饭" (6 giờ tối cùng ăn cơm tối ở nhà anh ấy — tức nhà Tiểu Lý).',
+  },
+  {
+    id: 'q_m1_12',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 3: Đọc hiểu (12/15)',
+    prompt: 'Đọc đoạn ngắn: “我每天骑自行车去学校，只要十分钟。可是今天下雨了，我坐公共汽车去，用了半个小时。” — Tại sao hôm nay người nói đi xe buýt?',
+    options: [
+      'Vì hôm nay trời mưa',
+      'Vì xe đạp bị hỏng từ hôm qua',
+      'Vì đi xe buýt nhanh hơn xe đạp',
+      'Vì nhà cách trường rất xa',
+    ],
+    correctAnswer: 'Vì hôm nay trời mưa',
+    correctPinyin: '可是今天下雨了 (nhưng hôm nay trời mưa rồi)',
+    explanation:
+      'Đoạn văn nêu nguyên nhân trực tiếp: "可是今天下雨了，我坐公共汽车去" (Nhưng hôm nay trời mưa nên tôi đi xe buýt).',
+  },
+  {
+    id: 'q_m1_13',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 4: Ngữ pháp (13/15)',
+    prompt: 'Chọn câu cảm thán ĐÚNG cấu trúc với “太……了”:',
+    options: [
+      '这家饭馆的菜太好吃了！',
+      '这家饭馆的菜很太好吃了！',
+      '这家饭馆的菜好吃太了！',
+      '这家饭馆的菜太好吃！',
+    ],
+    correctAnswer: '这家饭馆的菜太好吃了！',
+    correctPinyin: '太 + Tính từ + 了 (không kèm 很 trước 太)',
+    explanation:
+      'Mẫu cảm thán chuẩn là "太 + Tính từ + 了" (quá... rồi!). Không ghép chung phó từ 很 với 太 và không bỏ mất 了 ở cuối câu cảm thán.',
+  },
+  {
+    id: 'q_m1_14',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 4: Ngữ pháp (14/15)',
+    prompt: 'Điền trợ từ kết cấu thích hợp: “弟弟写汉字写（　）很漂亮。”',
+    options: [
+      '得 (de)',
+      '的 (de)',
+      '地 (de)',
+      '了 (le)',
+    ],
+    correctAnswer: '得 (de)',
+    correctPinyin: '写汉字写得很漂亮 (viết chữ Hán rất đẹp)',
+    explanation:
+      'Sau động từ 写 dùng trợ từ kết cấu 得 (de) để nối bổ ngữ đánh giá mức độ/trạng thái hành động (写得很漂亮).',
+  },
+  {
+    id: 'q_m1_15',
+    kind: 'choice',
+    sectionTag: 'Đề 01 · Phần 4: Sắp xếp câu (15/15)',
+    prompt: 'Sắp xếp thành câu ĐÚNG: ① 去北京  ② 坐飞机  ③ 下个月  ④ 准备  ⑤ 我和朋友',
+    options: [
+      '⑤ ③ ④ ② ①',
+      '⑤ ④ ③ ② ①',
+      '③ ⑤ ① ② ④',
+      '⑤ ③ ② ① ④',
+    ],
+    correctAnswer: '⑤ ③ ④ ② ①',
+    correctSentenceHanzi: '我和朋友下个月准备坐飞机去北京。',
+    correctPinyin: 'Wǒ hé péngyou xià gè yuè zhǔnbèi zuò fēijī qù Běijīng.',
+    explanation:
+      'Câu chuẩn: “我和朋友下个月准备坐飞机去北京。” — Chủ ngữ (我和朋友) + Thời gian (下个月) + Dự định (准备) + Phương tiện (坐飞机) + Điểm đến (去北京).',
+  },
+];
+
+export const HSK1_MOCK_2_15_QUESTIONS: readonly Hsk1DrillQuestion[] = [
+  {
+    id: 'q_m2_01',
+    kind: 'listening',
+    sectionTag: 'Đề 02 · Phần 1: Nghe hiểu (1/5)',
+    prompt: 'Nghe câu nói và cho biết người nói đang chuẩn bị làm gì:',
+    audioText: '时间不早了，我准备先洗个澡，十点半睡觉。',
+    audioPinyin: 'Shíjiān bù zǎo le, wǒ zhǔnbèi xiān xǐ gè zǎo, shí diǎn bàn shuìjiào.',
+    options: [
+      'Đi tắm trước rồi 10 giờ 30 đi ngủ',
+      'Ăn cơm tối trước rồi 10 giờ đi làm',
+      'Gội đầu xong sẽ ra ngoài gặp bạn lúc 10 giờ',
+      'Đang ngủ rồi vì trời đã khuya',
+    ],
+    correctAnswer: 'Đi tắm trước rồi 10 giờ 30 đi ngủ',
+    correctPinyin: '先洗个澡 (tắm trước một cái) · 十点半睡觉 (10h30 đi ngủ)',
+    explanation:
+      'Người nói dùng từ vựng HSK 3.0 "准备" (chuẩn bị): chuẩn bị tắm trước (先洗个澡), 10 giờ rưỡi đi ngủ (十点半睡觉).',
+  },
+  {
+    id: 'q_m2_02',
+    kind: 'listening',
+    sectionTag: 'Đề 02 · Phần 1: Nghe hiểu (2/5)',
+    prompt: 'Nghe nhận xét về món ăn và chọn đáp án đúng:',
+    audioText: '我觉得这家店的饺子有点儿咸，不过热茶很香。',
+    audioPinyin: 'Wǒ juéde zhè jiā diàn de jiǎozi yǒudiǎnr xián, búguò rèchá hěn xiāng.',
+    options: [
+      'Há cảo hơi mặn một chút nhưng trà nóng rất thơm',
+      'Há cảo rất ngon và trà nóng hơi nhạt',
+      'Cửa hàng chỉ bán trà nóng chứ không bán há cảo',
+      'Cả há cảo và trà nóng đều quá đắt',
+    ],
+    correctAnswer: 'Há cảo hơi mặn một chút nhưng trà nóng rất thơm',
+    correctPinyin: '有点儿咸 (hơi mặn) · 不过热茶很香 (nhưng trà nóng rất thơm)',
+    explanation:
+      'Nghe rõ cặp tương phản: "饺子有点儿咸" (há cảo hơi mặn) — "不过热茶很香" (tuy nhiên trà nóng rất thơm).',
+  },
+  {
+    id: 'q_m2_03',
+    kind: 'listening',
+    sectionTag: 'Đề 02 · Phần 1: Nghe hiểu (3/5)',
+    prompt: 'Nghe đoạn chỉ đường và xác định vị trí của Bưu điện:',
+    audioText: '银行就在前面的十字路口，邮局在银行的右边，很好找。',
+    audioPinyin: 'Yínháng jiù zài qiánmiàn de shízì lùkǒu, yóujú zài yínháng de yòubiān, hěn hǎo zhǎo.',
+    options: [
+      'Bưu điện nằm ở bên phải ngân hàng',
+      'Ngân hàng nằm ở bên phải bưu điện',
+      'Bưu điện nằm đối diện bệnh viện',
+      'Bưu điện nằm ở phía sau ngã tư',
+    ],
+    correctAnswer: 'Bưu điện nằm ở bên phải ngân hàng',
+    correctPinyin: '邮局在银行的右边 (Bưu điện ở bên phải ngân hàng)',
+    explanation:
+      'Đừng nhầm A và B: "邮局在银行的右边" = Bưu điện nằm ở phía bên phải của ngân hàng.',
+  },
+  {
+    id: 'q_m2_04',
+    kind: 'listening',
+    sectionTag: 'Đề 02 · Phần 1: Nghe hiểu (4/5)',
+    prompt: 'Nghe câu hỏi và chọn câu trả lời hợp logic nhất:',
+    audioText: '周末你通常在家上网还是跟朋友出去玩儿？',
+    audioPinyin: 'Zhōumò nǐ tōngcháng zài jiā shàngwǎng háishi gēn péngyou chūqù wánr?',
+    options: [
+      '我通常跟朋友去公园玩儿，很少在家。',
+      '我家的电脑昨天刚买回来。',
+      '这个周末一共有两天。',
+      '我朋友在北京大学学习汉语。',
+    ],
+    correctAnswer: '我通常跟朋友去公园玩儿，很少在家。',
+    correctPinyin: 'A 还是 B (lựa chọn A hay B) → Trả lời chọn vế đi chơi cùng bạn',
+    explanation:
+      'Câu hỏi lựa chọn "还是" hỏi thói quen cuối tuần (ở nhà lên mạng hay đi chơi với bạn), chỉ đáp án A trả lời đúng câu hỏi lựa chọn.',
+  },
+  {
+    id: 'q_m2_05',
+    kind: 'listening',
+    sectionTag: 'Đề 02 · Phần 1: Nghe hiểu (5/5)',
+    prompt: 'Nghe đoạn nhắc nhở và cho biết người nói đang tìm vật gì:',
+    audioText: '糟了，刚才我把房卡放在电脑旁边，现在找不到了！',
+    audioPinyin: 'Zāo le, gāngcái wǒ bǎ fángkǎ fàng zài diànnǎo pángbiān, xiànzài zhǎobudào le!',
+    options: [
+      'Đang tìm thẻ phòng (房卡) từng đặt cạnh máy tính',
+      'Đang tìm hộ chiếu để trong túi áo',
+      'Đang tìm sạc máy tính bị rơi ngoài sảnh',
+      'Đang hỏi lễ tân đổi sang phòng rộng hơn',
+    ],
+    correctAnswer: 'Đang tìm thẻ phòng (房卡) từng đặt cạnh máy tính',
+    correctPinyin: '把房卡放在电脑旁边 (đặt thẻ phòng cạnh máy tính) · 找不到了 (tìm không thấy)',
+    explanation:
+      'Câu dùng mẫu 把 kết hợp 刚才: vừa nãy để 房卡 (thẻ phòng) cạnh máy tính, giờ tìm không thấy.',
+  },
+  {
+    id: 'q_m2_06',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 2: Từ vựng & Bộ thủ (6/15)',
+    prompt: 'Bộ thủ nào thường xuất hiện trong các chữ chỉ quần áo như “衬衫 (áo sơ mi), 裤 (quần), 袜 (tất)”? ',
+    options: [
+      'Bộ Y 衤 (yī — quần áo)',
+      'Bộ Mịch 纟 (mì — sợi tơ)',
+      'Bộ Thực 饣 (shí — đồ ăn)',
+      'Bộ Miên 宀 (mián — mái nhà)',
+    ],
+    correctAnswer: 'Bộ Y 衤 (yī — quần áo)',
+    correctPinyin: 'Bộ Y đứng 衤 (có 2 chấm bên phải) chuyên chỉ trang phục, vải vóc',
+    explanation:
+      'Bộ Y 衤 (biến thể của 衣) gắn liền với trang phục (衬衫, 裤子, 袜子). Chú ý phân biệt với bộ Thị 礻 chỉ lễ nghi/thần linh (1 chấm bên phải).',
+  },
+  {
+    id: 'q_m2_07',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 2: Thanh điệu & Biến điệu (7/15)',
+    prompt: 'Cách đọc đúng của cụm từ “第一天” (ngày thứ nhất) và “很好玩” (rất vui) lần lượt là:',
+    options: [
+      'dì-yī tiān · hén hǎowán',
+      'dì-yì tiān · hěn hǎowán',
+      'dì-yí tiān · hén hǎowán',
+      'dì-yī tiān · hěn hǎowán',
+    ],
+    correctAnswer: 'dì-yī tiān · hén hǎowán',
+    correctPinyin: '第一 đọc nguyên Thanh 1 (dì-yī) · 很好 (hěn T3 + hǎo T3 → hén hǎo)',
+    explanation:
+      'Số thứ tự 第一 luôn giữ nguyên Thanh 1 (yī), không biến điệu dù theo sau bởi chữ nào. Còn 很好 gồm 2 Thanh 3 liền nhau nên 很 biến thành hén.',
+  },
+  {
+    id: 'q_m2_08',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 2: Từ vựng công việc (8/15)',
+    prompt: 'Hoàn thành câu: “请问，我可以（　）用一下您的电脑发个邮件吗？” (Xin hỏi tôi có thể dùng nhờ máy tính của bạn gửi email được không?)',
+    options: [
+      '借 (jiè — mượn dùng)',
+      '还 (huán — trả lại)',
+      '买 (mǎi — mua)',
+      '卖 (mài — bán)',
+    ],
+    correctAnswer: '借 (jiè — mượn dùng)',
+    correctPinyin: '借用 (jièyòng): mượn dùng tạm một lát',
+    explanation:
+      'Trong giao tiếp công sở, dùng 借 (mượn dùng nhờ) kết hợp 可以……吗 để hỏi xin phép sử dụng thiết bị của người khác một cách lịch sự.',
+  },
+  {
+    id: 'q_m2_09',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 2: Lượng từ & Số lượng (9/15)',
+    prompt: 'Trong các cụm danh từ dưới đây, cụm nào viết ĐÚNG hoàn toàn cả số từ và lượng từ?',
+    options: [
+      '两件白衬衫和三杯冰水',
+      '二件白衬衫和三本冰水',
+      '两本白衬衫和三个冰水',
+      '两张白衬衫和二杯冰水',
+    ],
+    correctAnswer: '两件白衬衫和三杯冰水',
+    correctPinyin: '两件 (hai chiếc áo) · 三杯 (ba cốc nước đá)',
+    explanation:
+      'Áo sơ mi dùng 件 và số 2 trước lượng từ dùng 两 (两件白衬衫); nước đá uống bằng cốc dùng 杯 (三杯冰水).',
+  },
+  {
+    id: 'q_m2_10',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 2: Từ vựng chỉ phương hướng (10/15)',
+    prompt: 'Biết “医院在学校对面” (Bệnh viện ở đối diện trường học), vậy cặp từ trái nghĩa cặp “前面 / 后面” là:',
+    options: [
+      'Phía trước / Phía sau',
+      'Bên trái / Bên phải',
+      'Bên trong / Bên ngoài',
+      'Bên trên / Bên dưới',
+    ],
+    correctAnswer: 'Phía trước / Phía sau',
+    correctPinyin: '前面 (qiánmiàn): phía trước · 后面 (hòumiàn): phía sau',
+    explanation:
+      '前 là trước, 后 là sau. Trái/phải là 左边/右边, trong/ngoài là 里面/外面, trên/dưới là 上面/下面.',
+  },
+  {
+    id: 'q_m2_11',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 3: Đọc hiểu (11/15)',
+    prompt: 'Đọc đoạn ngắn: “大卫来中国半年了。他觉得汉语语法不太难，就是汉字笔画多，记住不容易。” — Điều gì khiến Đại Vệ thấy khó?',
+    options: [
+      'Chữ Hán có nhiều nét, không dễ nhớ',
+      'Ngữ pháp tiếng Hán quá phức tạp',
+      'Phát âm thanh điệu tiếng Bắc Kinh quá nhanh',
+      'Thời gian học nửa năm quá ngắn để nói chuyện',
+    ],
+    correctAnswer: 'Chữ Hán có nhiều nét, không dễ nhớ',
+    correctPinyin: '汉字笔画多，记住不容易 (chữ Hán nhiều nét, ghi nhớ không dễ)',
+    explanation:
+      'Đoạn văn nói rõ ngữ pháp không quá khó (语法不太难), "就是汉字笔画多，记住不容易" (chỉ có chữ Hán nhiều nét, nhớ không dễ).',
+  },
+  {
+    id: 'q_m2_12',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 3: Đọc hiểu (12/15)',
+    prompt: 'Đọc tin nhắn: “小张，我刚才到公司门口了，可是忘了带钥匙，你现在在办公室吗？” — Người nhắn tin gặp sự cố gì?',
+    options: [
+      'Đã đến cổng công ty nhưng quên mang chìa khóa',
+      'Bị tắc đường nên sẽ đến công ty muộn 30 phút',
+      'Đang ở trong văn phòng nhưng làm mất điện thoại',
+      'Quên mất hôm nay là ngày nghỉ cuối tuần',
+    ],
+    correctAnswer: 'Đã đến cổng công ty nhưng quên mang chìa khóa',
+    correctPinyin: '忘了带钥匙 (quên mang chìa khóa)',
+    explanation:
+      'Từ khóa: "到公司门口了" (tới cổng công ty rồi) + "忘了带钥匙" (quên mang theo chìa khóa).',
+  },
+  {
+    id: 'q_m2_13',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 4: Ngữ pháp (13/15)',
+    prompt: 'Chọn câu diễn đạt ĐÚNG so sánh bằng “A 跟 B 一样 + Tính từ”:',
+    options: [
+      '今天跟昨天一样凉快。',
+      '今天一样跟昨天凉快。',
+      '今天跟昨天凉快一样。',
+      '今天跟昨天很一样凉快。',
+    ],
+    correctAnswer: '今天跟昨天一样凉快。',
+    correctPinyin: 'Jīntiān gēn zuótiān yíyàng liángkuai.',
+    explanation:
+      'Cấu trúc so sánh bằng chuẩn: A + 跟/和 + B + 一样 + Tính từ (Hôm nay mát mẻ như hôm qua). Không đảo 一样 ra trước 跟 hay ra cuối câu.',
+  },
+  {
+    id: 'q_m2_14',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 4: Ngữ pháp (14/15)',
+    prompt: 'Điền từ đúng để diễn đạt lời rủ rê nhẹ nhàng cuối câu: “外面下雨了，我们打车回去（　）。”',
+    options: [
+      '吧 (ba)',
+      '吗 (ma)',
+      '呢 (ne)',
+      '的 (de)',
+    ],
+    correctAnswer: '吧 (ba)',
+    correctPinyin: '我们打车回去吧。(Chúng ta bắt taxi về đi nhé.)',
+    explanation:
+      'Trợ từ ngữ khí 吧 (ba) đặt cuối câu dùng để đưa ra lời đề nghị, rủ rê hoặc thương lượng nhẹ nhàng ("đi nhé", "nha").',
+  },
+  {
+    id: 'q_m2_15',
+    kind: 'choice',
+    sectionTag: 'Đề 02 · Phần 4: Sắp xếp câu (15/15)',
+    prompt: 'Sắp xếp thành câu ĐÚNG: ① 比  ② 汉语  ③ 觉得  ④ 我  ⑤ 英语  ⑥ 更有意思',
+    options: [
+      '④ ③ ② ① ⑤ ⑥',
+      '④ ② ① ⑤ ③ ⑥',
+      '② ① ⑤ ④ ③ ⑥',
+      '④ ③ ① ② ⑤ ⑥',
+    ],
+    correctAnswer: '④ ③ ② ① ⑤ ⑥',
+    correctSentenceHanzi: '我觉得汉语比英语更有意思。',
+    correctPinyin: 'Wǒ juéde Hànyǔ bǐ Yīngyǔ gèng yǒuyìsi.',
+    explanation:
+      'Câu hoàn chỉnh: “我觉得汉语比英语更有意思。” (Tôi thấy tiếng Hán thú vị hơn tiếng Anh). Chủ ngữ (我) + Động từ nhận định (觉得) + Mệnh đề so sánh (汉语比英语更有意思).',
+  },
+];

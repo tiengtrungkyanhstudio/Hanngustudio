@@ -977,7 +977,7 @@ export function StudyMaterialsHub() {
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#D4AF37]" />
                   <span>
-                    <strong>Phòng Luyện Tập 4 Chuyên Đề Thực Chiến</strong> (Nghe hiểu giọng Bắc Kinh 0.75x/1.0x, Ghép từ thành câu, Bộ đề thi thử tính giờ).
+                    <strong>Ngân Hàng 75 Câu Thực Chiến (Làm thử 5 câu đầu miễn phí):</strong> 45 câu chia 3 chuyên đề kỹ năng (Từ vựng – Bộ thủ, Nghe hiểu Bắc Kinh 0.75x/1.0x, Ngữ pháp – Trật tự câu) + 2 Bộ Đề Thi Thử Tổng Hợp 30 câu bấm giờ.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">

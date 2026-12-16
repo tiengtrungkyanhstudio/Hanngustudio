@@ -164,7 +164,7 @@ export async function POST(request: Request) {
     typeof body.examTitle === 'string' && body.examTitle.trim()
       ? body.examTitle.trim().slice(0, 120)
       : 'Đề thi thử HSK 1 (Chuẩn 3.0)';
-  const totalQuestions = Math.max(1, Math.min(100, Math.floor(Number(body.totalQuestions) || 10)));
+  const totalQuestions = Math.max(1, Math.min(100, Math.floor(Number(body.totalQuestions) || 15)));
   const score = Math.max(0, Math.min(totalQuestions, Math.floor(Number(body.score) || 0)));
   const percent = Math.max(
     0,
@@ -173,7 +173,7 @@ export async function POST(request: Request) {
 
   const wrongItems: WrongExamItemInput[] = Array.isArray(body.wrongItems)
     ? body.wrongItems
-        .slice(0, 5)
+        .slice(0, 8)
         .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
         .map((item) => ({
           prompt: String(item.prompt ?? '').trim().slice(0, 140),

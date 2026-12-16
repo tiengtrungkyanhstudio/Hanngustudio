@@ -218,7 +218,7 @@ export function Hsk1PreviewModal({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
-              <span>Tab 4 · Làm thử {HSK1_PREVIEW_QUESTIONS.length} câu hỏi mẫu</span>
+              <span>Tab 4 · Làm thử {HSK1_PREVIEW_QUESTIONS.length} câu thực chiến đầu</span>
             </button>
           </div>
 
@@ -651,7 +651,7 @@ export function Hsk1PreviewModal({
                         Kết quả làm thử: Đúng {correctCount}/{HSK1_PREVIEW_QUESTIONS.length} câu
                       </p>
                       <p className="text-xs text-[var(--text-muted)]">
-                        Xem giải thích chi tiết từng câu bên dưới hoặc mở khóa trọn bộ 4 chuyên đề thực chiến.
+                        Xem giải thích chi tiết từng câu bên dưới hoặc mở khóa trọn bộ Ngân hàng 75 câu thực chiến (45 câu 3 chuyên đề + 2 Đề thi thử 30 câu).
                       </p>
                     </div>
                   </div>
@@ -851,7 +851,7 @@ export function Hsk1PreviewModal({
                           Tổng kết phần học thử · Điểm của bạn: {correctCount}/{HSK1_PREVIEW_QUESTIONS.length} câu đúng
                         </p>
                         <p className="text-sm leading-relaxed text-[#FAF8F5]">
-                          Bạn đã trải nghiệm phần học thử HSK 1 (3.0)! Mở khóa trọn bộ Cẩm nang E-book tương tác &amp; 4 phòng luyện thi thực chiến để chinh phục trọn vẹn 300 từ vựng chuẩn mới.
+                          Bạn đã hoàn thành 5 câu mở đầu trích từ Ngân hàng 75 câu thực chiến HSK 1 (3.0)! Mở khóa trọn bộ để chinh phục đầy đủ 300 từ vựng, 25 cấu trúc ngữ pháp 4 lớp, 75 câu hỏi &amp; 2 Đề thi thử có Gia sư AI chấm nhận xét.
                         </p>
                       </div>
                     </div>

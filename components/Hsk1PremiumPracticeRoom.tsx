@@ -53,6 +53,7 @@ import {
   type DigitalProductRecord,
 } from '@/lib/digitalProducts';
 import {
+  HSK1_PREVIEW_QUESTIONS,
   HSK1_TOPICS,
   type Hsk1DrillQuestion,
   type Hsk1PracticeSet,
@@ -164,6 +165,8 @@ export function Hsk1PremiumPracticeRoom() {
   const [aiTutorLoading, setAiTutorLoading] = useState(false);
   const [aiTutorError, setAiTutorError] = useState<string | null>(null);
   const [phoneticTarget, setPhoneticTarget] = useState<PhoneticTargetItem | null>(null);
+  const [previewAnswers, setPreviewAnswers] = useState<Record<string, string>>({});
+  const [previewSubmitted, setPreviewSubmitted] = useState(false);
 
   const timerRef = useRef<number | null>(null);
   const hasSavedAttemptRef = useRef(false);
@@ -742,6 +745,81 @@ export function Hsk1PremiumPracticeRoom() {
     }
   };
 
+  const handleRetryAiFeedback = useCallback(async () => {
+    if (!user || isWrongReviewMode || activeTopicId !== 'mock-exams') return;
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+
+    setAiTutorLoading(true);
+    setAiTutorError(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token) {
+        setAiTutorError('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+        return;
+      }
+
+      const wrongItemsForAi = activeSet.questions
+        .filter((q) => !isQuestionCorrect(q))
+        .map((q) => ({
+          prompt: q.prompt,
+          correctAnswer: q.correctAnswer,
+          userAnswer: getUserAnswerString(q),
+        }));
+
+      const aiRes = await fetch('/api/hsk1/ai-feedback', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          examTitle: activeSet.title,
+          score: summary.correct,
+          totalQuestions: summary.total,
+          percent: summary.percent,
+          wrongItems: wrongItemsForAi,
+          skillStats: analytics.skill_stats,
+        }),
+      });
+      const aiPayload = (await aiRes.json()) as {
+        ok?: boolean;
+        feedback?: string;
+        generatedAt?: string;
+        error?: string;
+      };
+      if (aiRes.ok && aiPayload.ok && aiPayload.feedback) {
+        setAiTutorFeedback(aiPayload.feedback);
+        setAnalytics((prev) => ({
+          ...prev,
+          last_ai_feedback: aiPayload.feedback!,
+          last_ai_feedback_at: aiPayload.generatedAt ?? new Date().toISOString(),
+        }));
+      } else {
+        setAiTutorError(
+          aiPayload.error ?? 'Gia sư AI tạm bận, bạn vẫn có thể xem đáp án chi tiết bên dưới.'
+        );
+      }
+    } catch {
+      setAiTutorError('Không thể kết nối Gia sư AI lúc này.');
+    } finally {
+      setAiTutorLoading(false);
+    }
+  }, [
+    activeSet.questions,
+    activeSet.title,
+    activeTopicId,
+    analytics.skill_stats,
+    getUserAnswerString,
+    isQuestionCorrect,
+    isWrongReviewMode,
+    summary.correct,
+    summary.percent,
+    summary.total,
+    user,
+  ]);
+
   const discountPct = calculateDiscountPercent(
     product.price_vnd,
     product.original_price_vnd
@@ -783,12 +861,13 @@ export function Hsk1PremiumPracticeRoom() {
             </div>
 
             <h1 className="font-display mt-3 text-2xl font-bold leading-snug text-white sm:text-3xl">
-              Phòng Luyện Tập Thực Chiến HSK 1 (Chuẩn HSK 3.0)
+              Phòng Luyện Tập Thực Chiến HSK 1 (Chuẩn HSK 3.0) — 75 Câu Hỏi
             </h1>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#FAF8F5]/85">
-              Hệ thống luyện tập tương tác 4 chuyên đề chuyên sâu dành riêng cho học viên sở hữu{' '}
-              <strong>{product.title}</strong>: tích hợp giọng đọc Bắc Kinh Nam/Nữ (0.75x &amp; 1x),
-              xưởng ghép từ thành câu và bộ đề thi thử tính giờ tự chấm điểm.
+              Ngân hàng 75 câu hỏi độc quyền dành riêng cho học viên sở hữu{' '}
+              <strong>{product.title}</strong>: 45 câu chia 3 chuyên đề kỹ năng + 2 Bộ Đề Thi Thử
+              Tổng Hợp 30 câu bấm giờ kích hoạt Gia sư AI nhận xét. Tài khoản miễn phí được làm thử
+              5 câu đầu tiên ngay bên dưới.
             </p>
           </div>
 
@@ -816,10 +895,176 @@ export function Hsk1PremiumPracticeRoom() {
               ))}
             </div>
 
+            {/* Inline Free Preview: First 5 Questions (q_v01..q_v05) */}
+            <section className="space-y-4 rounded-2xl border border-[#D4AF37]/65 bg-[var(--bg-canvas)] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+                    Học thử miễn phí · 5 / 75 câu thực chiến (q_v01–q_v05)
+                  </p>
+                  <h2 className="font-display mt-0.5 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                    Làm thử 5 câu đầu tiên ngay tại đây
+                  </h2>
+                </div>
+                {previewSubmitted && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewAnswers({});
+                      setPreviewSubmitted(false);
+                    }}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)] hover:border-[#D4AF37] cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Làm lại 5 câu</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-4">
+                {HSK1_PREVIEW_QUESTIONS.map((pq, pIdx) => {
+                  const chosen = previewAnswers[pq.id];
+                  const isRight = previewSubmitted && chosen === pq.correctAnswer;
+                  return (
+                    <div
+                      key={pq.id}
+                      className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                          Câu {pIdx + 1}/5 · {pq.sectionTag}
+                        </span>
+                        {previewSubmitted && (
+                          <span
+                            className={`inline-flex items-center gap-1 font-bold ${
+                              isRight
+                                ? 'text-[#0F766E] dark:text-[#5EEAD4]'
+                                : 'text-[#B45309] dark:text-[#FCD34D]'
+                            }`}
+                          >
+                            {isRight ? (
+                              <>
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Đúng</span>
+                              </>
+                            ) : (
+                              <>
+                                <AlertTriangle className="h-3.5 w-3.5" />
+                                <span>Chưa đúng</span>
+                              </>
+                            )}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-sm font-bold leading-relaxed text-[#0F294A] dark:text-[#FAF8F5]">
+                        {pq.prompt}
+                      </p>
+                      {pq.hanziHint && (
+                        <p className="text-xs text-[var(--text-muted)]">{pq.hanziHint}</p>
+                      )}
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {pq.options.map((opt, oIdx) => {
+                          const selected = chosen === opt;
+                          const isRightOpt = opt === pq.correctAnswer;
+                          let cls =
+                            'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)] hover:border-[#D4AF37]';
+                          if (!previewSubmitted && selected) {
+                            cls = 'border-[#D4AF37] bg-[#0F294A] text-white';
+                          } else if (previewSubmitted && isRightOpt) {
+                            cls =
+                              'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]';
+                          } else if (previewSubmitted && selected && !isRightOpt) {
+                            cls =
+                              'border-[#B45309] bg-[#FFFBEB] text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]';
+                          }
+
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              disabled={previewSubmitted}
+                              onClick={() =>
+                                setPreviewAnswers((prev) => ({
+                                  ...prev,
+                                  [pq.id]: opt,
+                                }))
+                              }
+                              className={`flex min-h-[42px] items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer disabled:cursor-default ${cls}`}
+                            >
+                              <span className="font-mono-tabular inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-current/25 text-[11px] font-bold">
+                                {OPTION_LETTERS[oIdx] ?? oIdx + 1}
+                              </span>
+                              <span className="font-hanzi leading-snug">{opt}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {previewSubmitted && (
+                        <div className="rounded-lg border border-[#D4AF37]/40 bg-[var(--bg-canvas)] p-3 text-xs leading-relaxed">
+                          {pq.correctPinyin && (
+                            <p className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                              {pq.correctPinyin}
+                            </p>
+                          )}
+                          <p className="mt-0.5 text-[var(--text-muted)]">{pq.explanation}</p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-xs text-[var(--text-muted)]">
+                  {previewSubmitted ? (
+                    <>
+                      Kết quả thử sức:{' '}
+                      <strong className="font-mono-tabular text-[#0F294A] dark:text-[#D4AF37]">
+                        {
+                          HSK1_PREVIEW_QUESTIONS.filter(
+                            (pq) => previewAnswers[pq.id] === pq.correctAnswer
+                          ).length
+                        }
+                        /{HSK1_PREVIEW_QUESTIONS.length} câu đúng
+                      </strong>{' '}
+                      — Mở khóa VIP để luyện trọn bộ 75 câu + 2 Đề thi thử có Gia sư AI.
+                    </>
+                  ) : (
+                    <span>
+                      Đã chọn{' '}
+                      <strong className="font-mono-tabular text-[#0F294A] dark:text-[#FAF8F5]">
+                        {HSK1_PREVIEW_QUESTIONS.filter((pq) => Boolean(previewAnswers[pq.id])).length}
+                        /{HSK1_PREVIEW_QUESTIONS.length}
+                      </strong>{' '}
+                      câu xem thử.
+                    </span>
+                  )}
+                </p>
+
+                {!previewSubmitted && (
+                  <button
+                    type="button"
+                    disabled={
+                      HSK1_PREVIEW_QUESTIONS.filter((pq) => Boolean(previewAnswers[pq.id])).length ===
+                      0
+                    }
+                    onClick={() => setPreviewSubmitted(true)}
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2 text-xs font-bold text-white hover:bg-[#0A1D36] disabled:opacity-50 cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-[#D4AF37]" />
+                    <span>Chấm điểm 5 câu thử</span>
+                  </button>
+                )}
+              </div>
+            </section>
+
             <div className="flex flex-col gap-4 rounded-2xl border border-[#D4AF37]/60 bg-[#FAF8F5] p-5 dark:bg-[#171A21] sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-semibold text-[var(--text-muted)]">
-                  Trọn gói Cẩm Nang Tương Tác + Phòng Luyện Tập 4 chuyên đề
+                  Trọn gói Cẩm Nang Tương Tác + Ngân hàng 75 câu (4 chuyên đề &amp; 2 Đề thi thử)
                 </p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
                   <span className="font-mono-tabular text-2xl font-bold text-[#0F294A] dark:text-[#D4AF37]">
@@ -1014,10 +1259,10 @@ export function Hsk1PremiumPracticeRoom() {
           </div>
 
           <h1 className="font-display mt-2 text-2xl font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-3xl">
-            Phòng Luyện Tập Thực Chiến HSK 1 (Chuẩn HSK 3.0)
+            Phòng Luyện Tập Thực Chiến HSK 1 (Chuẩn HSK 3.0) — 75 Câu
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            4 chuyên đề tương tác chuyên sâu · Giọng đọc Bắc Kinh Nam/Nữ 0.75x &amp; 1x · Lưu tiến độ vào Lịch sử học tập.
+            45 câu chuyên đề kỹ năng + 2 Đề thi thử 30 câu · Giọng Bắc Kinh 0.75x &amp; 1x · Đồng bộ Sổ tay lỗi sai &amp; Gia sư AI.
           </p>
         </div>
 
@@ -1292,9 +1537,19 @@ export function Hsk1PremiumPracticeRoom() {
                   {aiTutorFeedback}
                 </p>
               ) : aiTutorError ? (
-                <p className="mt-2 text-xs text-[#92400E] dark:text-[#FCD34D]">
-                  {aiTutorError}
-                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-[#92400E] dark:text-[#FCD34D]">
+                    {aiTutorError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void handleRetryAiFeedback()}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D4AF37] bg-[#0F294A] px-3 py-1 text-xs font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3 text-[#D4AF37]" />
+                    <span>Thử lại phân tích AI</span>
+                  </button>
+                </div>
               ) : null}
             </div>
           )}
@@ -1567,6 +1822,7 @@ export function Hsk1PremiumPracticeRoom() {
                   {(() => {
                     const speakableTarget =
                       q.audioText ||
+                      q.correctSentenceHanzi ||
                       (/[\u4e00-\u9fff]/.test(q.correctAnswer) ? q.correctAnswer : '');
                     if (!speakableTarget) return null;
                     return (
