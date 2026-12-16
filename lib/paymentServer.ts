@@ -287,3 +287,165 @@ export async function verifyUserHasHsk1BundleAccess(
   return { owned: false, unlockSource: null, error: null };
 }
 
+export async function issueVipCodeForOrder(
+  dbClient: SupabaseClient,
+  orderCode: number,
+  options?: { provider?: string; paymentReference?: string | null }
+): Promise<{
+  ok: boolean;
+  code: string;
+  maxUses: number;
+  packageTier: string;
+  error?: string;
+}> {
+  const cleanOrderCode = Math.round(orderCode);
+
+  // 1. Prefer atomic SECURITY DEFINER RPC when available
+  try {
+    const { data: rpcData, error: rpcErr } = await dbClient.rpc(
+      'complete_order_and_issue_vip_code',
+      { p_order_code: cleanOrderCode }
+    );
+    if (!rpcErr && rpcData && typeof rpcData === 'object' && !Array.isArray(rpcData)) {
+      const obj = rpcData as Record<string, unknown>;
+      if (obj.ok && typeof obj.code === 'string' && obj.code.trim()) {
+        if (options?.provider || options?.paymentReference) {
+          await dbClient
+            .from('orders')
+            .update({
+              ...(options.provider ? { payment_provider: options.provider } : {}),
+              ...(options.paymentReference !== undefined
+                ? { payment_reference: options.paymentReference }
+                : {}),
+            })
+            .eq('order_code', cleanOrderCode);
+        }
+        return {
+          ok: true,
+          code: obj.code.trim().toUpperCase(),
+          maxUses: Math.max(1, Number(obj.max_uses ?? 1) || 1),
+          packageTier:
+            typeof obj.package_tier === 'string' && obj.package_tier.trim()
+              ? obj.package_tier.trim()
+              : 'solo',
+        };
+      }
+    }
+  } catch {
+    // Fall back to direct update below
+  }
+
+  // 2. Fallback for service_role / Admin dbClient if RPC hasn't been created yet
+  const { data: orderRow, error: fetchErr } = await dbClient
+    .from('orders')
+    .select('id, order_code, product_slug, buyer_contact, user_email, max_uses, package_tier, status, issued_code')
+    .eq('order_code', cleanOrderCode)
+    .maybeSingle();
+
+  if (fetchErr || !orderRow) {
+    return {
+      ok: false,
+      code: '',
+      maxUses: 1,
+      packageTier: 'solo',
+      error: fetchErr?.message ?? 'Không tìm thấy đơn hàng.',
+    };
+  }
+
+  const maxUses = Math.max(1, Number(orderRow.max_uses ?? 1) || 1);
+  const packageTier =
+    typeof orderRow.package_tier === 'string' && orderRow.package_tier.trim()
+      ? orderRow.package_tier.trim()
+      : 'solo';
+
+  if (
+    orderRow.status === 'paid' &&
+    typeof orderRow.issued_code === 'string' &&
+    orderRow.issued_code.trim()
+  ) {
+    return {
+      ok: true,
+      code: orderRow.issued_code.trim().toUpperCase(),
+      maxUses,
+      packageTier,
+    };
+  }
+
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let generatedCode = '';
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    let suffix = '';
+    for (let i = 0; i < 6; i += 1) {
+      suffix += alphabet.charAt(crypto.randomInt(0, alphabet.length));
+    }
+    const candidate = `HNS-${suffix}`;
+    const { data: existing } = await dbClient
+      .from('activation_codes')
+      .select('id')
+      .eq('code', candidate)
+      .maybeSingle();
+    if (!existing) {
+      generatedCode = candidate;
+      break;
+    }
+  }
+
+  if (!generatedCode) {
+    return {
+      ok: false,
+      code: '',
+      maxUses,
+      packageTier,
+      error: 'Không thể sinh mã kích hoạt duy nhất.',
+    };
+  }
+
+  const contactLabel =
+    (typeof orderRow.buyer_contact === 'string' && orderRow.buyer_contact.trim()) ||
+    (typeof orderRow.user_email === 'string' && orderRow.user_email.trim()) ||
+    'Khách VIP';
+
+  const { error: codeErr } = await dbClient.from('activation_codes').insert({
+    code: generatedCode,
+    product_slug:
+      typeof orderRow.product_slug === 'string' && orderRow.product_slug.trim()
+        ? orderRow.product_slug.trim()
+        : 'tron-bo-hsk1-chuan-30',
+    max_uses: maxUses,
+    used_count: 0,
+    note: `Đơn #${cleanOrderCode} · ${contactLabel} · Gói ${maxUses} người`,
+    is_active: true,
+  });
+
+  if (codeErr) {
+    return {
+      ok: false,
+      code: '',
+      maxUses,
+      packageTier,
+      error: codeErr.message,
+    };
+  }
+
+  await dbClient
+    .from('orders')
+    .update({
+      status: 'paid',
+      paid_at: new Date().toISOString(),
+      issued_code: generatedCode,
+      ...(options?.provider ? { payment_provider: options.provider } : {}),
+      ...(options?.paymentReference !== undefined
+        ? { payment_reference: options.paymentReference }
+        : {}),
+    })
+    .eq('order_code', cleanOrderCode);
+
+  return {
+    ok: true,
+    code: generatedCode,
+    maxUses,
+    packageTier,
+  };
+}
+
+

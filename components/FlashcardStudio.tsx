@@ -16,6 +16,7 @@ import {
   Square,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { BeijingPhoneticRecorder } from '@/components/BeijingPhoneticRecorder';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
@@ -89,6 +90,8 @@ export function FlashcardStudio() {
   const [deckOrder, setDeckOrder] = useState<FlashcardRecord[]>(() => [...DEFAULT_FLASHCARDS]);
   const [currentIdx, setCurrentIdx] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
+  const [phoneticDrawerOpen, setPhoneticDrawerOpen] = useState<boolean>(false);
+  const [phoneticTargetMode, setPhoneticTargetMode] = useState<'word' | 'example'>('word');
 
   useEffect(() => {
     warmUpMandarinVoices();
@@ -836,15 +839,19 @@ export function FlashcardStudio() {
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
-              <Link
-                href={`/luyen-phat-am?text=${encodeURIComponent(
-                  activeCard.example_sentence || activeCard.hanzi
-                )}`}
-                className="col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#D4AF37]/75 bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[#0F294A] transition-colors hover:border-[#D4AF37] hover:bg-[var(--bg-subtle)] dark:text-[#FAF8F5] whitespace-nowrap"
+              <button
+                type="button"
+                aria-expanded={phoneticDrawerOpen}
+                onClick={() => setPhoneticDrawerOpen((prev) => !prev)}
+                className={`col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  phoneticDrawerOpen
+                    ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0F294A]'
+                    : 'border-[#D4AF37]/75 bg-[var(--bg-surface)] text-[#0F294A] hover:border-[#D4AF37] hover:bg-[var(--bg-subtle)] dark:text-[#FAF8F5]'
+                }`}
               >
-                <Mic className="h-3.5 w-3.5 text-[#D4AF37]" />
-                <span>Luyện nói &amp; Chấm điểm</span>
-              </Link>
+                <Mic className={`h-3.5 w-3.5 ${phoneticDrawerOpen ? 'text-[#0F294A]' : 'text-[#D4AF37]'}`} />
+                <span>{phoneticDrawerOpen ? 'Thu gọn Luyện đọc AI' : 'Luyện đọc & Chấm ngữ âm (AI)'}</span>
+              </button>
 
               <button
                 type="button"
@@ -867,6 +874,61 @@ export function FlashcardStudio() {
               </button>
             </div>
           </div>
+
+          {/* Inline Beijing Phonetic Analyzer Drawer */}
+          {phoneticDrawerOpen && (
+            <div className="space-y-3 pt-2">
+              {activeCard.example_sentence && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] px-3.5 py-2.5">
+                  <span className="text-xs font-semibold text-[var(--text-muted)]">
+                    Chọn nội dung thu âm chấm điểm:
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPhoneticTargetMode('word')}
+                      className={`min-h-[36px] rounded-lg border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                        phoneticTargetMode === 'word'
+                          ? 'border-[#D4AF37] bg-[#0F294A] text-white'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)]'
+                      }`}
+                    >
+                      Từ vựng ({activeCard.hanzi})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPhoneticTargetMode('example')}
+                      className={`min-h-[36px] rounded-lg border px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                        phoneticTargetMode === 'example'
+                          ? 'border-[#D4AF37] bg-[#0F294A] text-white'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)]'
+                      }`}
+                    >
+                      Câu ví dụ
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <BeijingPhoneticRecorder
+                targetSentence={
+                  phoneticTargetMode === 'example' && activeCard.example_sentence
+                    ? activeCard.example_sentence
+                    : activeCard.hanzi
+                }
+                targetPinyin={
+                  phoneticTargetMode === 'example' && activeCard.example_sentence
+                    ? activeCard.example_pinyin || undefined
+                    : activeCard.pinyin
+                }
+                meaning={
+                  phoneticTargetMode === 'example' && activeCard.example_sentence
+                    ? activeCard.example_meaning || activeCard.meaning
+                    : activeCard.meaning
+                }
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

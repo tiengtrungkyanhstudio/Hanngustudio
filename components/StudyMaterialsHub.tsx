@@ -17,6 +17,7 @@ import {
   Link2,
   Loader2,
   Lock,
+  Search,
   Sparkles,
   Tag,
   Unlock,
@@ -24,9 +25,11 @@ import {
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { AdminActivationCodesPanel } from '@/components/AdminActivationCodesPanel';
 import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
+import { AdminGrammarIllustrationsPanel } from '@/components/AdminGrammarIllustrationsPanel';
 import { AdminVipAccessPanel } from '@/components/AdminVipAccessPanel';
 import { AdminVipBackgroundsPanel } from '@/components/AdminVipBackgroundsPanel';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
+import { GuestVipCodeLookupModal } from '@/components/GuestVipCodeLookupModal';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
 import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
@@ -133,8 +136,9 @@ export function StudyMaterialsHub() {
   const [deviceLimitReached, setDeviceLimitReached] = useState(false);
   const [deviceModalOpen, setDeviceModalOpen] = useState(false);
 
-  // Student activation / group code redemption states
+  // Student activation / group code redemption & lookup states
   const [codeDrawerOpen, setCodeDrawerOpen] = useState(false);
+  const [lookupModalOpen, setLookupModalOpen] = useState(false);
   const [activationCodeInput, setActivationCodeInput] = useState('');
   const [redeemingCode, setRedeemingCode] = useState(false);
   const [redeemNotice, setRedeemNotice] = useState<{
@@ -142,7 +146,7 @@ export function StudyMaterialsHub() {
     text: string;
   } | null>(null);
 
-  const openCheckoutAfterLoginRef = useRef(false);
+  const openCodeDrawerAfterLoginRef = useRef(false);
 
   const loadMaterials = useCallback(async () => {
     const supabase = getBrowserSupabaseClient();
@@ -301,23 +305,50 @@ export function StudyMaterialsHub() {
   }, [checkOwnership, syncCurrentDevice]);
 
   useEffect(() => {
-    if (user && openCheckoutAfterLoginRef.current) {
-      openCheckoutAfterLoginRef.current = false;
+    if (user && openCodeDrawerAfterLoginRef.current) {
+      openCodeDrawerAfterLoginRef.current = false;
       setSignInModalOpen(false);
-      if (!isOwned) {
-        setCheckoutOpen(true);
+      setCodeDrawerOpen(true);
+      if (typeof window !== 'undefined') {
+        window.requestAnimationFrame(() => {
+          document
+            .getElementById('khung-nhap-ma-kich-hoat')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
       }
     }
-  }, [isOwned, user]);
+  }, [user]);
 
   const handleRequestPurchase = useCallback(() => {
-    if (!user) {
-      openCheckoutAfterLoginRef.current = true;
-      setSignInModalOpen(true);
-      return;
-    }
+    // Guest-first checkout: open modal immediately without requiring prior login
     setCheckoutOpen(true);
-  }, [user]);
+  }, []);
+
+  const handleRequestRedeemWithCode = useCallback(
+    (code: string) => {
+      const cleaned = sanitizeActivationCodeText(code);
+      if (cleaned) {
+        setActivationCodeInput(cleaned);
+      }
+      setCodeDrawerOpen(true);
+      setRedeemNotice(null);
+
+      if (!user) {
+        openCodeDrawerAfterLoginRef.current = true;
+        setSignInModalOpen(true);
+        return;
+      }
+
+      if (typeof window !== 'undefined') {
+        window.requestAnimationFrame(() => {
+          document
+            .getElementById('khung-nhap-ma-kich-hoat')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      }
+    },
+    [user]
+  );
 
   const handleRedeemActivationCode = useCallback(
     async (e: React.FormEvent) => {
@@ -332,7 +363,7 @@ export function StudyMaterialsHub() {
       }
 
       if (!user) {
-        openCheckoutAfterLoginRef.current = false;
+        openCodeDrawerAfterLoginRef.current = true;
         setRedeemNotice({
           type: 'info',
           text: 'Vui lòng đăng nhập tài khoản Gmail trước để gắn quyền sở hữu trọn bộ HSK 1 (3.0) vào tài khoản của bạn.',
@@ -661,7 +692,7 @@ export function StudyMaterialsHub() {
                     className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#0A1D36] whitespace-nowrap cursor-pointer sm:text-sm"
                   >
                     <Lock className="h-4 w-4 text-[#D4AF37]" />
-                    <span>Mua trọn bộ &amp; Mở khóa ngay</span>
+                    <span>Mua trọn bộ &amp; Nhận mã VIP</span>
                   </button>
                 </>
               )}
@@ -712,21 +743,32 @@ export function StudyMaterialsHub() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setCodeDrawerOpen((prev) => !prev);
-                  setRedeemNotice(null);
-                }}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[var(--bg-surface)] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:text-[#FAF8F5] whitespace-nowrap cursor-pointer"
-              >
-                <KeyRound className="h-4 w-4 text-[#D4AF37]" />
-                <span>
-                  {codeDrawerOpen
-                    ? 'Thu gọn khung nhập mã'
-                    : 'Bạn có mã kích hoạt hoặc mã học nhóm? Nhập mã tại đây'}
-                </span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLookupModalOpen(true)}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D4AF37]/75 bg-[var(--bg-surface)] px-4 py-2 text-xs font-bold text-[#B45309] transition-colors hover:border-[#D4AF37] dark:text-[#D4AF37] whitespace-nowrap cursor-pointer"
+                >
+                  <Search className="h-4 w-4" />
+                  <span>Tra cứu lại mã VIP đã mua</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCodeDrawerOpen((prev) => !prev);
+                    setRedeemNotice(null);
+                  }}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[var(--bg-surface)] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:text-[#FAF8F5] whitespace-nowrap cursor-pointer"
+                >
+                  <KeyRound className="h-4 w-4 text-[#D4AF37]" />
+                  <span>
+                    {codeDrawerOpen
+                      ? 'Thu gọn khung nhập mã'
+                      : 'Nhập mã kích hoạt tại đây'}
+                  </span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -1252,6 +1294,9 @@ export function StudyMaterialsHub() {
       {/* Admin VIP Exclusive Backgrounds Manager directly on /tai-lieu (Admin only) */}
       <AdminVipBackgroundsPanel />
 
+      {/* Admin 25 Grammar Visual Illustrations Manager directly on /tai-lieu (Admin only) */}
+      <AdminGrammarIllustrationsPanel />
+
       {/* Admin Activation & Group Study Codes Management Panel directly on /tai-lieu (Admin only) */}
       <AdminActivationCodesPanel />
 
@@ -1283,18 +1328,29 @@ export function StudyMaterialsHub() {
         open={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
         product={featuredProduct}
-        onPaidSuccess={() => setIsOwned(true)}
+        onPaidSuccess={() => {
+          if (user) {
+            void checkOwnership();
+          }
+        }}
+        onRequestRedeemWithCode={handleRequestRedeemWithCode}
+      />
+
+      <GuestVipCodeLookupModal
+        open={lookupModalOpen}
+        onClose={() => setLookupModalOpen(false)}
+        onUseCode={handleRequestRedeemWithCode}
       />
 
       <QuickSignInModal
         open={signInModalOpen}
         onClose={() => {
-          openCheckoutAfterLoginRef.current = false;
+          openCodeDrawerAfterLoginRef.current = false;
           setSignInModalOpen(false);
         }}
-        title="Đăng nhập để mở khóa & thanh toán"
-        subtitle="Bảo mật quyền sở hữu tài liệu vĩnh viễn theo tài khoản"
-        description="Vui lòng đăng nhập nhanh bằng Gmail hoặc tài khoản Hán Ngữ Studio để xác nhận quyền sở hữu gói tài liệu HSK 1 (3.0) và mở khóa Cẩm Nang Tương Tác."
+        title="Đăng nhập để kích hoạt mã VIP"
+        subtitle="Gắn quyền sở hữu trọn bộ vào tài khoản học viên"
+        description="Vui lòng đăng nhập nhanh bằng Gmail hoặc tạo tài khoản Hán Ngữ Studio để nhập mã kích hoạt VIP và mở khóa Cẩm Nang Tương Tác trên tối đa 5 thiết bị."
       />
 
       <DeviceLimitModal

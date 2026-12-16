@@ -14,6 +14,7 @@ import {
   Layers,
   Loader2,
   Lock,
+  Mic,
   NotebookPen,
   Puzzle,
   RotateCcw,
@@ -22,6 +23,10 @@ import {
   Volume2,
 } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
+import {
+  BeijingPhoneticModal,
+  type PhoneticTargetItem,
+} from '@/components/BeijingPhoneticModal';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
 import { Hsk1AnalyticsRoadmapPanel } from '@/components/Hsk1AnalyticsRoadmapPanel';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
@@ -150,6 +155,7 @@ export function Hsk1PremiumPracticeRoom() {
   const [aiTutorFeedback, setAiTutorFeedback] = useState<string>('');
   const [aiTutorLoading, setAiTutorLoading] = useState(false);
   const [aiTutorError, setAiTutorError] = useState<string | null>(null);
+  const [phoneticTarget, setPhoneticTarget] = useState<PhoneticTargetItem | null>(null);
 
   const timerRef = useRef<number | null>(null);
   const hasSavedAttemptRef = useRef(false);
@@ -1374,6 +1380,22 @@ export function Hsk1PremiumPracticeRoom() {
                         </button>
                       );
                     })}
+
+                    {(submitted || activeTopicId !== 'listening') && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPhoneticTarget({
+                            hanzi: q.audioText!,
+                            pinyin: q.audioPinyin,
+                          })
+                        }
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#0D9488]/60 bg-[#F0FDFA] px-3 py-1 text-xs font-bold text-[#0F766E] hover:bg-[#CCFBF1] dark:bg-[#0D9488]/20 dark:text-[#5EEAD4] cursor-pointer"
+                      >
+                        <Mic className="h-3.5 w-3.5" />
+                        <span>Luyện đọc AI</span>
+                      </button>
+                    )}
                   </div>
 
                   {submitted && (
@@ -1514,13 +1536,36 @@ export function Hsk1PremiumPracticeRoom() {
 
               {/* Explanation after Submit */}
               {submitted && (
-                <div className="rounded-xl border border-[#D4AF37]/40 bg-[#FAF8F5] p-3.5 text-xs leading-relaxed dark:bg-[#171A21]">
+                <div className="space-y-2.5 rounded-xl border border-[#D4AF37]/40 bg-[#FAF8F5] p-3.5 text-xs leading-relaxed dark:bg-[#171A21]">
                   {q.correctPinyin && (
                     <p className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
                       {q.correctPinyin}
                     </p>
                   )}
-                  <p className="mt-1 text-[var(--text-ink)]">{q.explanation}</p>
+                  <p className="text-[var(--text-ink)]">{q.explanation}</p>
+                  {(() => {
+                    const speakableTarget =
+                      q.audioText ||
+                      (/[\u4e00-\u9fff]/.test(q.correctAnswer) ? q.correctAnswer : '');
+                    if (!speakableTarget) return null;
+                    return (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPhoneticTarget({
+                              hanzi: speakableTarget,
+                              pinyin: q.audioPinyin || q.correctPinyin,
+                            })
+                          }
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#0D9488]/60 bg-[#F0FDFA] px-3 py-1 text-xs font-bold text-[#0F766E] hover:bg-[#CCFBF1] dark:bg-[#0D9488]/20 dark:text-[#5EEAD4] cursor-pointer"
+                        >
+                          <Mic className="h-3.5 w-3.5" />
+                          <span>Luyện đọc &amp; Chấm ngữ âm câu này</span>
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </article>
@@ -1563,6 +1608,11 @@ export function Hsk1PremiumPracticeRoom() {
           setRemovalsUsed(nextUsed);
           setDeviceLimitReached(!allowed);
         }}
+      />
+
+      <BeijingPhoneticModal
+        target={phoneticTarget}
+        onClose={() => setPhoneticTarget(null)}
       />
     </div>
   );

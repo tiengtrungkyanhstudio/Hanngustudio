@@ -18,9 +18,11 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { GrammarIllustrationFrame } from '@/components/GrammarIllustrationFrame';
 import { RadicalFlashcardDeck } from '@/components/RadicalFlashcardDeck';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
+import type { GrammarIllustrationRecord } from '@/lib/grammarIllustrations';
 import {
   HSK1_PREVIEW_PAGES,
   HSK1_PREVIEW_QUESTIONS,
@@ -60,10 +62,32 @@ export function Hsk1PreviewModal({
   const [pageIdx, setPageIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [illustrationsByKey, setIllustrationsByKey] = useState<
+    Record<string, GrammarIllustrationRecord>
+  >({});
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    fetch('/api/grammar-illustrations')
+      .then((res) => res.json())
+      .then((payload: { ok?: boolean; items?: GrammarIllustrationRecord[] }) => {
+        if (cancelled || !payload.ok || !Array.isArray(payload.items)) return;
+        const map: Record<string, GrammarIllustrationRecord> = {};
+        for (const item of payload.items) {
+          map[item.grammar_key] = item;
+        }
+        setIllustrationsByKey(map);
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,7 +121,6 @@ export function Hsk1PreviewModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="hsk1-preview-title"
-      style={{ zIndex: 10000 }}
       className="fixed inset-0 z-[10000] flex items-start justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-xs sm:items-center sm:p-5"
       onClick={handleClose}
     >
@@ -228,17 +251,26 @@ export function Hsk1PreviewModal({
                     {currentPage.grammarBlocks.map((block) => (
                       <div
                         key={block.title}
-                        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
+                        className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
                       >
-                        <p className="text-xs font-bold text-[#0F294A] dark:text-[#D4AF37]">
-                          {block.title}
-                        </p>
-                        <p className="mt-1 font-mono text-xs font-semibold text-[#B45309] dark:text-[#FCD34D]">
-                          {block.pattern}
-                        </p>
-                        <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
-                          {block.rule}
-                        </p>
+                        {block.grammarKey && (
+                          <GrammarIllustrationFrame
+                            grammarKey={block.grammarKey}
+                            customIllustration={illustrationsByKey[block.grammarKey]}
+                            compact
+                          />
+                        )}
+                        <div>
+                          <p className="text-xs font-bold text-[#0F294A] dark:text-[#D4AF37]">
+                            {block.title}
+                          </p>
+                          <p className="mt-1 font-mono text-xs font-semibold text-[#B45309] dark:text-[#FCD34D]">
+                            {block.pattern}
+                          </p>
+                          <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
+                            {block.rule}
+                          </p>
+                        </div>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FAF8F5] px-3.5 py-2.5 dark:bg-[#20242D]">
                           <div>
                             <p className="font-hanzi text-base font-bold text-[#0F294A] dark:text-[#FAF8F5]">

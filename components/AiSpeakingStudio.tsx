@@ -25,6 +25,7 @@ import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import type { GrammarAnalysisResult } from '@/lib/chineseGrammarRules';
 import {
   analyzeHanziSequence,
+  getNumberedTonePinyin,
   getToneMarkedPinyin,
   gradePronunciation,
   type GradedCharacterResult,
@@ -220,6 +221,29 @@ function stopMediaStream(stream: MediaStream | null | undefined) {
   }
 }
 
+async function requestMicrophoneStream(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+  } catch (err) {
+    const errName = err instanceof Error ? err.name : '';
+    if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+      throw err;
+    }
+    return await navigator.mediaDevices.getUserMedia({ audio: true });
+  }
+}
+
+const STUDIO_WAVEFORM_BARS = 28;
+const STUDIO_PITCH_POINTS = 28;
+const INITIAL_STUDIO_BARS = Array.from({ length: STUDIO_WAVEFORM_BARS }, () => 3);
+const INITIAL_STUDIO_PITCH = Array.from({ length: STUDIO_PITCH_POINTS }, () => 48);
+
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -397,6 +421,10 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   const [isPracticeRecording, setIsPracticeRecording] = useState<boolean>(false);
   const [recordingSeconds, setRecordingSeconds] = useState<number>(0);
   const [practiceVolumeLevel, setPracticeVolumeLevel] = useState<number>(0);
+  const [practiceWaveformBars, setPracticeWaveformBars] =
+    useState<number[]>(INITIAL_STUDIO_BARS);
+  const [practicePitchContour, setPracticePitchContour] =
+    useState<number[]>(INITIAL_STUDIO_PITCH);
   const [isGradingAudio, setIsGradingAudio] = useState<boolean>(false);
   const [hasAttemptedPractice, setHasAttemptedPractice] = useState<boolean>(false);
   const [manualTranscriptInput, setManualTranscriptInput] = useState<string>('');
@@ -768,7 +796,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await requestMicrophoneStream();
       if (freeSessionIdRef.current !== currentSessionId) {
         stopMediaStream(stream);
         if (preAudioCtx && preAudioCtx.state !== 'closed') {
@@ -1187,6 +1215,8 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     setPronHistorySaved(false);
     setRecordingSeconds(0);
     setPracticeVolumeLevel(0);
+    setPracticeWaveformBars(INITIAL_STUDIO_BARS);
+    setPracticePitchContour(INITIAL_STUDIO_PITCH);
 
     // Tạo sẵn & resume AudioContext ngay trong click gesture để ép Safari iPadOS giữ luồng dữ liệu micro thật
     const AudioCtxCtor = getAudioContextCtor();
@@ -1196,7 +1226,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await requestMicrophoneStream();
       if (practiceSessionIdRef.current !== currentSessionId) {
         stopMediaStream(stream);
         if (preAudioCtx && preAudioCtx.state !== 'closed') {
@@ -1218,6 +1248,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         source.connect(analyser);
 
         const dataArray = new Uint8Array(analyser.fftSize);
+        const freqArray = new Uint8Array(analyser.frequencyBinCount);
         const analyserSession: ActiveAnalyserSession = {
           audioCtx: preAudioCtx,
           source,
@@ -1227,16 +1258,44 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         let lastFrameMs = 0;
         const pumpVolume = (now: number) => {
           if (analyserSession.audioCtx.state === 'closed') return;
-          if (now - lastFrameMs >= 60) {
+          if (now - lastFrameMs >= 50) {
             lastFrameMs = now;
             analyser.getByteTimeDomainData(dataArray);
+            analyser.getByteFrequencyData(freqArray);
             let sumSquares = 0;
+            let peakFrame = 0;
             for (let i = 0; i < dataArray.length; i += 1) {
               const norm = (dataArray[i] - 128) / 128;
+              const abs = Math.abs(norm);
+              if (abs > peakFrame) peakFrame = abs;
               sumSquares += norm * norm;
             }
             const rms = Math.sqrt(sumSquares / dataArray.length);
             setPracticeVolumeLevel(Math.min(100, Math.max(0, Math.round(rms * 320))));
+
+            const step = Math.max(1, Math.floor(dataArray.length / STUDIO_WAVEFORM_BARS));
+            const nextBars: number[] = [];
+            for (let b = 0; b < STUDIO_WAVEFORM_BARS; b += 1) {
+              const amp = Math.abs((dataArray[b * step] ?? 128) - 128) / 128;
+              nextBars.push(Math.max(3, Math.min(30, Math.round(amp * 76) + 3)));
+            }
+            setPracticeWaveformBars(nextBars);
+
+            let weightedFreq = 0;
+            let totalMag = 0;
+            for (let k = 2; k < Math.min(30, freqArray.length); k += 1) {
+              const mag = freqArray[k];
+              weightedFreq += k * mag;
+              totalMag += mag;
+            }
+            const yPitch =
+              peakFrame > 0.025 && totalMag > 140
+                ? Math.max(
+                    10,
+                    Math.min(58, 56 - Math.round(((weightedFreq / totalMag - 2) / 22) * 44))
+                  )
+                : 52;
+            setPracticePitchContour((prev) => [...prev.slice(1), yPitch]);
           }
           analyserSession.rafId = window.requestAnimationFrame(pumpVolume);
         };
@@ -1318,6 +1377,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
               audioBase64,
               mimeType: actualMime,
               targetSentence: targetSentenceSnapshot,
+              targetPinyin: getNumberedTonePinyin(targetSentenceSnapshot),
             }),
           });
 
@@ -2252,31 +2312,55 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
                 </span>
               </div>
 
-              {/* Thanh đo mức âm lượng giọng nói trực tiếp */}
+              {/* Sóng âm & Đường cao độ thanh điệu trực tiếp */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
-                  <span>Thanh đo âm lượng giọng nói trực tiếp</span>
+                  <span>Sóng âm &amp; Đường cao độ thanh điệu trực tiếp</span>
                   <span className="font-mono-tabular text-[#B45309] dark:text-[#D4AF37]">
                     {practiceVolumeLevel}%
                   </span>
                 </div>
-                <div
-                  className="h-3.5 w-full overflow-hidden rounded-full border border-[#D4AF37]/70 bg-white dark:bg-[#0F1115]"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={practiceVolumeLevel}
-                  aria-label="Mức âm lượng giọng nói trực tiếp"
-                >
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#0F294A] via-[#1E4B85] to-[#D4AF37] transition-[width] duration-75"
-                    style={{ width: `${Math.max(4, practiceVolumeLevel)}%` }}
-                  />
+                <div className="overflow-hidden rounded-lg border border-[#D4AF37]/50 bg-white px-2 py-1.5 dark:bg-[#0F1115]">
+                  <svg
+                    viewBox="0 0 320 64"
+                    className="h-16 w-full"
+                    role="img"
+                    aria-label="Biểu đồ sóng âm và đường thanh điệu trực tiếp"
+                  >
+                    <line x1="0" y1="16" x2="320" y2="16" stroke="#D4AF37" strokeOpacity="0.22" strokeDasharray="3 3" />
+                    <line x1="0" y1="32" x2="320" y2="32" stroke="#D4AF37" strokeOpacity="0.22" strokeDasharray="3 3" />
+                    <line x1="0" y1="48" x2="320" y2="48" stroke="#D4AF37" strokeOpacity="0.22" strokeDasharray="3 3" />
+                    {practiceWaveformBars.map((h, idx) => (
+                      <rect
+                        key={idx}
+                        x={idx * (320 / STUDIO_WAVEFORM_BARS) + 3}
+                        y={32 - h}
+                        width="6"
+                        height={h * 2}
+                        rx="3"
+                        fill="#0F294A"
+                        fillOpacity="0.78"
+                      />
+                    ))}
+                    <polyline
+                      fill="none"
+                      stroke="#D4AF37"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={practicePitchContour
+                        .map(
+                          (y, idx) =>
+                            `${(idx * (320 / (STUDIO_PITCH_POINTS - 1))).toFixed(1)},${y}`
+                        )
+                        .join(' ')}
+                    />
+                  </svg>
                 </div>
               </div>
 
               <p className="text-xs text-[var(--text-muted)]">
-                Khi thấy thanh âm lượng nhảy theo tiếng nói và đọc xong câu, bấm nút{' '}
+                Khi thấy sóng âm nhảy theo tiếng nói và đọc xong câu, bấm nút{' '}
                 <strong>&ldquo;Dừng &amp; Chấm điểm ngay&rdquo;</strong> để AI Gemini nghe trực
                 tiếp và chấm điểm từng chữ.
               </p>

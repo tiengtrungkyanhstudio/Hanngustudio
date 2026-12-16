@@ -3,6 +3,7 @@ import {
   createAdminSupabaseClient,
   getPayosConfig,
   getSepayConfig,
+  issueVipCodeForOrder,
   verifyPayosWebhookSignature,
   verifySepayWebhookToken,
 } from '@/lib/paymentServer';
@@ -84,24 +85,39 @@ export async function POST(request: Request) {
       );
     }
 
+    const roundedOrderCode = Math.round(orderCode);
+    const payosRef =
+      typeof dataObj.reference === 'string'
+        ? dataObj.reference
+        : typeof dataObj.paymentLinkId === 'string'
+        ? dataObj.paymentLinkId
+        : null;
+
     if (orderRow.status !== 'paid') {
-      await dbClient
-        .from('orders')
-        .update({
-          status: 'paid',
-          payment_provider: 'payos',
-          payment_reference:
-            typeof dataObj.reference === 'string'
-              ? dataObj.reference
-              : typeof dataObj.paymentLinkId === 'string'
-              ? dataObj.paymentLinkId
-              : null,
-          paid_at: new Date().toISOString(),
-        })
-        .eq('order_code', Math.round(orderCode));
+      const issued = await issueVipCodeForOrder(dbClient, roundedOrderCode, {
+        provider: 'payos',
+        paymentReference: payosRef,
+      });
+      if (!issued.ok) {
+        await dbClient
+          .from('orders')
+          .update({
+            status: 'paid',
+            payment_provider: 'payos',
+            payment_reference: payosRef,
+            paid_at: new Date().toISOString(),
+          })
+          .eq('order_code', roundedOrderCode);
+      }
+      return NextResponse.json({
+        ok: true,
+        provider: 'payos',
+        orderCode: roundedOrderCode,
+        issuedCode: issued.code || undefined,
+      });
     }
 
-    return NextResponse.json({ ok: true, provider: 'payos', orderCode: Math.round(orderCode) });
+    return NextResponse.json({ ok: true, provider: 'payos', orderCode: roundedOrderCode });
   }
 
   // Case 2: SePay Webhook ({ id, transferType, transferAmount, content, description, referenceCode })
@@ -152,21 +168,35 @@ export async function POST(request: Request) {
     );
   }
 
+  const sepayRef =
+    typeof payload.referenceCode === 'string'
+      ? payload.referenceCode
+      : payload.id !== undefined
+      ? String(payload.id)
+      : null;
+
   if (orderRow.status !== 'paid') {
-    await dbClient
-      .from('orders')
-      .update({
-        status: 'paid',
-        payment_provider: 'sepay',
-        payment_reference:
-          typeof payload.referenceCode === 'string'
-            ? payload.referenceCode
-            : payload.id !== undefined
-            ? String(payload.id)
-            : null,
-        paid_at: new Date().toISOString(),
-      })
-      .eq('order_code', orderCode);
+    const issued = await issueVipCodeForOrder(dbClient, orderCode, {
+      provider: 'sepay',
+      paymentReference: sepayRef,
+    });
+    if (!issued.ok) {
+      await dbClient
+        .from('orders')
+        .update({
+          status: 'paid',
+          payment_provider: 'sepay',
+          payment_reference: sepayRef,
+          paid_at: new Date().toISOString(),
+        })
+        .eq('order_code', orderCode);
+    }
+    return NextResponse.json({
+      ok: true,
+      provider: 'sepay',
+      orderCode,
+      issuedCode: issued.code || undefined,
+    });
   }
 
   return NextResponse.json({ ok: true, provider: 'sepay', orderCode });

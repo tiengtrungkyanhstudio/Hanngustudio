@@ -22,7 +22,11 @@ import {
   type DigitalOrderRecord,
   type DigitalProductRecord,
 } from '@/lib/digitalProducts';
-import { DIGITAL_COMMERCE_SETUP_SQL } from '@/lib/learningSql';
+import { CheckCircle2 } from 'lucide-react';
+import {
+  DIGITAL_COMMERCE_SETUP_SQL,
+  GUEST_VIP_CHECKOUT_AND_GRAMMAR_SQL,
+} from '@/lib/learningSql';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 
 interface AdminDigitalCommercePanelProps {
@@ -57,6 +61,8 @@ export function AdminDigitalCommercePanel({
   const [pdfPathInput, setPdfPathInput] = useState(DEFAULT_HSK1_PRODUCT.pdf_storage_path);
 
   const [savingProduct, setSavingProduct] = useState(false);
+  const [approvingOrderCode, setApprovingOrderCode] = useState<number | null>(null);
+  const [copiedUpgradeSql, setCopiedUpgradeSql] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -141,6 +147,66 @@ export function AdminDigitalCommercePanel({
       setTimeout(() => setCopiedSql(false), 2000);
     } catch {
       // Ignore clipboard failures
+    }
+  };
+
+  const handleCopyUpgradeSql = async () => {
+    try {
+      await navigator.clipboard.writeText(GUEST_VIP_CHECKOUT_AND_GRAMMAR_SQL);
+      setCopiedUpgradeSql(true);
+      setTimeout(() => setCopiedUpgradeSql(false), 2200);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const handleApproveOrderAndIssueCode = async (ord: DigitalOrderRecord) => {
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+
+    setApprovingOrderCode(ord.order_code);
+    setNotice(null);
+    try {
+      const { data, error } = await supabase.rpc('complete_order_and_issue_vip_code', {
+        p_order_code: ord.order_code,
+      });
+
+      if (error) {
+        const msg = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
+        if (msg.includes('complete_order_and_issue_vip_code') || msg.includes('does not exist')) {
+          setNotice({
+            type: 'error',
+            text: 'Chưa có hàm SQL complete_order_and_issue_vip_code trên Supabase. Hãy bấm "Sao chép SQL nâng cấp Khách VIP & 25 Ngữ pháp" và chạy 1 lần trong Supabase SQL Editor.',
+          });
+        } else {
+          setNotice({ type: 'error', text: error.message });
+        }
+        return;
+      }
+
+      const payload = (data && typeof data === 'object' ? data : {}) as {
+        ok?: boolean;
+        code?: string;
+        message?: string;
+      };
+
+      if (!payload.ok) {
+        setNotice({
+          type: 'error',
+          text: payload.message || `Không thể duyệt đơn #${ord.order_code}.`,
+        });
+        return;
+      }
+
+      setNotice({
+        type: 'success',
+        text:
+          payload.message ||
+          `Đã duyệt đơn #${ord.order_code} và cấp mã VIP ${payload.code ?? ''}.`,
+      });
+      await loadCommerceData();
+    } finally {
+      setApprovingOrderCode(null);
     }
   };
 
@@ -232,11 +298,22 @@ export function AdminDigitalCommercePanel({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => void handleCopyUpgradeSql()}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4AF37] bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158] cursor-pointer"
+          >
+            {copiedUpgradeSql ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>
+              {copiedUpgradeSql ? 'Đã chép SQL nâng cấp' : 'Sao chép SQL Khách VIP & 25 Ngữ pháp'}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => void handleCopySql()}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/70 bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
           >
             {copiedSql ? <Check className="h-3.5 w-3.5 text-[#0F766E]" /> : <Copy className="h-3.5 w-3.5 text-[#D4AF37]" />}
-            <span>{copiedSql ? 'Đã chép SQL' : 'Sao chép SQL cấu trúc bảng'}</span>
+            <span>{copiedSql ? 'Đã chép SQL' : 'SQL bảng cơ bản'}</span>
           </button>
 
           <button
@@ -432,48 +509,95 @@ export function AdminDigitalCommercePanel({
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[var(--border-hairline)]">
-            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
               <thead className="bg-[#0F294A] text-[#FAF8F5]">
                 <tr>
                   <th className="px-3.5 py-2.5 font-semibold">Mã đơn</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Email học viên</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Số tiền</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Kênh</th>
+                  <th className="px-3.5 py-2.5 font-semibold">Liên hệ nhận mã / Email</th>
+                  <th className="px-3.5 py-2.5 font-semibold">Gói &amp; Số tiền</th>
+                  <th className="px-3.5 py-2.5 font-semibold">Mã VIP đã cấp</th>
                   <th className="px-3.5 py-2.5 font-semibold">Trạng thái</th>
                   <th className="px-3.5 py-2.5 font-semibold">Thời gian</th>
+                  <th className="px-3.5 py-2.5 text-right font-semibold">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)] bg-[var(--bg-canvas)]">
-                {orders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-[var(--bg-subtle)]/50">
-                    <td className="font-mono-tabular px-3.5 py-2.5 font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                      #{ord.order_code}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-[var(--text-ink)]">
-                      {ord.user_email || ord.user_id.slice(0, 8)}
-                    </td>
-                    <td className="font-mono-tabular px-3.5 py-2.5 font-semibold text-[#B45309] dark:text-[#D4AF37]">
-                      {formatVndCurrency(ord.amount_vnd)}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-[var(--text-muted)]">
-                      {ord.payment_provider}
-                    </td>
-                    <td className="px-3.5 py-2.5">
-                      <span
-                        className={`font-semibold ${
-                          ord.status === 'paid'
-                            ? 'text-[#0F766E] dark:text-[#2DD4BF]'
-                            : 'text-[#B45309] dark:text-[#FCD34D]'
-                        }`}
-                      >
-                        {ord.status === 'paid' ? 'Đã thanh toán' : 'Chờ thanh toán'}
-                      </span>
-                    </td>
-                    <td className="font-mono-tabular px-3.5 py-2.5 text-[var(--text-muted)]">
-                      {new Date(ord.paid_at || ord.created_at).toLocaleString('vi-VN')}
-                    </td>
-                  </tr>
-                ))}
+                {orders.map((ord) => {
+                  const isPending = ord.status === 'pending';
+                  const isApproving = approvingOrderCode === ord.order_code;
+                  return (
+                    <tr
+                      key={ord.id}
+                      className={
+                        isPending
+                          ? 'bg-[#FFFBEB]/70 hover:bg-[#FEF3C7]/60 dark:bg-[#2A2212]/40'
+                          : 'hover:bg-[var(--bg-subtle)]/50'
+                      }
+                    >
+                      <td className="font-mono-tabular px-3.5 py-2.5 font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                        #{ord.order_code}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-[var(--text-ink)]">
+                        <p className="font-medium">
+                          {ord.buyer_contact || ord.user_email || (ord.user_id ? ord.user_id.slice(0, 8) : 'Khách')}
+                        </p>
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Kênh: {ord.payment_provider}
+                        </p>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <p className="font-mono-tabular font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                          {formatVndCurrency(ord.amount_vnd)}
+                        </p>
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {ord.max_uses > 1 ? `Gói ${ord.max_uses} người` : 'Gói 1 người'}
+                        </p>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        {ord.issued_code ? (
+                          <code className="font-mono-tabular rounded border border-[#D4AF37]/60 bg-[var(--bg-surface)] px-2 py-0.5 font-bold text-[#0F294A] dark:text-[#D4AF37]">
+                            {ord.issued_code}
+                          </code>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <span
+                          className={`font-semibold ${
+                            ord.status === 'paid'
+                              ? 'text-[#0F766E] dark:text-[#2DD4BF]'
+                              : 'text-[#B45309] dark:text-[#FCD34D]'
+                          }`}
+                        >
+                          {ord.status === 'paid' ? 'Đã thanh toán' : 'Chờ xác nhận'}
+                        </span>
+                      </td>
+                      <td className="font-mono-tabular px-3.5 py-2.5 text-[var(--text-muted)]">
+                        {new Date(ord.paid_at || ord.created_at).toLocaleString('vi-VN')}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right">
+                        {isPending ? (
+                          <button
+                            type="button"
+                            disabled={isApproving}
+                            onClick={() => void handleApproveOrderAndIssueCode(ord)}
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37] bg-[#D4AF37] px-3 py-1 text-[11px] font-bold text-[#0F294A] hover:bg-[#E5C158] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>
+                              {isApproving ? 'Đang cấp mã...' : 'Duyệt đơn & Cấp mã VIP'}
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] font-medium text-[#0F766E] dark:text-[#5EEAD4]">
+                            Hoàn tất
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

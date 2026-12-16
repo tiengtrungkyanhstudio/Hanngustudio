@@ -28,6 +28,10 @@ export interface DigitalOrderRecord {
   order_code: number;
   user_id: string;
   user_email: string;
+  buyer_contact: string;
+  package_tier: string;
+  max_uses: number;
+  issued_code: string;
   product_id: string;
   product_slug: string;
   product_title: string;
@@ -194,11 +198,19 @@ export function normalizeDigitalOrderRecord(
   if (!id || !Number.isFinite(orderCodeNum) || orderCodeNum <= 0) return null;
 
   const amountNum = Number(raw.amount_vnd);
+  const maxUsesNum = Number(raw.max_uses);
   return {
     id,
     order_code: Math.round(orderCodeNum),
     user_id: typeof raw.user_id === 'string' ? raw.user_id.trim() : '',
     user_email: typeof raw.user_email === 'string' ? raw.user_email.trim() : '',
+    buyer_contact: typeof raw.buyer_contact === 'string' ? raw.buyer_contact.trim() : '',
+    package_tier:
+      typeof raw.package_tier === 'string' && raw.package_tier.trim()
+        ? raw.package_tier.trim().toLowerCase()
+        : 'solo',
+    max_uses: Number.isFinite(maxUsesNum) && maxUsesNum >= 1 ? Math.round(maxUsesNum) : 1,
+    issued_code: typeof raw.issued_code === 'string' ? raw.issued_code.trim().toUpperCase() : '',
     product_id: typeof raw.product_id === 'string' ? raw.product_id.trim() : '',
     product_slug:
       typeof raw.product_slug === 'string' && raw.product_slug.trim()

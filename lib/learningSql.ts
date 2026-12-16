@@ -949,6 +949,386 @@ GRANT EXECUTE ON FUNCTION public.admin_grant_vip_by_email(text, text) TO authent
 GRANT EXECUTE ON FUNCTION public.admin_revoke_vip(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_all_users_status() TO authenticated;`;
 
+export const GUEST_VIP_CHECKOUT_AND_GRAMMAR_SQL = `-- Nâng cấp Luồng Thanh Toán Khách -> Mã Kích Hoạt VIP & Minh Họa 25 Cấu Trúc Ngữ Pháp
+
+-- 1. Mở rộng bảng orders để hỗ trợ khách mua không cần đăng nhập trước
+ALTER TABLE public.orders ALTER COLUMN user_id DROP NOT NULL;
+
+ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS buyer_contact text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS package_tier text NOT NULL DEFAULT 'solo',
+  ADD COLUMN IF NOT EXISTS max_uses int NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS issued_code text NOT NULL DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS idx_orders_order_code_contact
+  ON public.orders (order_code, lower(buyer_contact));
+
+-- 2. RPC tạo đơn hàng VIP (hỗ trợ cả khách chưa đăng nhập & học viên đã đăng nhập)
+CREATE OR REPLACE FUNCTION public.create_vip_checkout_order(
+  p_buyer_contact text,
+  p_package_tier text DEFAULT 'solo'
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_clean_contact text;
+  v_digits text;
+  v_tier text;
+  v_amount int;
+  v_max_uses int;
+  v_order_code bigint;
+  v_user_id uuid;
+  v_user_email text;
+  v_memo text;
+BEGIN
+  v_clean_contact := trim(coalesce(p_buyer_contact, ''));
+  IF v_clean_contact = '' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Vui lòng nhập Gmail hoặc Số điện thoại để nhận mã kích hoạt VIP.'
+    );
+  END IF;
+
+  IF position('@' in v_clean_contact) > 0 THEN
+    v_clean_contact := lower(v_clean_contact);
+    IF length(v_clean_contact) < 6 OR v_clean_contact !~ '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$' THEN
+      RETURN jsonb_build_object(
+        'ok', false,
+        'message', 'Địa chỉ Gmail chưa đúng định dạng. Vui lòng kiểm tra lại.'
+      );
+    END IF;
+  ELSE
+    v_digits := regexp_replace(v_clean_contact, '[^0-9+]', '', 'g');
+    IF length(regexp_replace(v_digits, '[^0-9]', '', 'g')) < 8 OR length(regexp_replace(v_digits, '[^0-9]', '', 'g')) > 15 THEN
+      RETURN jsonb_build_object(
+        'ok', false,
+        'message', 'Số điện thoại cần có 8–15 chữ số hoặc hãy nhập địa chỉ Gmail.'
+      );
+    END IF;
+    v_clean_contact := v_digits;
+  END IF;
+
+  v_tier := lower(trim(coalesce(p_package_tier, 'solo')));
+  IF v_tier = 'duo' THEN
+    v_amount := 239000;
+    v_max_uses := 2;
+  ELSIF v_tier = 'trio' THEN
+    v_amount := 329000;
+    v_max_uses := 3;
+  ELSE
+    v_tier := 'solo';
+    v_amount := 149000;
+    v_max_uses := 1;
+  END IF;
+
+  LOOP
+    v_order_code := floor(100000000 + random() * 899999999)::bigint;
+    EXIT WHEN NOT EXISTS (
+      SELECT 1 FROM public.orders WHERE order_code = v_order_code
+    );
+  END LOOP;
+
+  v_user_id := auth.uid();
+  v_user_email := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+  v_memo := format('HSK1 %s', v_order_code);
+
+  INSERT INTO public.orders (
+    order_code,
+    user_id,
+    user_email,
+    buyer_contact,
+    package_tier,
+    max_uses,
+    issued_code,
+    product_id,
+    product_slug,
+    product_title,
+    amount_vnd,
+    status,
+    payment_provider,
+    payment_reference
+  ) VALUES (
+    v_order_code,
+    v_user_id,
+    v_user_email,
+    v_clean_contact,
+    v_tier,
+    v_max_uses,
+    '',
+    'tron-bo-hsk1-chuan-30',
+    'tron-bo-hsk1-chuan-30',
+    format('Trọn Bộ HSK 1 (Chuẩn HSK 3.0) · Gói %s người', v_max_uses),
+    v_amount,
+    'pending',
+    'vietqr',
+    v_memo
+  );
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'order_code', v_order_code,
+    'amount_vnd', v_amount,
+    'package_tier', v_tier,
+    'max_uses', v_max_uses,
+    'buyer_contact', v_clean_contact,
+    'transfer_memo', v_memo
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.create_vip_checkout_order(text, text) TO anon, authenticated;
+
+-- 3. RPC hoàn tất đơn hàng & cấp Mã Kích Hoạt VIP tự động (Admin hoặc Server Webhook)
+CREATE OR REPLACE FUNCTION public.complete_order_and_issue_vip_code(p_order_code bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_caller_email text;
+  v_is_service boolean;
+  v_order public.orders%ROWTYPE;
+  v_alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_code text;
+  v_i int;
+  v_max_uses int;
+BEGIN
+  v_caller_email := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+  v_is_service := current_setting('role', true) = 'service_role'
+    OR lower(coalesce(auth.jwt() ->> 'role', '')) = 'service_role';
+
+  IF NOT v_is_service AND v_caller_email <> 'truongduckyanh@gmail.com' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Chỉ Admin hoặc hệ thống thanh toán mới có quyền duyệt đơn và cấp mã VIP.'
+    );
+  END IF;
+
+  SELECT *
+  INTO v_order
+  FROM public.orders
+  WHERE order_code = p_order_code
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', format('Không tìm thấy đơn hàng #%s.', p_order_code)
+    );
+  END IF;
+
+  v_max_uses := greatest(1, coalesce(v_order.max_uses, 1));
+
+  IF v_order.status = 'paid' AND coalesce(trim(v_order.issued_code), '') <> '' THEN
+    RETURN jsonb_build_object(
+      'ok', true,
+      'already_issued', true,
+      'order_code', v_order.order_code,
+      'code', v_order.issued_code,
+      'max_uses', v_max_uses,
+      'package_tier', coalesce(v_order.package_tier, 'solo'),
+      'buyer_contact', coalesce(v_order.buyer_contact, ''),
+      'message', format('Đơn #%s đã được cấp mã %s.', v_order.order_code, v_order.issued_code)
+    );
+  END IF;
+
+  LOOP
+    v_code := 'HNS-';
+    FOR v_i IN 1..6 LOOP
+      v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
+    END LOOP;
+    EXIT WHEN NOT EXISTS (
+      SELECT 1 FROM public.activation_codes WHERE upper(code) = v_code
+    );
+  END LOOP;
+
+  INSERT INTO public.activation_codes (
+    code,
+    product_slug,
+    max_uses,
+    used_count,
+    note,
+    is_active
+  ) VALUES (
+    v_code,
+    coalesce(nullif(trim(v_order.product_slug), ''), 'tron-bo-hsk1-chuan-30'),
+    v_max_uses,
+    0,
+    format(
+      'Đơn #%s · %s · Gói %s người',
+      v_order.order_code,
+      coalesce(nullif(trim(v_order.buyer_contact), ''), nullif(trim(v_order.user_email), ''), 'Khách VIP'),
+      v_max_uses
+    ),
+    true
+  );
+
+  UPDATE public.orders
+  SET status = 'paid',
+      paid_at = coalesce(paid_at, now()),
+      issued_code = v_code
+  WHERE id = v_order.id;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'already_issued', false,
+    'order_code', v_order.order_code,
+    'code', v_code,
+    'max_uses', v_max_uses,
+    'package_tier', coalesce(v_order.package_tier, 'solo'),
+    'buyer_contact', coalesce(v_order.buyer_contact, ''),
+    'message', format('Đã duyệt đơn #%s và cấp mã VIP %s (%s lượt).', v_order.order_code, v_code, v_max_uses)
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.complete_order_and_issue_vip_code(bigint) TO authenticated;
+
+-- 4. RPC tra cứu lại mã VIP đã mua bằng Gmail/SĐT + Mã đơn hàng
+CREATE OR REPLACE FUNCTION public.lookup_purchased_vip_code(
+  p_buyer_contact text,
+  p_order_code bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_clean_input text;
+  v_order public.orders%ROWTYPE;
+BEGIN
+  v_clean_input := lower(regexp_replace(trim(coalesce(p_buyer_contact, '')), '\\s+', '', 'g'));
+  IF v_clean_input = '' OR p_order_code IS NULL OR p_order_code <= 0 THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Vui lòng nhập đầy đủ Gmail hoặc SĐT cùng Mã đơn hàng.'
+    );
+  END IF;
+
+  SELECT *
+  INTO v_order
+  FROM public.orders
+  WHERE order_code = p_order_code
+    AND (
+      lower(regexp_replace(trim(coalesce(buyer_contact, '')), '\\s+', '', 'g')) = v_clean_input
+      OR lower(regexp_replace(trim(coalesce(user_email, '')), '\\s+', '', 'g')) = v_clean_input
+    )
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'message', 'Không tìm thấy đơn hàng khớp với thông tin liên hệ và mã đơn vừa nhập.'
+    );
+  END IF;
+
+  IF v_order.status = 'paid' AND coalesce(trim(v_order.issued_code), '') <> '' THEN
+    RETURN jsonb_build_object(
+      'ok', true,
+      'status', 'paid',
+      'order_code', v_order.order_code,
+      'amount_vnd', v_order.amount_vnd,
+      'code', v_order.issued_code,
+      'max_uses', greatest(1, coalesce(v_order.max_uses, 1)),
+      'package_tier', coalesce(v_order.package_tier, 'solo'),
+      'payment_provider', coalesce(v_order.payment_provider, 'vietqr'),
+      'transfer_memo', coalesce(nullif(trim(v_order.payment_reference), ''), format('HSK1 %s', v_order.order_code)),
+      'paid_at', v_order.paid_at,
+      'message', 'Đã tìm thấy mã kích hoạt VIP của bạn!'
+    );
+  END IF;
+
+  IF v_order.status = 'pending' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'status', 'pending',
+      'order_code', v_order.order_code,
+      'amount_vnd', v_order.amount_vnd,
+      'max_uses', greatest(1, coalesce(v_order.max_uses, 1)),
+      'package_tier', coalesce(v_order.package_tier, 'solo'),
+      'payment_provider', coalesce(v_order.payment_provider, 'vietqr'),
+      'transfer_memo', coalesce(nullif(trim(v_order.payment_reference), ''), format('HSK1 %s', v_order.order_code)),
+      'message', 'Đơn hàng đang chờ xác nhận thanh toán. Nếu bạn đã chuyển khoản, vui lòng đợi vài giây hoặc liên hệ Admin duyệt đơn.'
+    );
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', false,
+    'status', v_order.status,
+    'order_code', v_order.order_code,
+    'message', 'Đơn hàng này chưa có mã kích hoạt khả dụng.'
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.lookup_purchased_vip_code(text, bigint) TO anon, authenticated;
+
+-- 5. Bảng Minh Họa Trực Quan 25 Cấu Trúc Ngữ Pháp (grammar_illustrations)
+CREATE TABLE IF NOT EXISTS public.grammar_illustrations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  grammar_key text UNIQUE NOT NULL,
+  title text NOT NULL DEFAULT '',
+  image_url text NOT NULL,
+  storage_path text NOT NULL DEFAULT '',
+  is_active boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_grammar_illustrations_key_active
+  ON public.grammar_illustrations (grammar_key, is_active);
+
+ALTER TABLE public.grammar_illustrations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can read grammar_illustrations" ON public.grammar_illustrations;
+CREATE POLICY "Public can read grammar_illustrations"
+  ON public.grammar_illustrations FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Admins can manage grammar_illustrations" ON public.grammar_illustrations;
+CREATE POLICY "Admins can manage grammar_illustrations"
+  ON public.grammar_illustrations FOR ALL
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+-- 6. Public Storage Bucket 'grammar-illustrations'
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('grammar-illustrations', 'grammar-illustrations', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "Public can view grammar-illustrations" ON storage.objects;
+CREATE POLICY "Public can view grammar-illustrations"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'grammar-illustrations');
+
+DROP POLICY IF EXISTS "Admins manage grammar-illustrations" ON storage.objects;
+CREATE POLICY "Admins manage grammar-illustrations"
+  ON storage.objects FOR ALL
+  USING (
+    bucket_id = 'grammar-illustrations'
+    AND lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  )
+  WITH CHECK (
+    bucket_id = 'grammar-illustrations'
+    AND lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );`;
+
 
 
 

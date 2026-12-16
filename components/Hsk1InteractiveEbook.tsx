@@ -11,6 +11,7 @@ import {
   EyeOff,
   Loader2,
   Lock,
+  Mic,
   Printer,
   Search,
   Sparkles,
@@ -19,12 +20,18 @@ import {
   X,
 } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
+import {
+  BeijingPhoneticModal,
+  type PhoneticTargetItem,
+} from '@/components/BeijingPhoneticModal';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
+import { GrammarIllustrationFrame } from '@/components/GrammarIllustrationFrame';
 import { Hsk1PreviewModal } from '@/components/Hsk1PreviewModal';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
 import { RadicalFlashcardDeck } from '@/components/RadicalFlashcardDeck';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
+import type { GrammarIllustrationRecord } from '@/lib/grammarIllustrations';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import {
   MAX_DEVICES,
@@ -111,6 +118,10 @@ export function Hsk1InteractiveEbook() {
   const [hidePinyin, setHidePinyin] = useState(false);
   const [hideMeaning, setHideMeaning] = useState(false);
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
+  const [illustrationsByKey, setIllustrationsByKey] = useState<
+    Record<string, GrammarIllustrationRecord>
+  >({});
+  const [phoneticTarget, setPhoneticTarget] = useState<PhoneticTargetItem | null>(null);
 
   useEffect(() => {
     warmUpMandarinVoices();
@@ -231,6 +242,24 @@ export function Hsk1InteractiveEbook() {
   useEffect(() => {
     void checkAccessAndDevices();
   }, [checkAccessAndDevices]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/grammar-illustrations')
+      .then((res) => res.json())
+      .then((payload: { ok?: boolean; items?: GrammarIllustrationRecord[] }) => {
+        if (cancelled || !payload.ok || !Array.isArray(payload.items)) return;
+        const map: Record<string, GrammarIllustrationRecord> = {};
+        for (const item of payload.items) {
+          map[item.grammar_key] = item;
+        }
+        setIllustrationsByKey(map);
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleRevealItem = useCallback((key: string) => {
     setRevealedKeys((prev) => ({
@@ -524,9 +553,6 @@ export function Hsk1InteractiveEbook() {
           onPaidSuccess={() => {
             setIsOwned(true);
             void checkAccessAndDevices();
-          }}
-          onDownloadPdf={() => {
-            setCheckoutOpen(false);
           }}
         />
       </main>
@@ -995,6 +1021,20 @@ export function Hsk1InteractiveEbook() {
                           />
                           <span>0.75x chậm</span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPhoneticTarget({
+                              hanzi: tone.sampleHanzi,
+                              pinyin: tone.samplePinyin,
+                              meaning: tone.sampleMeaning,
+                            })
+                          }
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#0D9488]/60 bg-[#F0FDFA] px-3 py-1 text-xs font-bold text-[#0F766E] hover:bg-[#CCFBF1] dark:bg-[#0D9488]/20 dark:text-[#5EEAD4] cursor-pointer"
+                        >
+                          <Mic className="h-3.5 w-3.5" />
+                          <span>Luyện đọc AI</span>
+                        </button>
                       </div>
                     </div>
                   </article>
@@ -1079,7 +1119,7 @@ export function Hsk1InteractiveEbook() {
                               </button>
                             </div>
 
-                            <div className="no-print flex items-center gap-1.5 pt-1">
+                            <div className="no-print flex flex-wrap items-center gap-1.5 pt-1">
                               <button
                                 type="button"
                                 onClick={() => speak(ex.hanzi, { tag: tag1x, rate: 1.0 })}
@@ -1103,6 +1143,20 @@ export function Hsk1InteractiveEbook() {
                                   className="h-3.5 w-3.5 text-[#D4AF37]"
                                 />
                                 <span>0.75x</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPhoneticTarget({
+                                    hanzi: ex.hanzi,
+                                    pinyin: ex.pinyin,
+                                    meaning: ex.meaning,
+                                  })
+                                }
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#0D9488]/60 bg-[#F0FDFA] px-2.5 py-1 text-[11px] font-bold text-[#0F766E] hover:bg-[#CCFBF1] dark:bg-[#0D9488]/20 dark:text-[#5EEAD4] cursor-pointer"
+                              >
+                                <Mic className="h-3.5 w-3.5" />
+                                <span>Luyện đọc AI</span>
                               </button>
                             </div>
                           </div>
@@ -1286,7 +1340,7 @@ export function Hsk1InteractiveEbook() {
                               </button>
                             </div>
 
-                            {/* Word Audio 1.0x & 0.75x */}
+                            {/* Word Audio 1.0x & 0.75x + AI Phonetic Practice */}
                             <div className="no-print flex shrink-0 flex-col gap-1.5">
                               <button
                                 type="button"
@@ -1313,6 +1367,21 @@ export function Hsk1InteractiveEbook() {
                                   className="h-3.5 w-3.5 text-[#D4AF37]"
                                 />
                                 <span>0.75x</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Luyện đọc & chấm ngữ âm từ ${item.hanzi}`}
+                                onClick={() =>
+                                  setPhoneticTarget({
+                                    hanzi: item.hanzi,
+                                    pinyin: item.pinyin,
+                                    meaning: item.meaning,
+                                  })
+                                }
+                                className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-[#0D9488]/60 bg-[#F0FDFA] px-2.5 py-1 text-[11px] font-bold text-[#0F766E] hover:bg-[#CCFBF1] dark:bg-[#0D9488]/20 dark:text-[#5EEAD4] cursor-pointer"
+                              >
+                                <Mic className="h-3.5 w-3.5" />
+                                <span>Đọc AI</span>
                               </button>
                             </div>
                           </div>
@@ -1350,7 +1419,7 @@ export function Hsk1InteractiveEbook() {
                                 </button>
                               </div>
 
-                              <div className="no-print flex shrink-0 items-center gap-1">
+                              <div className="no-print flex shrink-0 flex-wrap items-center gap-1">
                                 <button
                                   type="button"
                                   aria-label={`Nghe câu ví dụ của ${item.hanzi} tốc độ 1.0x`}
@@ -1375,6 +1444,21 @@ export function Hsk1InteractiveEbook() {
                                   className="inline-flex h-9 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[11px] font-semibold text-[var(--text-muted)] hover:border-[#D4AF37] hover:text-[#0F294A] cursor-pointer"
                                 >
                                   <span>0.75x</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Luyện đọc câu ví dụ của ${item.hanzi}`}
+                                  onClick={() =>
+                                    setPhoneticTarget({
+                                      hanzi: item.exampleHanzi,
+                                      pinyin: item.examplePinyin,
+                                      meaning: item.exampleMeaning,
+                                    })
+                                  }
+                                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#0D9488]/60 bg-[#F0FDFA] px-2 text-[11px] font-bold text-[#0F766E] hover:bg-[#CCFBF1] dark:bg-[#0D9488]/20 dark:text-[#5EEAD4] cursor-pointer"
+                                >
+                                  <Mic className="h-3.5 w-3.5" />
+                                  <span>Đọc AI</span>
                                 </button>
                               </div>
                             </div>
@@ -1452,6 +1536,12 @@ export function Hsk1InteractiveEbook() {
                         {rule.title}
                       </h3>
                     </div>
+
+                    {/* VISUAL CONTEXT ILLUSTRATION / 2-COLOR SVG DIAGRAM */}
+                    <GrammarIllustrationFrame
+                      grammarKey={rule.id}
+                      customIllustration={illustrationsByKey[rule.id]}
+                    />
 
                     {/* LỚP 1 — SƠ ĐỒ CÔNG THỨC KHỐI MÀU */}
                     <div className="space-y-2 rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-3.5 sm:p-4">
@@ -1633,6 +1723,20 @@ export function Hsk1InteractiveEbook() {
                                       <Volume2 className="h-3.5 w-3.5 text-[#D4AF37]" />
                                       <span>0.75x</span>
                                     </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPhoneticTarget({
+                                          hanzi: ex.hanzi,
+                                          pinyin: ex.pinyin,
+                                          meaning: ex.meaning,
+                                        })
+                                      }
+                                      className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border border-[#0D9488]/60 bg-[#F0FDFA] px-2.5 py-1 text-[11px] font-bold text-[#0F766E] hover:bg-[#CCFBF1] dark:bg-[#0D9488]/20 dark:text-[#5EEAD4] cursor-pointer"
+                                    >
+                                      <Mic className="h-3.5 w-3.5" />
+                                      <span>Đọc AI</span>
+                                    </button>
                                   </div>
                                 </div>
 
@@ -1679,6 +1783,11 @@ export function Hsk1InteractiveEbook() {
           )}
         </section>
       )}
+
+      <BeijingPhoneticModal
+        target={phoneticTarget}
+        onClose={() => setPhoneticTarget(null)}
+      />
     </main>
   );
 }

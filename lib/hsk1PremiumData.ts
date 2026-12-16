@@ -49,6 +49,7 @@ export interface Hsk1PreviewPage {
     exampleMeaning: string;
   }>;
   grammarBlocks?: ReadonlyArray<{
+    grammarKey?: string;
     pattern: string;
     title: string;
     rule: string;
@@ -68,6 +69,7 @@ export const HSK1_PREVIEW_PAGES: readonly Hsk1PreviewPage[] = [
       'Khác với khung HSK 2.0 cũ (chỉ 150 từ), HSK 1 chuẩn 3.0 mở rộng lên 500 từ/âm tiết nền tảng với 300 từ giao tiếp thực chiến hằng ngày như 刚才 (vừa nãy), 觉得 (cảm thấy), 准备 (chuẩn bị), 上网 (lên mạng), 帮助 (giúp đỡ).',
     grammarBlocks: [
       {
+        grammarKey: 'sandhi-t3',
         pattern: 'Thanh 3 + Thanh 3 → Thanh 2 + Thanh 3',
         title: 'Quy tắc biến điệu Thanh 3 bắt buộc',
         rule: 'Khi hai chữ mang thanh 3 đứng liền nhau, chữ thứ nhất đọc thành thanh 2 (dấu sắc nhẹ đi lên), chữ thứ hai giữ nguyên thanh 3.',
@@ -76,6 +78,7 @@ export const HSK1_PREVIEW_PAGES: readonly Hsk1PreviewPage[] = [
         exampleMeaning: 'Xin chào · Tôi rất khỏe · Có thể',
       },
       {
+        grammarKey: 'sandhi-bu',
         pattern: '不 (bù) + Thanh 4 → bú + Thanh 4',
         title: 'Quy tắc biến điệu của chữ 不 (không)',
         rule: 'Chữ 不 đứng một mình hoặc trước thanh 1, 2, 3 đọc là bù; đứng trước thanh 4 đọc thành bú.',
@@ -171,6 +174,7 @@ export const HSK1_PREVIEW_PAGES: readonly Hsk1PreviewPage[] = [
       'Người Việt hay đặt trạng ngữ chỉ thời gian hoặc nơi chốn ra cuối câu giống tiếng Việt. Trong tiếng Trung chuẩn Bắc Kinh, Thời gian và Địa điểm luôn đứng TRƯỚC Động từ.',
     grammarBlocks: [
       {
+        grammarKey: 'g-01',
         pattern: 'Chủ ngữ + Thời gian + Địa điểm + Động từ + Tân ngữ',
         title: '1. Công thức Trật tự câu Vàng (STPVO)',
         rule: 'Tuyệt đối không nói "我去医院明天" hay "我吃饭在食堂". Hãy đưa Thời gian (明天) và Địa điểm (在食堂) lên trước Động từ.',
@@ -179,6 +183,7 @@ export const HSK1_PREVIEW_PAGES: readonly Hsk1PreviewPage[] = [
         exampleMeaning: 'Sáng mai tôi họp ở công ty.',
       },
       {
+        grammarKey: 'g-21',
         pattern: 'A + 比 + B + 很(X) → A + 比 + B + Tính từ + 一点儿 / 得多',
         title: '2. Câu so sánh hơn với 比 (Không dùng 很)',
         rule: 'Trong câu so sánh có 比, không đặt phó từ 很 trước tính từ. Muốn nhấn mạnh mức độ, đặt 一点儿 (một chút) hoặc 得多 (nhiều) ra SAU tính từ.',
@@ -187,6 +192,7 @@ export const HSK1_PREVIEW_PAGES: readonly Hsk1PreviewPage[] = [
         exampleMeaning: 'Thời tiết hôm nay ấm hơn hôm qua một chút.',
       },
       {
+        grammarKey: 'g-24',
         pattern: '因为……，所以…… / 虽然……，但是……',
         title: '3. Cặp liên từ Nguyên nhân – Kết quả & Nhượng bộ',
         rule: 'HSK 1 (3.0) bắt đầu kiểm tra câu ghép cơ bản. Có thể lược bỏ 因为 hoặc 虽然, nhưng vế sau vẫn giữ 所以 / 但是 để câu mạch lạc.',

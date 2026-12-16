@@ -3,6 +3,7 @@ import {
   authenticateBearerUser,
   isAnyGatewayConfigured,
   isMissingTableError,
+  issueVipCodeForOrder,
 } from '@/lib/paymentServer';
 
 export const runtime = 'nodejs';
@@ -73,27 +74,37 @@ export async function POST(request: Request) {
     );
   }
 
+  const roundedOrderCode = Math.round(orderCode);
   const paidAt = new Date().toISOString();
-  const { error: updateErr } = await auth.dbClient
-    .from('orders')
-    .update({
-      status: 'paid',
-      payment_provider: 'admin_test',
-      paid_at: paidAt,
-    })
-    .eq('order_code', Math.round(orderCode));
+  const issued = await issueVipCodeForOrder(auth.dbClient, roundedOrderCode, {
+    provider: 'admin_test',
+  });
 
-  if (updateErr) {
-    return NextResponse.json(
-      { ok: false, error: `Không thể cập nhật trạng thái đơn hàng: ${updateErr.message}` },
-      { status: 500 }
-    );
+  if (!issued.ok) {
+    const { error: updateErr } = await auth.dbClient
+      .from('orders')
+      .update({
+        status: 'paid',
+        payment_provider: 'admin_test',
+        paid_at: paidAt,
+      })
+      .eq('order_code', roundedOrderCode);
+
+    if (updateErr) {
+      return NextResponse.json(
+        { ok: false, error: `Không thể cập nhật trạng thái đơn hàng: ${updateErr.message}` },
+        { status: 500 }
+      );
+    }
   }
 
   return NextResponse.json({
     ok: true,
-    orderCode: Math.round(orderCode),
+    orderCode: roundedOrderCode,
     status: 'paid',
+    issuedCode: issued.code || '',
+    maxUses: issued.maxUses,
+    packageTier: issued.packageTier,
     paidAt,
   });
 }

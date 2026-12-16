@@ -5,6 +5,7 @@ export type SyllableGradeLevel = 'correct' | 'tone_or_near' | 'wrong_or_missing'
 export interface AnalyzedHanziToken {
   char: string;
   pinyin: string;
+  numberedPinyin: string;
   baseSyllable: string;
   tone: number; // 0 = neutral, 1..4 = Mandarin tones
   initial: string;
@@ -57,6 +58,15 @@ export function getToneMarkedPinyin(text: string): string {
   });
 }
 
+export function getNumberedTonePinyin(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  return pinyin(trimmed, {
+    toneType: 'num',
+    toneSandhi: { yi: true, bu: true, thirdTone: true },
+  });
+}
+
 function stripToneMarks(syllable: string): string {
   return syllable
     .normalize('NFD')
@@ -75,9 +85,18 @@ export function analyzeHanziSequence(text: string): AnalyzedHanziToken[] {
     toneSandhi: { yi: true, bu: true, thirdTone: true },
   });
 
-  return data.map((item) => ({
+  const numberedList = pinyin(hanziOnly, {
+    type: 'array',
+    toneType: 'num',
+    toneSandhi: { yi: true, bu: true, thirdTone: true },
+  });
+
+  return data.map((item, idx) => ({
     char: item.origin,
     pinyin: item.pinyin || item.origin,
+    numberedPinyin:
+      numberedList[idx] ||
+      `${stripToneMarks(item.pinyin || '')}${typeof item.num === 'number' ? item.num : 0}`,
     baseSyllable: stripToneMarks(item.pinyin || ''),
     tone: typeof item.num === 'number' ? item.num : 0,
     initial: (item.initial || '').toLowerCase(),

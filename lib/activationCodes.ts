@@ -26,6 +26,8 @@ export interface CodeRedemptionRecord {
 export interface GroupPricingTier {
   id: 'solo' | 'duo' | 'trio';
   name: string;
+  priceVnd: number;
+  maxUses: number;
   priceLabel: string;
   savingsNote: string | null;
 }
@@ -34,18 +36,24 @@ export const GROUP_PRICING_TIERS: readonly GroupPricingTier[] = [
   {
     id: 'solo',
     name: 'Gói Cá Nhân (1 người)',
+    priceVnd: 149000,
+    maxUses: 1,
     priceLabel: '149.000đ',
     savingsNote: null,
   },
   {
     id: 'duo',
     name: 'Gói Học Đôi (2 người)',
+    priceVnd: 239000,
+    maxUses: 2,
     priceLabel: '239.000đ',
     savingsNote: 'Tiết kiệm 59.000đ — cấp mã kích hoạt riêng cho 2 tài khoản',
   },
   {
     id: 'trio',
     name: 'Gói Nhóm Bạn Thân (3 người)',
+    priceVnd: 329000,
+    maxUses: 3,
     priceLabel: '329.000đ',
     savingsNote: 'Tiết kiệm 118.000đ — cấp mã kích hoạt riêng cho 3 tài khoản',
   },

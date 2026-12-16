@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
-import { analyzeHanziSequence, getToneMarkedPinyin } from '@/lib/pronunciationGrader';
+import {
+  analyzeHanziSequence,
+  getNumberedTonePinyin,
+  getToneMarkedPinyin,
+} from '@/lib/pronunciationGrader';
 
 export const runtime = 'nodejs';
 
@@ -200,6 +204,8 @@ export async function POST(req: NextRequest) {
   const mimeType = normalizeAudioMimeType(body.mimeType);
   const targetSentence =
     typeof body.targetSentence === 'string' ? body.targetSentence.trim().slice(0, 400) : '';
+  const rawTargetPinyin =
+    typeof body.targetPinyin === 'string' ? body.targetPinyin.trim().slice(0, 600) : '';
   const spokenInputText =
     typeof body.spokenText === 'string' ? body.spokenText.trim().slice(0, 400) : '';
 
@@ -274,8 +280,9 @@ export async function POST(req: NextRequest) {
     }
 
     const expectedTokens = analyzeHanziSequence(targetSentence);
+    const resolvedTargetPinyin = rawTargetPinyin || getNumberedTonePinyin(targetSentence);
     const expectedSummary = expectedTokens
-      .map((t) => `${t.char}(${t.pinyin})`)
+      .map((t) => `${t.char}(${t.pinyin}/${t.numberedPinyin})`)
       .join(' ');
 
     const gradeSchema = {
@@ -306,25 +313,32 @@ export async function POST(req: NextRequest) {
       contents:
         mode === 'grade_text'
           ? [
-              `Câu mẫu: "${targetSentence}" (${expectedSummary}).`,
+              `Câu mẫu: "${targetSentence}" (Pinyin thanh số chuẩn: ${resolvedTargetPinyin}; chi tiết: ${expectedSummary}).`,
               `Người học đọc thành: "${spokenInputText}".`,
-              'Chấm điểm phát âm nhanh từng chữ trong charResults (status: "correct"|"tone_error"|"wrong", tip <= 10 từ tiếng Việt) và feedback tối đa 1-2 câu tiếng Việt ngắn gọn.',
+              'Chấm điểm phát âm từng chữ trong charResults (status: "correct"|"tone_error"|"wrong", tip <= 12 từ tiếng Việt) và feedback tối đa 2 câu tiếng Việt: nêu rõ âm tiết bị lệch và 1 mẹo đặt lưỡi/môi cụ thể.',
             ].join('\n')
           : {
               parts: [
                 audioPart,
                 {
                   text: [
-                    `Nghe giọng đọc mẫu: "${targetSentence}" (${expectedSummary}).`,
-                    'Chấm thanh mẫu, vận mẫu, thanh điệu từng chữ vào charResults (status: "correct"|"tone_error"|"wrong", tip <= 10 từ tiếng Việt).',
-                    'Nếu im lặng: spokenText="", score=0. Giới hạn feedback tối đa 1-2 câu tiếng Việt ngắn gọn.',
+                    `Nghe giọng đọc mẫu cần đối chiếu: "${targetSentence}".`,
+                    `Pinyin chuẩn Bắc Kinh (thanh số 1-4 & khinh thanh 0): ${resolvedTargetPinyin}.`,
+                    `Chi tiết từng chữ: ${expectedSummary}.`,
+                    'Hãy đánh giá nghiêm ngặt theo 3 tiêu chí ngữ âm Bắc Kinh:',
+                    '(1) Cao độ 4 thanh điệu + khinh thanh (so sánh trực tiếp với thanh số 1/2/3/4/0 và biến điệu thanh 3, 一, 不).',
+                    '(2) Độ bật hơi (b/p, d/t, g/k, j/q, zh/ch, z/c) và âm uốn lưỡi (zh, ch, sh, r).',
+                    '(3) Vận mẫu mũi trước/sau (-n vs -ng) và âm tròn môi (ü).',
+                    'Trả charResults cho từng chữ (status: "correct" = Chuẩn, "tone_error" = Cần chỉnh thanh điệu/khẩu hình nhẹ, "wrong" = Sai âm tiết/bỏ sót; tip <= 14 từ tiếng Việt).',
+                    'Trong feedback (tối đa 2 câu tiếng Việt): chỉ rõ âm tiết nào lệch thanh/âm gì và đưa 1 mẹo đặt lưỡi hoặc tròn môi/bật hơi cụ thể bằng tiếng Việt để sửa ngay.',
+                    'Nếu đoạn ghi âm im lặng hoặc không có tiếng Trung rõ ràng: trả spokenText="", score=0.',
                   ].join('\n'),
                 },
               ],
             },
       config: buildFastModelConfig(model, {
         systemInstruction:
-          'Giám khảo tiếng Trung Bắc Kinh. Chấm phát âm ngắn gọn, chính xác, chỉ trả JSON hợp lệ.',
+          'Giám khảo ngữ âm tiếng Trung chuẩn Bắc Kinh (Putonghua). Phân tích cực kỳ chính xác thanh điệu, bật hơi, uốn lưỡi, vận mẫu mũi; chỉ trả JSON hợp lệ.',
         responseSchema: gradeSchema,
       }),
     }));
