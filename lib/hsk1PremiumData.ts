@@ -1,3 +1,5 @@
+import { HSK1_VOCAB_300_ITEMS } from '@/lib/hsk1Vocab300Data';
+
 export type Hsk1DrillQuestionKind = 'choice' | 'listening' | 'sentence_order';
 
 export interface Hsk1DrillQuestion {
@@ -41,11 +43,13 @@ export interface Hsk1PreviewPage {
   title: string;
   intro: string;
   vocabRows?: ReadonlyArray<{
+    order?: number;
     hanzi: string;
     pinyin: string;
     hanViet: string;
     meaning: string;
     example: string;
+    examplePinyin?: string;
     exampleMeaning: string;
   }>;
   grammarBlocks?: ReadonlyArray<{

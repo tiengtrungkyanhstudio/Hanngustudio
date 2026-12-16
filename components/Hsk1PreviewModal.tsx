@@ -322,14 +322,17 @@ export function Hsk1PreviewModal({
 
                 {currentPage.vocabRows && (
                   <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {currentPage.vocabRows.map((row) => (
+                    {currentPage.vocabRows.map((row, idx) => (
                       <div
                         key={row.hanzi}
-                        className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5"
+                        className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-3.5"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-baseline gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <span className="font-mono-tabular text-[11px] font-bold text-[#B45309] dark:text-[#D4AF37]">
+                                #{String(row.order ?? idx + 1).padStart(3, '0')}
+                              </span>
                               <span className="font-hanzi text-2xl font-bold text-[#0F294A] dark:text-[#FAF8F5]">
                                 {row.hanzi}
                               </span>
@@ -337,35 +340,106 @@ export function Hsk1PreviewModal({
                                 {row.pinyin}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                              Hán-Việt: <strong>{row.hanViet}</strong> · {row.meaning}
+                            <p className="mt-1 text-xs leading-relaxed text-[var(--text-ink)]">
+                              <span className="font-hanzi font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                {row.hanzi}
+                              </span>{' '}
+                              |{' '}
+                              <span className="font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                                {row.pinyin}
+                              </span>{' '}
+                              |{' '}
+                              <span className="font-semibold text-[var(--text-muted)]">
+                                {row.hanViet}
+                              </span>{' '}
+                              |{' '}
+                              <span className="font-bold text-[#0F766E] dark:text-[#5EEAD4]">
+                                {row.meaning}
+                              </span>
                             </p>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              speak(`${row.hanzi}。${row.example}`, {
-                                tag: `prev-vocab-${row.hanzi}`,
-                                rate: 0.9,
-                              })
-                            }
-                            aria-label={`Nghe từ ${row.hanzi}`}
-                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D4AF37]/60 bg-[#0F294A] text-[#D4AF37] hover:bg-[#0A1D36] cursor-pointer"
-                          >
-                            <SpeakerWaveIcon
-                              active={ttsPlaying && activeTag === `prev-vocab-${row.hanzi}`}
-                              loading={ttsLoading && activeTag === `prev-vocab-${row.hanzi}`}
-                              className="h-4 w-4"
-                            />
-                          </button>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speak(row.hanzi, {
+                                  tag: `prev-vocab-1x-${row.hanzi}`,
+                                  rate: 1.0,
+                                })
+                              }
+                              aria-label={`Nghe từ ${row.hanzi} tốc độ 1.0x`}
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#D4AF37]/60 bg-[#0F294A] px-2 text-[11px] font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
+                            >
+                              <SpeakerWaveIcon
+                                active={ttsPlaying && activeTag === `prev-vocab-1x-${row.hanzi}`}
+                                loading={ttsLoading && activeTag === `prev-vocab-1x-${row.hanzi}`}
+                                className="h-3.5 w-3.5 text-[#D4AF37]"
+                              />
+                              <span>1x</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speak(row.hanzi, {
+                                  tag: `prev-vocab-075-${row.hanzi}`,
+                                  rate: 0.75,
+                                })
+                              }
+                              aria-label={`Nghe từ ${row.hanzi} tốc độ 0.75x`}
+                              className="inline-flex h-8 items-center rounded-lg border border-[#D4AF37]/60 bg-[var(--bg-canvas)] px-2 text-[11px] font-bold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
+                            >
+                              <span>0.75x</span>
+                            </button>
+                          </div>
                         </div>
 
-                        <div className="rounded-lg bg-[#FAF8F5] px-3 py-2 text-xs dark:bg-[#20242D]">
-                          <p className="font-hanzi font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
-                            {row.example}
-                          </p>
-                          <p className="mt-0.5 text-[var(--text-muted)]">{row.exampleMeaning}</p>
+                        <div className="flex items-start justify-between gap-2 rounded-lg bg-[#FAF8F5] px-3 py-2 text-xs dark:bg-[#20242D]">
+                          <div className="min-w-0">
+                            <p className="font-hanzi font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
+                              {row.example}
+                            </p>
+                            {row.examplePinyin && (
+                              <p className="mt-0.5 font-medium text-[#B45309] dark:text-[#D4AF37]">
+                                {row.examplePinyin}
+                              </p>
+                            )}
+                            <p className="mt-0.5 text-[var(--text-muted)]">{row.exampleMeaning}</p>
+                          </div>
+
+                          <div className="flex shrink-0 flex-col gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speak(row.example, {
+                                  tag: `prev-ex-1x-${row.hanzi}`,
+                                  rate: 1.0,
+                                })
+                              }
+                              aria-label={`Nghe câu ví dụ của ${row.hanzi} tốc độ 1.0x`}
+                              className="inline-flex h-7 items-center gap-1 rounded-md border border-[#D4AF37]/60 bg-[var(--bg-surface)] px-2 text-[10px] font-bold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
+                            >
+                              <SpeakerWaveIcon
+                                active={ttsPlaying && activeTag === `prev-ex-1x-${row.hanzi}`}
+                                loading={ttsLoading && activeTag === `prev-ex-1x-${row.hanzi}`}
+                                className="h-3 w-3 text-[#D4AF37]"
+                              />
+                              <span>Câu 1x</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speak(row.example, {
+                                  tag: `prev-ex-075-${row.hanzi}`,
+                                  rate: 0.75,
+                                })
+                              }
+                              aria-label={`Nghe câu ví dụ của ${row.hanzi} tốc độ 0.75x`}
+                              className="inline-flex h-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 text-[10px] font-semibold text-[var(--text-muted)] hover:border-[#D4AF37] cursor-pointer"
+                            >
+                              <span>0.75x</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}

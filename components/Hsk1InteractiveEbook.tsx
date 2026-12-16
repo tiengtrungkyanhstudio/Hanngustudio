@@ -345,7 +345,7 @@ export function Hsk1InteractiveEbook() {
           if (item.topicId !== topic.id) return false;
           if (!normalizedQuery) return true;
           const haystack = normalizeSearchText(
-            `${item.hanzi} ${item.pinyin} ${item.hanViet} ${item.meaning} ${item.exampleHanzi} ${item.examplePinyin} ${item.exampleMeaning}`
+            `${item.order} #${String(item.order).padStart(3, '0')} ${item.hanzi} ${item.pinyin} ${item.hanViet} ${item.meaning} ${item.exampleHanzi} ${item.examplePinyin} ${item.exampleMeaning}`
           );
           return haystack.includes(normalizedQuery);
         });
@@ -353,6 +353,14 @@ export function Hsk1InteractiveEbook() {
       })
       .filter((group) => group.items.length > 0);
   }, [normalizedQuery, topicFilter]);
+
+  const topicCountsById = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of HSK1_VOCAB_ITEMS) {
+      counts[item.topicId] = (counts[item.topicId] ?? 0) + 1;
+    }
+    return counts;
+  }, []);
 
   const filteredGrammarRules = useMemo(() => {
     if (!normalizedQuery) return HSK1_GRAMMAR_25_RULES;
@@ -479,11 +487,11 @@ export function Hsk1InteractiveEbook() {
                   Chương 2
                 </p>
                 <h2 className="mt-1 text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                  Từ vựng HSK 1 (3.0) theo 8 chủ đề
+                  Trọn bộ 300 Từ vựng HSK 1 (3.0) theo 8 chủ đề
                 </h2>
                 <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
-                  Chữ Hán cỡ lớn, Pinyin, Hán-Việt, câu ví dụ thực tế và loa đọc Bắc Kinh 1.0x /
-                  0.75x chậm, hỗ trợ che chữ ôn tập.
+                  Đầy đủ Chữ Hán | Pinyin | Hán-Việt | Nghĩa, câu ví dụ đời sống và loa đọc Bắc Kinh 1.0x /
+                  0.75x, hỗ trợ che chữ ôn tập.
                 </p>
               </article>
 
@@ -555,6 +563,138 @@ export function Hsk1InteractiveEbook() {
                 để đọc sách ngay.
               </p>
             )}
+
+            {/* Inline Free Preview: First 10 Words of Chapter 2 */}
+            <div className="space-y-4 border-t border-[var(--border-hairline)] pt-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
+                    Học thử miễn phí trực tiếp · Chương 2 (10 / {HSK1_VOCAB_ITEMS.length} từ)
+                  </p>
+                  <h2 className="font-display mt-0.5 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                    10 Từ Vựng Đầu Tiên — Chủ đề 1: Chào hỏi, Đại từ &amp; Giao tiếp cơ bản
+                  </h2>
+                </div>
+                <span className="font-mono-tabular text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
+                  Từ #001 – #010 mở miễn phí
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {HSK1_VOCAB_ITEMS.slice(0, 10).map((item) => {
+                  const wordTag1x = `free-w-${item.id}-1x`;
+                  const wordTag075 = `free-w-${item.id}-075`;
+                  const exTag1x = `free-ex-${item.id}-1x`;
+                  const exTag075 = `free-ex-${item.id}-075`;
+
+                  return (
+                    <article
+                      key={`free-${item.id}`}
+                      className="flex flex-col justify-between gap-3 rounded-xl border border-[#D4AF37]/45 bg-[#FAF8F5] p-4 dark:bg-[#171A21]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-baseline gap-2">
+                            <span className="font-mono-tabular text-[11px] font-bold text-[#B45309] dark:text-[#D4AF37]">
+                              #{String(item.order).padStart(3, '0')}
+                            </span>
+                            <span className="font-hanzi text-2xl font-bold leading-none text-[#0F294A] dark:text-[#FAF8F5]">
+                              {item.hanzi}
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-[var(--text-ink)]">
+                            <strong className="font-hanzi text-[#0F294A] dark:text-[#FAF8F5]">
+                              {item.hanzi}
+                            </strong>{' '}
+                            |{' '}
+                            <strong className="text-[#B45309] dark:text-[#D4AF37]">
+                              {item.pinyin}
+                            </strong>{' '}
+                            |{' '}
+                            <span className="font-semibold text-[var(--text-muted)]">
+                              {item.hanViet}
+                            </span>{' '}
+                            |{' '}
+                            <strong className="text-[#0F766E] dark:text-[#5EEAD4]">
+                              {item.meaning}
+                            </strong>
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 flex-col gap-1">
+                          <button
+                            type="button"
+                            onClick={() => speak(item.hanzi, { tag: wordTag1x, rate: 1.0 })}
+                            className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[#D4AF37] bg-[#0F294A] px-2.5 text-[11px] font-bold text-white hover:bg-[#0A1D36] cursor-pointer"
+                          >
+                            <SpeakerWaveIcon
+                              active={ttsPlaying && activeTag === wordTag1x}
+                              loading={ttsLoading && activeTag === wordTag1x}
+                              className="h-3.5 w-3.5 text-[#D4AF37]"
+                            />
+                            <span>1.0x</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => speak(item.hanzi, { tag: wordTag075, rate: 0.75 })}
+                            className="inline-flex h-8 items-center justify-center rounded-lg border border-[#D4AF37]/70 bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
+                          >
+                            <span>0.75x</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+                        <div className="min-w-0 space-y-0.5 text-xs">
+                          <p className="font-hanzi text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                            {item.exampleHanzi}
+                          </p>
+                          <p className="font-medium text-[#B45309] dark:text-[#D4AF37]">
+                            {item.examplePinyin}
+                          </p>
+                          <p className="text-[var(--text-muted)]">{item.exampleMeaning}</p>
+                        </div>
+
+                        <div className="flex shrink-0 flex-col gap-1">
+                          <button
+                            type="button"
+                            onClick={() => speak(item.exampleHanzi, { tag: exTag1x, rate: 1.0 })}
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-[#D4AF37]/65 bg-[var(--bg-canvas)] px-2 text-[10px] font-bold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
+                          >
+                            <SpeakerWaveIcon
+                              active={ttsPlaying && activeTag === exTag1x}
+                              loading={ttsLoading && activeTag === exTag1x}
+                              className="h-3 w-3 text-[#D4AF37]"
+                            />
+                            <span>Câu 1x</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => speak(item.exampleHanzi, { tag: exTag075, rate: 0.75 })}
+                            className="inline-flex h-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[10px] font-semibold text-[var(--text-muted)] hover:border-[#D4AF37] cursor-pointer"
+                          >
+                            <span>0.75x</span>
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4AF37]/60 bg-[#0F294A] px-4 py-3.5 text-white">
+                <p className="text-xs leading-relaxed text-[#FAF8F5]">
+                  <strong className="text-[#D4AF37]">290 từ còn lại (#011–#300)</strong> cùng trọn bộ 36 Bộ thủ &amp; 25 Ngữ pháp 4 Lớp sẽ mở khóa vĩnh viễn cho tài khoản VIP.
+                </p>
+                <Link
+                  href="/tai-lieu"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#D4AF37] px-3.5 py-1.5 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158] whitespace-nowrap"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Mở khóa trọn bộ 300 từ</span>
+                </Link>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -904,10 +1044,11 @@ export function Hsk1InteractiveEbook() {
                   : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[#D4AF37]'
               }`}
             >
-              Tất cả 8 chủ đề
+              Tất cả 8 chủ đề ({HSK1_VOCAB_ITEMS.length})
             </button>
             {HSK1_VOCAB_TOPICS.map((topic) => {
               const active = topicFilter === topic.id;
+              const topicCount = topicCountsById[topic.id] ?? 0;
               return (
                 <button
                   key={topic.id}
@@ -919,7 +1060,7 @@ export function Hsk1InteractiveEbook() {
                       : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[#D4AF37]'
                   }`}
                 >
-                  {topic.order}. {topic.title}
+                  {topic.order}. {topic.title} ({topicCount})
                 </button>
               );
             })}
@@ -1350,22 +1491,21 @@ export function Hsk1InteractiveEbook() {
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
             <div>
               <p className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
-                Chương 2 · Hệ thống Từ vựng Trọng tâm HSK 1 (Chuẩn HSK 3.0)
+                Chương 2 · Hệ thống {HSK1_VOCAB_ITEMS.length} Từ vựng Chuẩn HSK 1 (3.0)
               </p>
               <h2
                 id="ebook-ch2-heading"
                 className="font-display mt-1 text-xl font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-2xl"
               >
-                Từ vựng Thực chiến Theo 8 Chủ đề Giao tiếp
+                Trọn Bộ {HSK1_VOCAB_ITEMS.length} Từ Vựng Theo 8 Chủ Đề Thực Tế
               </h2>
               <p className="mt-1 text-sm text-[var(--text-muted)]">
-                Bấm nút loa ở từng từ hoặc câu ví dụ để luyện nghe giọng Bắc Kinh tốc độ tự nhiên
-                (1.0x) hoặc chậm rõ từng âm (0.75x).
+                Hiển thị đầy đủ Chữ Hán | Pinyin | Âm Hán Việt | Nghĩa tiếng Việt kèm câu ví dụ đời sống và loa đọc Bắc Kinh 1.0x / 0.75x cho cả từ đơn lẫn câu ví dụ.
               </p>
             </div>
 
             <span className="font-mono-tabular text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
-              Đang hiển thị {filteredVocabTotal} mục từ trọng tâm
+              Đang hiển thị {filteredVocabTotal} / {HSK1_VOCAB_ITEMS.length} từ
             </span>
           </div>
 
@@ -1397,7 +1537,7 @@ export function Hsk1InteractiveEbook() {
                       <p className="text-xs text-[var(--text-muted)]">{topic.subtitle}</p>
                     </div>
                     <span className="font-mono-tabular text-xs font-semibold text-[var(--text-muted)]">
-                      {items.length} mục từ
+                      {items.length} từ
                     </span>
                   </div>
 
@@ -1425,8 +1565,11 @@ export function Hsk1InteractiveEbook() {
                         >
                           {/* Word Head */}
                           <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 space-y-1">
+                            <div className="min-w-0 space-y-1.5">
                               <div className="flex flex-wrap items-baseline gap-2.5">
+                                <span className="font-mono-tabular rounded-md border border-[#D4AF37]/50 bg-[#0F294A] px-2 py-0.5 text-[11px] font-bold text-[#D4AF37]">
+                                  #{String(item.order).padStart(3, '0')}
+                                </span>
                                 <span className="font-hanzi text-3xl font-bold leading-none text-[#0F294A] dark:text-[#FAF8F5]">
                                   {item.hanzi}
                                 </span>
@@ -1444,24 +1587,40 @@ export function Hsk1InteractiveEbook() {
                                 </button>
                               </div>
 
-                              <p className="text-xs text-[var(--text-muted)]">
-                                Âm Hán Việt:{' '}
-                                <strong className="text-[#0F294A] dark:text-[#FAF8F5]">
+                              {/* Structured 4-field format: Chữ Hán | Pinyin | Âm Hán Việt | Nghĩa tiếng Việt */}
+                              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-relaxed">
+                                <span className="font-hanzi font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                  {item.hanzi}
+                                </span>
+                                <span className="text-[var(--text-muted)]">|</span>
+                                <button
+                                  type="button"
+                                  onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
+                                  className={`font-semibold ${
+                                    maskPinyin
+                                      ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[11px] text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                      : 'text-[#B45309] dark:text-[#D4AF37]'
+                                  }`}
+                                >
+                                  {maskPinyin ? 'Che Pinyin' : item.pinyin}
+                                </button>
+                                <span className="text-[var(--text-muted)]">|</span>
+                                <span className="font-semibold text-[var(--text-ink)]">
                                   {item.hanViet}
-                                </strong>
-                              </p>
-
-                              <button
-                                type="button"
-                                onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
-                                className={`mt-0.5 block text-left text-sm font-bold transition-colors ${
-                                  maskMeaning
-                                    ? 'rounded-md border border-dashed border-[#D4AF37] bg-[var(--bg-surface)] px-2 py-0.5 text-xs text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
-                                    : 'text-[#0F766E] dark:text-[#5EEAD4]'
-                                }`}
-                              >
-                                {maskMeaning ? 'Đã che Nghĩa tiếng Việt (chạm xem)' : item.meaning}
-                              </button>
+                                </span>
+                                <span className="text-[var(--text-muted)]">|</span>
+                                <button
+                                  type="button"
+                                  onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
+                                  className={`text-left font-bold ${
+                                    maskMeaning
+                                      ? 'rounded border border-dashed border-[#D4AF37] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                      : 'text-[#0F766E] dark:text-[#5EEAD4]'
+                                  }`}
+                                >
+                                  {maskMeaning ? 'Đã che Nghĩa (chạm xem)' : item.meaning}
+                                </button>
+                              </div>
                             </div>
 
                             {/* Word Audio 1.0x & 0.75x + AI Phonetic Practice */}
