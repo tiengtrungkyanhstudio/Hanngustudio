@@ -47,6 +47,7 @@ const PRIMARY_NAV_ITEMS: readonly PrimaryNavItem[] = [
     icon: BookOpenCheck,
     isActive: (p) =>
       p.startsWith('/luyen-tap') ||
+      p.startsWith('/ghi-nho-hsk1') ||
       p.startsWith('/flashcard') ||
       p.startsWith('/luyen-phat-am') ||
       p.startsWith('/ar-luyen-viet') ||

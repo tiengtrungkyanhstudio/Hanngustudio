@@ -1400,6 +1400,51 @@ CREATE POLICY "VIP users and Admins can update vip_context_scenarios"
   );
 `;
 
+export const USER_VOCAB_SRS_SQL = `-- Bảng Ghi Nhớ Sâu & Lịch Ôn Tập Ngắt Quãng HSK 1 (user_vocab_srs)
+CREATE TABLE IF NOT EXISTS public.user_vocab_srs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  vocab_key text NOT NULL,
+  hanzi text NOT NULL,
+  stage int NOT NULL DEFAULT 0 CHECK (stage >= 0 AND stage <= 5),
+  correct_count int NOT NULL DEFAULT 0 CHECK (correct_count >= 0),
+  wrong_count int NOT NULL DEFAULT 0 CHECK (wrong_count >= 0),
+  next_review_at timestamptz NOT NULL DEFAULT now(),
+  last_reviewed_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, vocab_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_vocab_srs_user_due
+  ON public.user_vocab_srs (user_id, next_review_at);
+
+ALTER TABLE public.user_vocab_srs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own vocab SRS" ON public.user_vocab_srs;
+CREATE POLICY "Users can view own vocab SRS"
+  ON public.user_vocab_srs FOR SELECT
+  USING (
+    auth.uid() = user_id
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+  );
+
+DROP POLICY IF EXISTS "Users can insert own vocab SRS" ON public.user_vocab_srs;
+CREATE POLICY "Users can insert own vocab SRS"
+  ON public.user_vocab_srs FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update own vocab SRS" ON public.user_vocab_srs;
+CREATE POLICY "Users can update own vocab SRS"
+  ON public.user_vocab_srs FOR UPDATE
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own vocab SRS" ON public.user_vocab_srs;
+CREATE POLICY "Users can delete own vocab SRS"
+  ON public.user_vocab_srs FOR DELETE
+  USING (auth.uid() = user_id);
+`;
+
 
 
 

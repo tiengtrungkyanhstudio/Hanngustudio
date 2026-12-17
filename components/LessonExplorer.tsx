@@ -74,6 +74,15 @@ const CORE_TOOL_CARDS: readonly CoreToolCard[] = [
     icon: Search,
   },
   {
+    href: '/ghi-nho-hsk1',
+    trackKey: '/ghi-nho-hsk1',
+    title: 'Ghi Nhớ Sâu HSK 1',
+    meta: 'SRS 10 từ/phiên · 4 dạng bài tập',
+    description:
+      'Học chặng 10 từ, móc nhớ bộ thủ, sổ từ hay quên và bài tập phản xạ tức thì.',
+    icon: Layers,
+  },
+  {
     href: '/luyen-tap',
     trackKey: '/luyen-tap',
     title: 'Luyện Tập, Flashcard & AR',
@@ -287,11 +296,11 @@ export function LessonExplorer({
         </div>
       </section>
 
-      {/* 4 Lối vào học tập tinh gọn */}
-      <section aria-label="4 chặng học tập chính" className="space-y-4">
+      {/* Lối vào học tập tinh gọn */}
+      <section aria-label="Lộ trình học tập chính" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
-            Lộ trình 4 bước từ con số 0
+            Lộ trình thực chiến từ con số 0
           </h2>
           <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--text-muted)]">
             <Link href="/ar-luyen-viet" className="inline-flex items-center gap-1 hover:text-[#0F294A] dark:hover:text-[#D4AF37]">
@@ -317,7 +326,7 @@ export function LessonExplorer({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {CORE_TOOL_CARDS.map((card) => {
             const Icon = card.icon;
             return (

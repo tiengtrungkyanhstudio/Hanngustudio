@@ -420,6 +420,13 @@ export function HskPracticeExamHub() {
           Đề thi &amp; Câu hỏi HSK
         </span>
         <Link
+          href="/ghi-nho-hsk1"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#D4AF37] px-3.5 py-1.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158]"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>Ghi nhớ sâu HSK 1 (SRS &amp; 10 từ/phiên)</span>
+        </Link>
+        <Link
           href="/flashcard"
           className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5]"
         >
