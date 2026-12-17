@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
+  normalizeComponentStatus,
+  normalizeFinalNasalCheck,
+  normalizeHeardToneDirection,
+  normalizeToneNumber,
+  type ConfusedPairDetail,
+  type FinalNasalCheck,
+  type GeminiLegacyCharItem,
+  type PhoneticAnalysisResult,
+  type SyllablePhoneticAnalysis,
+} from '@/lib/phoneticAnalysisTypes';
+import {
   analyzeHanziSequence,
   getNumberedTonePinyin,
   getToneMarkedPinyin,
@@ -10,8 +21,8 @@ export const runtime = 'nodejs';
 
 const MAX_BASE64_BYTES = 12 * 1024 * 1024; // ~9 MB raw audio max
 const MODEL_PRIORITY_LIST = [
-  'gemini-2.5-flash-lite',
   'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
   'gemini-3.1-flash-lite',
   'gemini-4-hydrogen',
 ] as const;
@@ -20,22 +31,6 @@ const FRIENDLY_BUSY_ERROR =
   'Máy chủ AI đang hơi đông người dùng một chút, bạn đợi 3 giây rồi bấm Đọc lại câu này nhé!';
 
 let keyRotationCursor = 0;
-
-export type GeminiCharStatus = 'correct' | 'tone_error' | 'wrong';
-
-export interface GeminiCharResultItem {
-  char: string;
-  pinyin: string;
-  status: GeminiCharStatus;
-  tip: string;
-}
-
-export interface GeminiPronunciationGradePayload {
-  spokenText: string;
-  score: number;
-  charResults: GeminiCharResultItem[];
-  feedback: string;
-}
 
 function normalizeAudioMimeType(rawMime: unknown): string {
   if (typeof rawMime !== 'string' || !rawMime.trim()) {
@@ -49,13 +44,6 @@ function normalizeAudioMimeType(rawMime: unknown): string {
     return base;
   }
   return 'audio/mp4';
-}
-
-function normalizeCharStatus(raw: unknown): GeminiCharStatus {
-  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  if (value === 'correct') return 'correct';
-  if (value === 'tone_error' || value === 'near' || value === 'tone') return 'tone_error';
-  return 'wrong';
 }
 
 function getRotatedGeminiApiKeys(): string[] {
@@ -119,17 +107,17 @@ function isRetryableGeminiError(err: unknown): boolean {
   );
 }
 
-function buildFastModelConfig(
+function buildModelConfig(
   model: string,
   baseConfig: {
     systemInstruction: string;
     responseSchema: Record<string, unknown>;
   }
 ) {
-  if (model === 'gemini-2.5-flash-lite' || model === 'gemini-2.5-flash') {
+  if (model === 'gemini-2.5-flash' || model === 'gemini-2.5-flash-lite') {
     return {
       ...baseConfig,
-      temperature: 0.1,
+      temperature: 0.0,
       thinkingConfig: { thinkingBudget: 0 },
       responseMimeType: 'application/json',
     };
@@ -137,6 +125,7 @@ function buildFastModelConfig(
   if (model === 'gemini-3.1-flash-lite') {
     return {
       ...baseConfig,
+      temperature: 0.0,
       thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
       responseMimeType: 'application/json',
     };
@@ -173,6 +162,58 @@ async function generateWithAutoFallback(
   throw lastError ?? new Error('All Gemini models and keys failed.');
 }
 
+function toneDirectionFromToneNum(toneNum: number): 'ngang' | 'đi lên' | 'trầm xuống' | 'rơi mạnh' | 'không rõ' {
+  if (toneNum === 1) return 'ngang';
+  if (toneNum === 2) return 'đi lên';
+  if (toneNum === 3) return 'trầm xuống';
+  if (toneNum === 4) return 'rơi mạnh';
+  return 'không rõ';
+}
+
+function targetHasNasalCoda(targetPinyin: string): boolean {
+  return /(?:an|ang|en|eng|in|ing|ian|iang|uan|uang|un|ong|iong)[1-5]?/i.test(
+    targetPinyin
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+  );
+}
+
+function stripToneDigitsAndMarks(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[1-5]/g, '');
+}
+
+interface RawGeminiPhoneticResponse {
+  heard_raw_pinyin?: string;
+  heard_hanzi_note?: string;
+  final_nasal_check?: string;
+  overall_score?: number;
+  mode_feedback?: string;
+  syllables?: Array<{
+    char?: string;
+    target_pinyin?: string;
+    heard_pinyin?: string;
+    initial_status?: string;
+    final_status?: string;
+    tone_status?: string;
+    target_tone?: number;
+    heard_tone_direction?: string;
+    issue_summary?: string;
+  }>;
+  mouth_tongue_tip?: string;
+  confused_pair?: {
+    target_hanzi?: string;
+    target_pinyin?: string;
+    confused_hanzi?: string;
+    confused_pinyin?: string;
+    contrast_tip?: string;
+  } | null;
+}
+
 export async function POST(req: NextRequest) {
   const apiKeys = getRotatedGeminiApiKeys();
   if (apiKeys.length === 0) {
@@ -206,8 +247,11 @@ export async function POST(req: NextRequest) {
     typeof body.targetSentence === 'string' ? body.targetSentence.trim().slice(0, 400) : '';
   const rawTargetPinyin =
     typeof body.targetPinyin === 'string' ? body.targetPinyin.trim().slice(0, 600) : '';
+  // Chú ý: Trong chế độ chấm phát âm file thu (mode === 'grade'), TUYỆT ĐỐI KHÔNG đọc SpeechRecognition từ client
   const spokenInputText =
-    typeof body.spokenText === 'string' ? body.spokenText.trim().slice(0, 400) : '';
+    mode === 'grade_text' && typeof body.spokenText === 'string'
+      ? body.spokenText.trim().slice(0, 400)
+      : '';
 
   if (mode !== 'grade_text') {
     if (!cleanBase64 || cleanBase64.length < 16) {
@@ -233,7 +277,7 @@ export async function POST(req: NextRequest) {
   };
 
   try {
-    // Mode 1: Fast free-speak transcription to Simplified Chinese
+    // Mode 1: Free-speak transcription from real audio blob only
     if (mode === 'transcribe') {
       const response = await generateWithAutoFallback(apiKeys, (model) => ({
         model,
@@ -245,7 +289,7 @@ export async function POST(req: NextRequest) {
             },
           ],
         },
-        config: buildFastModelConfig(model, {
+        config: buildModelConfig(model, {
           systemInstruction: 'Chuyên gia chép lời tiếng Trung Phổ thông (zh-CN). Chỉ trả về JSON.',
           responseSchema: {
             type: Type.OBJECT,
@@ -264,7 +308,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Mode 2 (Audio or Fast Text): Pronunciation evaluation against targetSentence
+    // Mode 2: 2-Step Blind Listening Multimodal Pronunciation Evaluation
     if (!targetSentence) {
       return NextResponse.json(
         { error: 'Vui lòng chọn hoặc nhập câu mẫu cần chấm phát âm.' },
@@ -280,145 +324,383 @@ export async function POST(req: NextRequest) {
     }
 
     const expectedTokens = analyzeHanziSequence(targetSentence);
-    const resolvedTargetPinyin = rawTargetPinyin || getNumberedTonePinyin(targetSentence);
-    const expectedSummary = expectedTokens
-      .map((t) => `${t.char}(${t.pinyin}/${t.numberedPinyin})`)
-      .join(' ');
+    const isSingleWordMode = expectedTokens.length <= 1;
+    const analysisMode: 'word' | 'sentence' = isSingleWordMode ? 'word' : 'sentence';
+    const resolvedMarkedPinyin =
+      rawTargetPinyin || getToneMarkedPinyin(targetSentence) || targetSentence;
+    const resolvedNumberedPinyin =
+      getNumberedTonePinyin(targetSentence) || resolvedMarkedPinyin;
 
-    const gradeSchema = {
+    const expectedSummary =
+      expectedTokens.length > 0
+        ? expectedTokens
+            .map(
+              (t) =>
+                `${t.char}(pinyin=${t.pinyin}, tone=${t.tone === 0 ? 5 : t.tone}, initial=${
+                  t.initial || 'mở'
+                }, final=${t.final})`
+            )
+            .join(' | ')
+        : `${targetSentence}(pinyin=${resolvedMarkedPinyin})`;
+
+    const phoneticSchema = {
       type: Type.OBJECT,
       properties: {
-        spokenText: { type: Type.STRING },
-        score: { type: Type.INTEGER },
-        charResults: {
+        heard_raw_pinyin: { type: Type.STRING },
+        heard_hanzi_note: { type: Type.STRING },
+        final_nasal_check: {
+          type: Type.STRING,
+          enum: [
+            'đạt',
+            'thiếu -n',
+            'nhầm -n thành -ng',
+            'nhầm -ng thành -n',
+            'không áp dụng',
+          ],
+        },
+        overall_score: { type: Type.INTEGER },
+        mode_feedback: { type: Type.STRING },
+        syllables: {
           type: Type.ARRAY,
           items: {
             type: Type.OBJECT,
             properties: {
               char: { type: Type.STRING },
-              pinyin: { type: Type.STRING },
-              status: { type: Type.STRING },
-              tip: { type: Type.STRING },
+              target_pinyin: { type: Type.STRING },
+              heard_pinyin: { type: Type.STRING },
+              initial_status: { type: Type.STRING, enum: ['ok', 'warn'] },
+              final_status: { type: Type.STRING, enum: ['ok', 'warn'] },
+              tone_status: { type: Type.STRING, enum: ['ok', 'warn'] },
+              target_tone: { type: Type.INTEGER },
+              heard_tone_direction: {
+                type: Type.STRING,
+                enum: ['ngang', 'đi lên', 'trầm xuống', 'rơi mạnh', 'không rõ'],
+              },
+              issue_summary: { type: Type.STRING },
             },
-            required: ['char', 'pinyin', 'status', 'tip'],
+            required: [
+              'char',
+              'target_pinyin',
+              'heard_pinyin',
+              'initial_status',
+              'final_status',
+              'tone_status',
+              'target_tone',
+              'heard_tone_direction',
+              'issue_summary',
+            ],
           },
         },
-        feedback: { type: Type.STRING },
+        mouth_tongue_tip: { type: Type.STRING },
+        confused_pair: {
+          type: Type.OBJECT,
+          nullable: true,
+          properties: {
+            target_hanzi: { type: Type.STRING },
+            target_pinyin: { type: Type.STRING },
+            confused_hanzi: { type: Type.STRING },
+            confused_pinyin: { type: Type.STRING },
+            contrast_tip: { type: Type.STRING },
+          },
+          required: [
+            'target_hanzi',
+            'target_pinyin',
+            'confused_hanzi',
+            'confused_pinyin',
+            'contrast_tip',
+          ],
+        },
       },
-      required: ['spokenText', 'score', 'charResults', 'feedback'],
+      required: [
+        'heard_raw_pinyin',
+        'heard_hanzi_note',
+        'final_nasal_check',
+        'overall_score',
+        'mode_feedback',
+        'syllables',
+        'mouth_tongue_tip',
+        'confused_pair',
+      ],
     };
+
+    const systemInstruction = [
+      'Bạn là chuyên gia ngữ âm học tiếng Trung Phổ thông Bắc Kinh (Putonghua) với cơ chế CHẤM NGHE MÙ 2 BƯỚC.',
+      'QUY TẮC TỐI THƯỢNG:',
+      '- BƯỚC 1 (Nghe mù thuần acoustic): Nghe trực tiếp sóng âm trong audio, tuyệt đối KHÔNG đoán theo từ mục tiêu hay từ tần suất cao hơn (ví dụ không tự biến "nǐ" thành "nín" hay ngược lại). Nghe được âm đầu gì (b/p, d/t, g/k, j/q, zh/z, ch/c, sh/s), vần & đuôi mũi gì (-n, -ng hay vần mở), thanh điệu thực tế đi hướng nào (ngang / đi lên / trầm xuống / rơi mạnh) thì ghi trung thực tuyệt đối vào "heard_raw_pinyin" và từng syllable.heard_pinyin.',
+      '- Đặc biệt soi kỹ âm mũi cuối -n vs -ng và các cặp dễ nhầm: 您(nín) vs 你(nǐ), 买(mǎi) vs 卖(mài), 四(sì) vs 十(shí), 吃(chī) vs 次(cì), b/p, d/t, g/k, j/q, zh/z, ch/c, sh/s, -n/-ng.',
+      '- Nếu mục tiêu là 您 (nín) mà audio hụt đuôi mũi -n hoặc thanh không đi lên (nghe giống nǐ hoặc ní), BẮT BUỘC ghi heard_raw_pinyin="nǐ" (hoặc "ní"), final_nasal_check="thiếu -n", hạ điểm rõ (<= 65), và điền confused_pair chỉ rõ 您(nín) vs 你(nǐ).',
+      '- BƯỚC 2 (Đối chiếu theo chế độ):',
+      isSingleWordMode
+        ? '  * CHẾ ĐỘ TỪ LẺ: Soi nghiêm ngặt thanh mẫu (bật hơi/uốn lưỡi), vận mẫu/đuôi mũi -n/-ng và đường đi thanh điệu gốc (không du di biến điệu).'
+        : '  * CHẾ ĐỘ CẢ CÂU: Chấp nhận biến điệu chuẩn Bắc Kinh (你好 -> ní hǎo, 一个 -> yí gè, 不是 -> bú shì, nửa thanh 3) và nhận xét thêm nhịp ngắt câu trong mode_feedback.',
+      '- Chỉ trả về JSON hợp lệ đúng schema, không markdown.',
+    ].join('\n');
+
+    const promptText =
+      mode === 'grade_text'
+        ? [
+            `Mục tiêu cần đối chiếu: "${targetSentence}" (Pinyin: ${resolvedMarkedPinyin} | ${resolvedNumberedPinyin}).`,
+            `Chi tiết: ${expectedSummary}.`,
+            `Văn bản học viên nhập: "${spokenInputText}".`,
+            `Chế độ: ${isSingleWordMode ? 'Từ lẻ' : 'Cả câu'}. Thực hiện đối chiếu và trả JSON chuẩn.`,
+          ].join('\n')
+        : [
+            'HÃY NGHE FILE ÂM THANH ĐÍNH KÈM THEO ĐÚNG 2 BƯỚC:',
+            'Bước 1: Nghe mù thuần âm học (không nhìn trước đáp án để đoán), chép trung thực âm bạn thực sự nghe vào "heard_raw_pinyin" (ví dụ: nếu thiếu âm mũi -n ở nín thì ghi "ní" hoặc "nǐ"). Nếu im lặng hoặc không có tiếng người nói tiếng Trung, trả heard_raw_pinyin="" và overall_score=0.',
+            `Bước 2: Đối chiếu bản nghe thực tế với MỤC TIÊU "${targetSentence}" (${resolvedMarkedPinyin} | thanh số: ${resolvedNumberedPinyin}).`,
+            `Chi tiết âm tiết mục tiêu: ${expectedSummary}.`,
+            `Ngữ cảnh chấm: ${
+              isSingleWordMode
+                ? 'TỪ LẺ — soi kỹ thanh mẫu bật hơi/uốn lưỡi, đuôi mũi -n/-ng và đường đi thanh điệu gốc.'
+                : 'CẢ CÂU — chấp nhận biến điệu chuẩn Bắc Kinh (你好->ní hǎo, 一个->yí gè, 不是->bú shì, nửa thanh 3) và nhận xét nhịp ngắt câu.'
+            }`,
+            'Ghi target_tone bằng số 1, 2, 3, 4 hoặc 5 (5 = khinh thanh/thanh nhẹ).',
+            'Nếu không có lỗi nhầm cặp gần âm, đặt confused_pair = null.',
+          ].join('\n');
 
     const response = await generateWithAutoFallback(apiKeys, (model) => ({
       model,
       contents:
         mode === 'grade_text'
-          ? [
-              `Câu mẫu: "${targetSentence}" (Pinyin thanh số chuẩn: ${resolvedTargetPinyin}; chi tiết: ${expectedSummary}).`,
-              `Người học đọc thành: "${spokenInputText}".`,
-              'Chấm điểm phát âm từng chữ trong charResults (status: "correct"|"tone_error"|"wrong", tip <= 12 từ tiếng Việt) và feedback tối đa 2 câu tiếng Việt: nêu rõ âm tiết bị lệch và 1 mẹo đặt lưỡi/môi cụ thể.',
-            ].join('\n')
+          ? promptText
           : {
-              parts: [
-                audioPart,
-                {
-                  text: [
-                    `Nghe giọng đọc mẫu cần đối chiếu: "${targetSentence}".`,
-                    `Pinyin chuẩn Bắc Kinh (thanh số 1-4 & khinh thanh 0): ${resolvedTargetPinyin}.`,
-                    `Chi tiết từng chữ: ${expectedSummary}.`,
-                    'Hãy đánh giá nghiêm ngặt theo 3 tiêu chí ngữ âm Bắc Kinh:',
-                    '(1) Cao độ 4 thanh điệu + khinh thanh (so sánh trực tiếp với thanh số 1/2/3/4/0 và biến điệu thanh 3, 一, 不).',
-                    '(2) Độ bật hơi (b/p, d/t, g/k, j/q, zh/ch, z/c) và âm uốn lưỡi (zh, ch, sh, r).',
-                    '(3) Vận mẫu mũi trước/sau (-n vs -ng) và âm tròn môi (ü).',
-                    'Trả charResults cho từng chữ (status: "correct" = Chuẩn, "tone_error" = Cần chỉnh thanh điệu/khẩu hình nhẹ, "wrong" = Sai âm tiết/bỏ sót; tip <= 14 từ tiếng Việt).',
-                    'Trong feedback (tối đa 2 câu tiếng Việt): chỉ rõ âm tiết nào lệch thanh/âm gì và đưa 1 mẹo đặt lưỡi hoặc tròn môi/bật hơi cụ thể bằng tiếng Việt để sửa ngay.',
-                    'Nếu đoạn ghi âm im lặng hoặc không có tiếng Trung rõ ràng: trả spokenText="", score=0.',
-                  ].join('\n'),
-                },
-              ],
+              parts: [audioPart, { text: promptText }],
             },
-      config: buildFastModelConfig(model, {
-        systemInstruction:
-          'Giám khảo ngữ âm tiếng Trung chuẩn Bắc Kinh (Putonghua). Phân tích cực kỳ chính xác thanh điệu, bật hơi, uốn lưỡi, vận mẫu mũi; chỉ trả JSON hợp lệ.',
-        responseSchema: gradeSchema,
+      config: buildModelConfig(model, {
+        systemInstruction,
+        responseSchema: phoneticSchema,
       }),
     }));
 
     const rawJsonText = (response.text ?? '{}').trim();
-    const parsed = JSON.parse(rawJsonText) as Partial<GeminiPronunciationGradePayload>;
+    const parsed = JSON.parse(rawJsonText) as RawGeminiPhoneticResponse;
 
-    const spokenText = typeof parsed.spokenText === 'string' ? parsed.spokenText.trim() : '';
-    const rawScore = Number(parsed.score);
-    const boundedScore = Number.isFinite(rawScore)
-      ? Math.max(0, Math.min(100, Math.round(rawScore)))
-      : 0;
+    const heardRawPinyin =
+      typeof parsed.heard_raw_pinyin === 'string' ? parsed.heard_raw_pinyin.trim() : '';
 
-    if (!spokenText) {
+    if (!heardRawPinyin) {
       return NextResponse.json({
+        heard_raw_pinyin: '',
+        heard_hanzi_note: 'Chưa nhận diện thấy tiếng nói tiếng Trung rõ ràng trong đoạn thu âm.',
+        final_nasal_check: 'không áp dụng',
+        overall_score: 0,
+        mode_feedback: 'Hãy giữ nút thu âm, đọc to và rõ vào micro rồi thử lại nhé.',
+        syllables: [],
+        mouth_tongue_tip: 'Đặt micro cách miệng 10–15 cm và phát âm dứt khoát hết âm cuối.',
+        confused_pair: null,
+        analysis_mode: analysisMode,
         spokenText: '',
         score: 0,
         charResults: [],
-        feedback:
-          typeof parsed.feedback === 'string' && parsed.feedback.trim()
-            ? parsed.feedback.trim()
-            : 'Chưa nghe thấy giọng đọc tiếng Trung trong đoạn ghi âm. Bạn hãy nói to, rõ hơn vào micro nhé.',
-      } satisfies GeminiPronunciationGradePayload);
+        feedback: 'Chưa nghe thấy giọng đọc tiếng Trung rõ ràng trong đoạn ghi âm.',
+      } satisfies PhoneticAnalysisResult);
     }
 
-    const aiChars = Array.isArray(parsed.charResults) ? parsed.charResults : [];
+    let finalNasalCheck: FinalNasalCheck = normalizeFinalNasalCheck(parsed.final_nasal_check);
+    const hasNasalInTarget = targetHasNasalCoda(resolvedNumberedPinyin);
+    if (!hasNasalInTarget) {
+      finalNasalCheck = 'không áp dụng';
+    }
 
-    // Align returned charResults strictly against targetSentence Hanzi tokens so UI always stays consistent
-    const normalizedCharResults: GeminiCharResultItem[] =
+    const aiSyllables = Array.isArray(parsed.syllables) ? parsed.syllables : [];
+
+    const normalizedSyllables: SyllablePhoneticAnalysis[] =
       expectedTokens.length > 0
         ? expectedTokens.map((tok, idx) => {
             const matched =
-              aiChars[idx] && aiChars[idx]?.char === tok.char
-                ? aiChars[idx]
-                : aiChars.find((item) => item?.char === tok.char) ?? aiChars[idx];
+              aiSyllables[idx] && aiSyllables[idx]?.char === tok.char
+                ? aiSyllables[idx]
+                : aiSyllables.find((s) => s?.char === tok.char) ?? aiSyllables[idx];
 
-            const status = normalizeCharStatus(matched?.status);
-            const fallbackTip =
-              status === 'correct'
-                ? `Phát âm chuẩn xác thanh ${tok.tone === 0 ? 'nhẹ' : tok.tone} (${tok.pinyin}).`
-                : status === 'tone_error'
-                ? `Âm tiết gần đúng nhưng cần giữ chắc thanh ${
-                    tok.tone === 0 ? 'nhẹ' : tok.tone
-                  } cho chữ "${tok.char}" (${tok.pinyin}).`
-                : `Chú ý phát âm rõ âm đầu "${tok.initial || 'mở'}" và vần "${
-                    tok.final || tok.pinyin
-                  }" của chữ "${tok.char}" (${tok.pinyin}).`;
+            const targetTone = normalizeToneNumber(
+              matched?.target_tone ?? (tok.tone === 0 ? 5 : tok.tone)
+            );
+            const initialStatus = normalizeComponentStatus(matched?.initial_status);
+            let finalStatus = normalizeComponentStatus(matched?.final_status);
+            let toneStatus = normalizeComponentStatus(matched?.tone_status);
+            const heardPinyin =
+              typeof matched?.heard_pinyin === 'string' && matched.heard_pinyin.trim()
+                ? matched.heard_pinyin.trim()
+                : expectedTokens.length === 1
+                ? heardRawPinyin
+                : tok.pinyin;
+
+            // Bảo vệ logic: nếu AI ghi nhận lỗi đuôi mũi hoặc riêng chữ 您 bị nghe thành ni/nǐ/ní -> ép final_status='warn'
+            const heardBase = stripToneDigitsAndMarks(heardPinyin);
+            const targetBase = stripToneDigitsAndMarks(tok.pinyin);
+            if (targetBase.endsWith('n') && !heardBase.endsWith('n') && !heardBase.endsWith('ng')) {
+              finalStatus = 'warn';
+              if (finalNasalCheck === 'đạt' || finalNasalCheck === 'không áp dụng') {
+                finalNasalCheck = 'thiếu -n';
+              }
+            }
+            if (
+              targetBase.endsWith('ng') &&
+              heardBase.endsWith('n') &&
+              !heardBase.endsWith('ng')
+            ) {
+              finalStatus = 'warn';
+              if (finalNasalCheck === 'đạt' || finalNasalCheck === 'không áp dụng') {
+                finalNasalCheck = 'nhầm -ng thành -n';
+              }
+            }
+
+            if (tok.char === '您' && (heardPinyin === 'nǐ' || heardPinyin === 'ni' || heardPinyin === 'ní')) {
+              toneStatus = heardPinyin === 'ní' ? toneStatus : 'warn';
+            }
+
+            const issueSummary =
+              typeof matched?.issue_summary === 'string' && matched.issue_summary.trim()
+                ? matched.issue_summary.trim()
+                : initialStatus === 'ok' && finalStatus === 'ok' && toneStatus === 'ok'
+                ? `Âm tiết "${tok.char}" (${tok.pinyin}) phát âm rõ và giữ đúng thanh ${targetTone === 5 ? 'nhẹ' : targetTone}.`
+                : `Cần chỉnh ${toneStatus === 'warn' ? 'cao độ thanh điệu' : ''}${
+                    toneStatus === 'warn' && finalStatus === 'warn' ? ' và ' : ''
+                  }${finalStatus === 'warn' ? 'vần / âm cuối' : ''} ở chữ "${tok.char}" (${tok.pinyin}).`;
 
             return {
               char: tok.char,
-              pinyin:
-                typeof matched?.pinyin === 'string' && matched.pinyin.trim()
-                  ? matched.pinyin.trim()
+              target_pinyin:
+                typeof matched?.target_pinyin === 'string' && matched.target_pinyin.trim()
+                  ? matched.target_pinyin.trim()
                   : tok.pinyin || getToneMarkedPinyin(tok.char),
-              status,
-              tip:
-                typeof matched?.tip === 'string' && matched.tip.trim()
-                  ? matched.tip.trim()
-                  : fallbackTip,
+              heard_pinyin: heardPinyin,
+              initial_status: initialStatus,
+              final_status: finalStatus,
+              tone_status: toneStatus,
+              target_tone: targetTone,
+              heard_tone_direction: matched?.heard_tone_direction
+                ? normalizeHeardToneDirection(matched.heard_tone_direction)
+                : toneDirectionFromToneNum(targetTone),
+              issue_summary: issueSummary,
             };
           })
-        : aiChars.map((item) => ({
-            char: typeof item?.char === 'string' ? item.char : '',
-            pinyin: typeof item?.pinyin === 'string' ? item.pinyin : '',
-            status: normalizeCharStatus(item?.status),
-            tip: typeof item?.tip === 'string' ? item.tip : '',
-          }));
+        : [
+            {
+              char: targetSentence,
+              target_pinyin: resolvedMarkedPinyin,
+              heard_pinyin: heardRawPinyin,
+              initial_status: normalizeComponentStatus(aiSyllables[0]?.initial_status),
+              final_status: normalizeComponentStatus(aiSyllables[0]?.final_status),
+              tone_status: normalizeComponentStatus(aiSyllables[0]?.tone_status),
+              target_tone: normalizeToneNumber(aiSyllables[0]?.target_tone ?? 1),
+              heard_tone_direction: normalizeHeardToneDirection(
+                aiSyllables[0]?.heard_tone_direction
+              ),
+              issue_summary:
+                aiSyllables[0]?.issue_summary?.trim() ||
+                `Đã đối chiếu âm "${targetSentence}" với âm máy nghe được "${heardRawPinyin}".`,
+            },
+          ];
 
-    const feedback =
-      typeof parsed.feedback === 'string' && parsed.feedback.trim()
-        ? parsed.feedback.trim()
-        : boundedScore >= 85
-        ? 'Rất tốt! Giọng đọc rõ ràng và giữ thanh điệu khá chuẩn xác.'
-        : 'Bạn đã hoàn thành lượt đọc, hãy chú ý nghe lại các chữ được đánh dấu màu vàng hổ phách để chỉnh thanh điệu chuẩn hơn nhé.';
+    let rawScore = Number(parsed.overall_score);
+    let boundedScore = Number.isFinite(rawScore)
+      ? Math.max(0, Math.min(100, Math.round(rawScore)))
+      : 0;
 
-    const payload: GeminiPronunciationGradePayload = {
-      spokenText,
+    // Đảm bảo trừ điểm rõ ràng khi thiếu/nhầm âm mũi -n/-ng hoặc có lỗi thanh/âm tiết ở từ đơn
+    if (
+      finalNasalCheck === 'thiếu -n' ||
+      finalNasalCheck === 'nhầm -n thành -ng' ||
+      finalNasalCheck === 'nhầm -ng thành -n'
+    ) {
+      boundedScore = Math.min(boundedScore, 68);
+    }
+
+    // Chuẩn hóa confused_pair (chỉ giữ khi thực sự có cặp gần âm)
+    let confusedPair: ConfusedPairDetail | null = null;
+    if (
+      parsed.confused_pair &&
+      typeof parsed.confused_pair === 'object' &&
+      typeof parsed.confused_pair.target_hanzi === 'string' &&
+      typeof parsed.confused_pair.confused_hanzi === 'string' &&
+      parsed.confused_pair.target_hanzi.trim() &&
+      parsed.confused_pair.confused_hanzi.trim() &&
+      (parsed.confused_pair.target_hanzi.trim() !== parsed.confused_pair.confused_hanzi.trim() ||
+        parsed.confused_pair.target_pinyin?.trim() !== parsed.confused_pair.confused_pinyin?.trim())
+    ) {
+      confusedPair = {
+        target_hanzi: parsed.confused_pair.target_hanzi.trim(),
+        target_pinyin: parsed.confused_pair.target_pinyin?.trim() || resolvedMarkedPinyin,
+        confused_hanzi: parsed.confused_pair.confused_hanzi.trim(),
+        confused_pinyin: parsed.confused_pair.confused_pinyin?.trim() || heardRawPinyin,
+        contrast_tip:
+          parsed.confused_pair.contrast_tip?.trim() ||
+          'Nghe chậm 0.75x hai âm cạnh nhau để phân biệt khẩu hình và thanh điệu.',
+      };
+    }
+
+    // Bảo vệ cặp kinh điển 您 (nín) vs 你 (nǐ) nếu AI phát hiện thiếu -n hoặc nghe thành ni/nǐ mà quên điền confused_pair
+    if (
+      !confusedPair &&
+      targetSentence.includes('您') &&
+      (finalNasalCheck === 'thiếu -n' ||
+        ['ni', 'nǐ', 'ní'].includes(heardRawPinyin.toLowerCase()))
+    ) {
+      confusedPair = {
+        target_hanzi: '您',
+        target_pinyin: 'nín',
+        confused_hanzi: '你',
+        confused_pinyin: 'nǐ',
+        contrast_tip:
+          '您 (nín) kéo giọng đi lên rõ (thanh 2) và chạm đầu lưỡi lên nướu trên ở cuối âm -n; khác với 你 (nǐ) trầm xuống không có đuôi mũi.',
+      };
+    }
+
+    const heardHanziNote =
+      typeof parsed.heard_hanzi_note === 'string' && parsed.heard_hanzi_note.trim()
+        ? parsed.heard_hanzi_note.trim()
+        : confusedPair
+        ? `Nghe gần giống ${confusedPair.confused_hanzi} (${confusedPair.confused_pinyin})`
+        : `Âm nghe được: ${heardRawPinyin}`;
+
+    const modeFeedback =
+      typeof parsed.mode_feedback === 'string' && parsed.mode_feedback.trim()
+        ? parsed.mode_feedback.trim()
+        : isSingleWordMode
+        ? 'Chế độ Từ lẻ: đã đối chiếu thanh mẫu, vần/đuôi mũi và thanh điệu gốc.'
+        : 'Chế độ Cả câu: đã đối chiếu biến điệu chuẩn Bắc Kinh và nhịp ngắt câu.';
+
+    const mouthTongueTip =
+      typeof parsed.mouth_tongue_tip === 'string' && parsed.mouth_tongue_tip.trim()
+        ? parsed.mouth_tongue_tip.trim()
+        : 'Giữ hơi ổn định và phát âm trọn vẹn âm cuối trước khi ngừng hơi.';
+
+    // Dựng trường tương thích ngược cho AiSpeakingStudio / lịch sử học tập
+    const legacyCharResults: GeminiLegacyCharItem[] = normalizedSyllables.map((s) => {
+      const hasInitialOrFinalWarn = s.initial_status === 'warn' || s.final_status === 'warn';
+      const hasToneWarn = s.tone_status === 'warn';
+      const status: GeminiLegacyCharItem['status'] =
+        !hasInitialOrFinalWarn && !hasToneWarn
+          ? 'correct'
+          : hasInitialOrFinalWarn && !hasToneWarn
+          ? 'wrong'
+          : hasInitialOrFinalWarn
+          ? 'wrong'
+          : 'tone_error';
+
+      return {
+        char: s.char,
+        pinyin: s.target_pinyin,
+        status,
+        tip: s.issue_summary,
+      };
+    });
+
+    const payload: PhoneticAnalysisResult = {
+      heard_raw_pinyin: heardRawPinyin,
+      heard_hanzi_note: heardHanziNote,
+      final_nasal_check: finalNasalCheck,
+      overall_score: boundedScore,
+      mode_feedback: modeFeedback,
+      syllables: normalizedSyllables,
+      mouth_tongue_tip: mouthTongueTip,
+      confused_pair: confusedPair,
+      analysis_mode: analysisMode,
+      spokenText: `${heardRawPinyin}${heardHanziNote ? ` (${heardHanziNote})` : ''}`,
       score: boundedScore,
-      charResults: normalizedCharResults,
-      feedback,
+      charResults: legacyCharResults,
+      feedback: mouthTongueTip,
     };
 
     return NextResponse.json(payload);

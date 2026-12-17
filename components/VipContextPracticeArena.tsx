@@ -33,6 +33,11 @@ import {
   type VipContextScenarioRecord,
   type VipScenarioExercise,
 } from '@/lib/vipContexts';
+import {
+  RECORD_TAIL_BUFFER_MS,
+  SHORT_OR_SILENT_AUDIO_WARNING,
+  evaluateAudioCaptureQuality,
+} from '@/lib/phoneticAnalysisTypes';
 
 interface VipContextPracticeArenaProps {
   analytics: UserLearningAnalyticsRecord;
@@ -186,11 +191,48 @@ export function VipContextPracticeArena({
   const [roleplaySubmitting, setRoleplaySubmitting] = useState(false);
   const [roleplayError, setRoleplayError] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const [isTailFinalizing, setIsTailFinalizing] = useState(false);
   const [textReplyInput, setTextReplyInput] = useState('');
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const tailTimerRef = useRef<number | null>(null);
+  const recordStartMsRef = useRef<number>(0);
+  const activeDurationMsRef = useRef<number>(0);
+  const analyserCtxRef = useRef<AudioContext | null>(null);
+  const analyserRafRef = useRef<number | null>(null);
+  const hasAnalyserRef = useRef<boolean>(false);
+  const maxPeakRef = useRef<number>(0);
+  const sumRmsRef = useRef<number>(0);
+  const framesRef = useRef<number>(0);
+  const voicedRef = useRef<number>(0);
+
+  const cleanupRoleplayAudioMonitors = useCallback(() => {
+    if (tailTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(tailTimerRef.current);
+      tailTimerRef.current = null;
+    }
+    if (analyserRafRef.current !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(analyserRafRef.current);
+      analyserRafRef.current = null;
+    }
+    if (analyserCtxRef.current && analyserCtxRef.current.state !== 'closed') {
+      void analyserCtxRef.current.close().catch(() => {});
+    }
+    analyserCtxRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cleanupRoleplayAudioMonitors();
+      if (mediaStreamRef.current) {
+        for (const track of mediaStreamRef.current.getTracks()) {
+          track.stop();
+        }
+      }
+    };
+  }, [cleanupRoleplayAudioMonitors]);
 
   // Ensure activeContextKey stays synced with user's configured contextTabs
   useEffect(() => {
@@ -547,11 +589,33 @@ export function VipContextPracticeArena({
   );
 
   const handleToggleRecording = async () => {
+    if (isTailFinalizing || roleplaySubmitting) return;
+
     if (isRecording) {
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-        mediaRecorderRef.current.stop();
-      }
+      activeDurationMsRef.current = Math.max(0, Date.now() - recordStartMsRef.current);
       setIsRecording(false);
+      setIsTailFinalizing(true);
+
+      const stopNow = () => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          try {
+            mediaRecorderRef.current.stop();
+          } catch {
+            setIsTailFinalizing(false);
+          }
+        } else {
+          setIsTailFinalizing(false);
+        }
+      };
+
+      if (typeof window !== 'undefined') {
+        tailTimerRef.current = window.setTimeout(() => {
+          tailTimerRef.current = null;
+          stopNow();
+        }, RECORD_TAIL_BUFFER_MS);
+      } else {
+        stopNow();
+      }
       return;
     }
 
@@ -565,9 +629,78 @@ export function VipContextPracticeArena({
       return;
     }
 
+    cleanupRoleplayAudioMonitors();
+    hasAnalyserRef.current = false;
+    maxPeakRef.current = 0;
+    sumRmsRef.current = 0;
+    framesRef.current = 0;
+    voicedRef.current = 0;
+    activeDurationMsRef.current = 0;
+
+    let preAudioCtx: AudioContext | null = null;
+    if (typeof window !== 'undefined') {
+      const AudioCtxClass =
+        window.AudioContext ||
+        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtxClass) {
+        try {
+          preAudioCtx = new AudioCtxClass();
+        } catch {
+          preAudioCtx = null;
+        }
+      }
+    }
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       mediaStreamRef.current = stream;
+
+      if (preAudioCtx) {
+        if (preAudioCtx.state === 'suspended') {
+          await preAudioCtx.resume().catch(() => {});
+        }
+        const source = preAudioCtx.createMediaStreamSource(stream);
+        const analyser = preAudioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.7;
+        source.connect(analyser);
+        analyserCtxRef.current = preAudioCtx;
+        hasAnalyserRef.current = true;
+
+        const dataArray = new Uint8Array(analyser.fftSize);
+        let lastFrameMs = 0;
+        const pump = (now: number) => {
+          if (!analyserCtxRef.current || analyserCtxRef.current.state === 'closed') return;
+          if (now - lastFrameMs >= 50) {
+            lastFrameMs = now;
+            analyser.getByteTimeDomainData(dataArray);
+            let sumSq = 0;
+            let peakFrame = 0;
+            for (let i = 0; i < dataArray.length; i += 1) {
+              const norm = (dataArray[i] - 128) / 128;
+              const abs = Math.abs(norm);
+              if (abs > peakFrame) peakFrame = abs;
+              sumSq += norm * norm;
+            }
+            const rms = Math.sqrt(sumSq / dataArray.length);
+            if (peakFrame > maxPeakRef.current) maxPeakRef.current = peakFrame;
+            sumRmsRef.current += rms;
+            framesRef.current += 1;
+            if (rms > 0.015 || peakFrame > 0.03) voicedRef.current += 1;
+          }
+          analyserRafRef.current = window.requestAnimationFrame(pump);
+        };
+        if (typeof window !== 'undefined') {
+          analyserRafRef.current = window.requestAnimationFrame(pump);
+        }
+      }
+
       const mimeType = pickSupportedRecorderMime();
       const recorder = mimeType
         ? new MediaRecorder(stream, { mimeType })
@@ -581,16 +714,36 @@ export function VipContextPracticeArena({
       };
 
       recorder.onstop = () => {
+        cleanupRoleplayAudioMonitors();
         for (const track of stream.getTracks()) {
           track.stop();
         }
         mediaStreamRef.current = null;
+        mediaRecorderRef.current = null;
+        setIsTailFinalizing(false);
+
         const finalMime = recorder.mimeType || mimeType || 'audio/mp4';
         const blob = new Blob(audioChunksRef.current, { type: finalMime });
-        if (blob.size < 250) {
-          setRoleplayError('Đoạn ghi âm quá ngắn, vui lòng giữ nút nói ít nhất 1 giây.');
+        const avgRms = framesRef.current > 0 ? sumRmsRef.current / framesRef.current : 0;
+        const durationMs =
+          activeDurationMsRef.current > 0
+            ? activeDurationMsRef.current
+            : Date.now() - recordStartMsRef.current;
+
+        const quality = evaluateAudioCaptureQuality({
+          activeDurationMs: durationMs,
+          maxPeak: maxPeakRef.current,
+          avgRms,
+          voicedFrames: voicedRef.current,
+          hasAnalyser: hasAnalyserRef.current,
+          blobSizeBytes: blob.size,
+        });
+
+        if (!quality.ok) {
+          setRoleplayError(quality.reason || SHORT_OR_SILENT_AUDIO_WARNING);
           return;
         }
+
         void (async () => {
           try {
             const base64 = await blobToBase64Data(blob);
@@ -602,9 +755,16 @@ export function VipContextPracticeArena({
       };
 
       mediaRecorderRef.current = recorder;
-      recorder.start();
+      recordStartMsRef.current = Date.now();
+      recorder.start(200);
       setIsRecording(true);
     } catch {
+      cleanupRoleplayAudioMonitors();
+      if (preAudioCtx && preAudioCtx.state !== 'closed') {
+        void preAudioCtx.close().catch(() => {});
+      }
+      setIsRecording(false);
+      setIsTailFinalizing(false);
       setRoleplayError(
         'Không thể truy cập Micro. Hãy cấp quyền Micro trên trình duyệt hoặc nhập câu tiếng Trung ở ô bên dưới.'
       );
@@ -1468,15 +1628,20 @@ export function VipContextPracticeArena({
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      disabled={roleplaySubmitting}
+                      disabled={roleplaySubmitting || isTailFinalizing}
                       onClick={() => void handleToggleRecording()}
                       className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-5 py-2.5 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60 sm:text-sm ${
-                        isRecording
+                        isRecording || isTailFinalizing
                           ? 'border-[#B45309] bg-[#B45309] text-white'
                           : 'border-[#D4AF37] bg-[#0F294A] text-white hover:bg-[#0A1D36]'
                       }`}
                     >
-                      {isRecording ? (
+                      {isTailFinalizing ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin text-white" />
+                          <span>Đang thu trọn âm cuối...</span>
+                        </>
+                      ) : isRecording ? (
                         <>
                           <Square className="h-4 w-4 fill-current" />
                           <span>Đang thu âm... Bấm để gửi câu nói</span>
@@ -1503,7 +1668,7 @@ export function VipContextPracticeArena({
                     onSubmit={(e) => {
                       e.preventDefault();
                       const cleaned = textReplyInput.trim();
-                      if (!cleaned || roleplaySubmitting || isRecording) return;
+                      if (!cleaned || roleplaySubmitting || isRecording || isTailFinalizing) return;
                       void submitRoleplayTurn({ spokenText: cleaned });
                     }}
                     className="flex flex-col gap-2 sm:flex-row"
@@ -1512,13 +1677,13 @@ export function VipContextPracticeArena({
                       type="text"
                       value={textReplyInput}
                       onChange={(e) => setTextReplyInput(e.target.value)}
-                      disabled={roleplaySubmitting || isRecording}
+                      disabled={roleplaySubmitting || isRecording || isTailFinalizing}
                       placeholder="Nhập câu đáp tiếng Trung của bạn (VD: 好的，我马上处理)..."
                       className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm text-[var(--text-ink)] outline-none focus:border-[#D4AF37]"
                     />
                     <button
                       type="submit"
-                      disabled={!textReplyInput.trim() || roleplaySubmitting || isRecording}
+                      disabled={!textReplyInput.trim() || roleplaySubmitting || isRecording || isTailFinalizing}
                       className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#0F294A] hover:bg-[#E5C158] disabled:opacity-50 cursor-pointer"
                     >
                       <Send className="h-3.5 w-3.5" />

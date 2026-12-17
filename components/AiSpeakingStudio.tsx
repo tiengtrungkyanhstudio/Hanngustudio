@@ -18,11 +18,17 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { PhoneticAnalysisCard } from '@/components/PhoneticAnalysisCard';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { PracticalDialoguesSection } from '@/components/PracticalDialoguesSection';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import type { GrammarAnalysisResult } from '@/lib/chineseGrammarRules';
+import {
+  RECORD_TAIL_BUFFER_MS,
+  evaluateAudioCaptureQuality,
+  type PhoneticAnalysisResult,
+} from '@/lib/phoneticAnalysisTypes';
 import {
   analyzeHanziSequence,
   getNumberedTonePinyin,
@@ -49,13 +55,13 @@ interface GeminiApiCharResult {
   tip: string;
 }
 
-interface GeminiGradeApiResponse {
-  spokenText: string;
-  score: number;
-  charResults: GeminiApiCharResult[];
-  feedback: string;
+type GeminiGradeApiResponse = Partial<PhoneticAnalysisResult> & {
+  spokenText?: string;
+  score?: number;
+  charResults?: GeminiApiCharResult[];
+  feedback?: string;
   error?: string;
-}
+};
 
 interface GeminiTranscribeApiResponse {
   spokenText: string;
@@ -71,7 +77,7 @@ const PREFERRED_AUDIO_MIME_TYPES = [
 ] as const;
 
 const MAX_RECORDING_SECONDS = 60;
-const API_TIMEOUT_MS = 12000;
+const API_TIMEOUT_MS = 18000;
 const SPEECH_AUDIO_BITRATE = 32000;
 const COOLDOWN_SECONDS = 2;
 
@@ -281,7 +287,7 @@ function buildReportFromGemini(
   payload: GeminiGradeApiResponse
 ): PronunciationGradeReport {
   const expectedTokens = analyzeHanziSequence(targetSentence);
-  const recognizedTokens = analyzeHanziSequence(payload.spokenText || '');
+  const recognizedTokens = analyzeHanziSequence(payload.spokenText || payload.heard_raw_pinyin || '');
   const aiChars = Array.isArray(payload.charResults) ? payload.charResults : [];
 
   let correctCount = 0;
@@ -390,14 +396,24 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   const [grammarError, setGrammarError] = useState<string | null>(null);
   const [grammarResult, setGrammarResult] = useState<GrammarAnalysisResult | null>(null);
 
+  const [isFreeTailFinalizing, setIsFreeTailFinalizing] = useState(false);
+
   const freeRecorderRef = useRef<MediaRecorder | null>(null);
   const freeStreamRef = useRef<MediaStream | null>(null);
   const freeAnalyserRef = useRef<ActiveAnalyserSession | null>(null);
   const freeTimerRef = useRef<number | null>(null);
+  const freeTailTimerRef = useRef<number | null>(null);
   const freeFinalizeFallbackRef = useRef<number | null>(null);
   const freeFinalizeFnRef = useRef<(() => Promise<void>) | null>(null);
   const freeAbortRef = useRef<AbortController | null>(null);
   const freeSessionIdRef = useRef<number>(0);
+  const freeRecordStartMsRef = useRef<number>(0);
+  const freeActiveDurationRef = useRef<number>(0);
+  const freeMaxPeakRef = useRef<number>(0);
+  const freeSumRmsRef = useRef<number>(0);
+  const freeFramesRef = useRef<number>(0);
+  const freeVoicedRef = useRef<number>(0);
+  const freeHasAnalyserRef = useRef<boolean>(false);
 
   // ---------------- MODE 2: MediaRecorder + Gemini Audio Pronunciation Grader ----------------
   const [activeCategory, setActiveCategory] = useState<SpeakingCategory>('Thanh điệu & Âm khó');
@@ -419,6 +435,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   );
 
   const [isPracticeRecording, setIsPracticeRecording] = useState<boolean>(false);
+  const [isPracticeTailFinalizing, setIsPracticeTailFinalizing] = useState<boolean>(false);
   const [recordingSeconds, setRecordingSeconds] = useState<number>(0);
   const [practiceVolumeLevel, setPracticeVolumeLevel] = useState<number>(0);
   const [practiceWaveformBars, setPracticeWaveformBars] =
@@ -431,6 +448,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   const [practiceMicError, setPracticeMicError] = useState<string | null>(null);
   const [recorderSupported, setRecorderSupported] = useState<boolean>(true);
   const [gradeReport, setGradeReport] = useState<PronunciationGradeReport | null>(null);
+  const [phoneticAnalysis, setPhoneticAnalysis] = useState<PhoneticAnalysisResult | null>(null);
   const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
   const [pronHistorySaved, setPronHistorySaved] = useState<boolean>(false);
   const [userAudioUrl, setUserAudioUrl] = useState<string | null>(null);
@@ -441,11 +459,19 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   const practiceStreamRef = useRef<MediaStream | null>(null);
   const practiceAnalyserRef = useRef<ActiveAnalyserSession | null>(null);
   const practiceTimerRef = useRef<number | null>(null);
+  const practiceTailTimerRef = useRef<number | null>(null);
   const practiceFinalizeFallbackRef = useRef<number | null>(null);
   const cooldownTimerRef = useRef<number | null>(null);
   const practiceFinalizeFnRef = useRef<(() => Promise<void>) | null>(null);
   const practiceAbortRef = useRef<AbortController | null>(null);
   const practiceSessionIdRef = useRef<number>(0);
+  const practiceRecordStartMsRef = useRef<number>(0);
+  const practiceActiveDurationRef = useRef<number>(0);
+  const practiceMaxPeakRef = useRef<number>(0);
+  const practiceSumRmsRef = useRef<number>(0);
+  const practiceFramesRef = useRef<number>(0);
+  const practiceVoicedRef = useRef<number>(0);
+  const practiceHasAnalyserRef = useRef<boolean>(false);
   const practiceTextRef = useRef<string>(practiceText);
   const userAudioElRef = useRef<HTMLAudioElement | null>(null);
   const userAudioUrlRef = useRef<string | null>(null);
@@ -472,6 +498,10 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
       window.clearInterval(freeTimerRef.current);
       freeTimerRef.current = null;
     }
+    if (freeTailTimerRef.current !== null) {
+      window.clearTimeout(freeTailTimerRef.current);
+      freeTailTimerRef.current = null;
+    }
     if (freeFinalizeFallbackRef.current !== null) {
       window.clearTimeout(freeFinalizeFallbackRef.current);
       freeFinalizeFallbackRef.current = null;
@@ -483,6 +513,10 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     if (practiceTimerRef.current !== null) {
       window.clearInterval(practiceTimerRef.current);
       practiceTimerRef.current = null;
+    }
+    if (practiceTailTimerRef.current !== null) {
+      window.clearTimeout(practiceTailTimerRef.current);
+      practiceTailTimerRef.current = null;
     }
     if (practiceFinalizeFallbackRef.current !== null) {
       window.clearTimeout(practiceFinalizeFallbackRef.current);
@@ -630,8 +664,10 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     practiceStreamRef.current = null;
 
     setIsFreeRecording(false);
+    setIsFreeTailFinalizing(false);
     setFreeVolumeLevel(0);
     setIsPracticeRecording(false);
+    setIsPracticeTailFinalizing(false);
     setPracticeVolumeLevel(0);
   }, [clearFreeTimers, clearPracticeTimers]);
 
@@ -713,10 +749,10 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   );
 
   // ---------------- MODE 1 RECORDING HANDLERS ----------------
-  const stopFreeRecording = useCallback(() => {
-    clearFreeTimers();
+  const executeStopFreeRecorderNow = useCallback(() => {
     stopAnalyserLoop(freeAnalyserRef.current);
     setIsFreeRecording(false);
+    setIsFreeTailFinalizing(false);
     setFreeVolumeLevel(0);
 
     const recorder = freeRecorderRef.current;
@@ -742,7 +778,6 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         return;
       }
 
-      // Wait for onstop (with fallback) before closing AudioContext and stopping stream tracks
       if (typeof window !== 'undefined') {
         freeFinalizeFallbackRef.current = window.setTimeout(() => {
           freeFinalizeFallbackRef.current = null;
@@ -761,10 +796,26 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         void freeFinalizeFnRef.current();
       }
     }
-  }, [clearFreeTimers]);
+  }, []);
+
+  const stopFreeRecording = useCallback(() => {
+    if (isFreeTailFinalizing || !isFreeRecording) return;
+    clearFreeTimers();
+    freeActiveDurationRef.current = Math.max(0, Date.now() - freeRecordStartMsRef.current);
+    setIsFreeTailFinalizing(true);
+
+    if (typeof window !== 'undefined') {
+      freeTailTimerRef.current = window.setTimeout(() => {
+        freeTailTimerRef.current = null;
+        executeStopFreeRecorderNow();
+      }, RECORD_TAIL_BUFFER_MS);
+    } else {
+      executeStopFreeRecorderNow();
+    }
+  }, [clearFreeTimers, executeStopFreeRecorderNow, isFreeRecording, isFreeTailFinalizing]);
 
   const handleToggleFreeSpeak = async () => {
-    if (isTranscribingFree) return;
+    if (isTranscribingFree || isFreeTailFinalizing) return;
     if (isFreeRecording) {
       stopFreeRecording();
       return;
@@ -787,6 +838,12 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     setFreeMicMessage(null);
     setFreeRecordingSeconds(0);
     setFreeVolumeLevel(0);
+    freeMaxPeakRef.current = 0;
+    freeSumRmsRef.current = 0;
+    freeFramesRef.current = 0;
+    freeVoicedRef.current = 0;
+    freeHasAnalyserRef.current = false;
+    freeActiveDurationRef.current = 0;
 
     // Tạo sẵn AudioContext ngay trong lượt chạm của người dùng để mở khóa phần cứng trên Safari iPadOS
     const AudioCtxCtor = getAudioContextCtor();
@@ -816,6 +873,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         analyser.fftSize = 256;
         analyser.smoothingTimeConstant = 0.7;
         source.connect(analyser);
+        freeHasAnalyserRef.current = true;
 
         const dataArray = new Uint8Array(analyser.fftSize);
         const analyserSession: ActiveAnalyserSession = {
@@ -831,11 +889,18 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
             lastFrameMs = now;
             analyser.getByteTimeDomainData(dataArray);
             let sumSquares = 0;
+            let peakFrame = 0;
             for (let i = 0; i < dataArray.length; i += 1) {
               const norm = (dataArray[i] - 128) / 128;
+              const abs = Math.abs(norm);
+              if (abs > peakFrame) peakFrame = abs;
               sumSquares += norm * norm;
             }
             const rms = Math.sqrt(sumSquares / dataArray.length);
+            if (peakFrame > freeMaxPeakRef.current) freeMaxPeakRef.current = peakFrame;
+            freeSumRmsRef.current += rms;
+            freeFramesRef.current += 1;
+            if (rms > 0.015 || peakFrame > 0.03) freeVoicedRef.current += 1;
             setFreeVolumeLevel(Math.min(100, Math.max(0, Math.round(rms * 320))));
           }
           analyserSession.rafId = window.requestAnimationFrame(pumpVolume);
@@ -869,6 +934,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         }
 
         setIsFreeRecording(false);
+        setIsFreeTailFinalizing(false);
         setFreeVolumeLevel(0);
         if (freeSessionIdRef.current !== currentSessionId) {
           setIsTranscribingFree(false);
@@ -878,10 +944,27 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         const actualMime = recorder.mimeType || preferredMime || 'audio/mp4';
         const audioBlob = new Blob(chunks, { type: actualMime });
 
-        if (audioBlob.size < 100) {
+        const avgRms =
+          freeFramesRef.current > 0 ? freeSumRmsRef.current / freeFramesRef.current : 0;
+        const durationMs =
+          freeActiveDurationRef.current > 0
+            ? freeActiveDurationRef.current
+            : Date.now() - freeRecordStartMsRef.current;
+
+        const qualityCheck = evaluateAudioCaptureQuality({
+          activeDurationMs: durationMs,
+          maxPeak: freeMaxPeakRef.current,
+          avgRms,
+          voicedFrames: freeVoicedRef.current,
+          hasAnalyser: freeHasAnalyserRef.current,
+          blobSizeBytes: audioBlob.size,
+        });
+
+        if (!qualityCheck.ok) {
           setIsTranscribingFree(false);
           setFreeMicMessage(
-            `Đoạn thu âm quá ngắn (${audioBlob.size} bytes). Bạn hãy bấm "Nói tự do" và nói rõ gần micro hơn nhé.`
+            qualityCheck.reason ||
+              'Âm thanh quá ngắn hoặc hơi nhỏ — hãy giữ nút và đọc trọn âm cuối rồi thử lại.'
           );
           return;
         }
@@ -937,7 +1020,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
             (fetchErr instanceof DOMException && fetchErr.name === 'AbortError');
           if (isTimeoutAbort) {
             setFreeMicMessage(
-              'Kết nối hơi chậm (quá 12 giây), bạn hãy bấm "Nói tự do" để thử lại nhé.'
+              'Kết nối hơi chậm (quá 18 giây), bạn hãy bấm "Nói tự do" để thử lại nhé.'
             );
           } else {
             setFreeMicMessage(FRIENDLY_FREE_AI_BUSY_MESSAGE);
@@ -969,6 +1052,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
       freeFinalizeFnRef.current = finalizeFreeAudio;
       freeRecorderRef.current = recorder;
+      freeRecordStartMsRef.current = Date.now();
       setIsFreeRecording(true);
       recorder.start(200);
 
@@ -1058,6 +1142,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         : 'Đọc theo mẫu câu vừa được chuẩn hóa ngữ pháp.'
     );
     setGradeReport(null);
+    setPhoneticAnalysis(null);
     setSelectedTokenIndex(null);
     setManualTranscriptInput('');
     setPracticeMicError(null);
@@ -1075,6 +1160,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     setPracticeMeaning(sample.meaning);
     setPracticeTip(sample.focusTip);
     setGradeReport(null);
+    setPhoneticAnalysis(null);
     setSelectedTokenIndex(null);
     setManualTranscriptInput('');
     setPracticeMicError(null);
@@ -1095,6 +1181,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
           : `Chủ đề giao tiếp thực tế: ${dialogue.topic}`
       );
       setGradeReport(null);
+      setPhoneticAnalysis(null);
       setSelectedTokenIndex(null);
       setManualTranscriptInput('');
       setPracticeMicError(null);
@@ -1113,6 +1200,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         return;
       }
       setPracticeMicError(null);
+      setPhoneticAnalysis(null);
       const report = gradePronunciation(practiceText, cleanSpoken);
       setGradeReport(report);
       const firstIssueIdx = report.tokens.findIndex((t) => t.status !== 'correct');
@@ -1122,10 +1210,10 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     [practiceText, savePronunciationHistory]
   );
 
-  const stopPracticeCapture = useCallback(() => {
-    clearPracticeTimers();
+  const executeStopPracticeRecorderNow = useCallback(() => {
     stopAnalyserLoop(practiceAnalyserRef.current);
     setIsPracticeRecording(false);
+    setIsPracticeTailFinalizing(false);
     setPracticeVolumeLevel(0);
     setHasAttemptedPractice(true);
     setIsGradingAudio(true);
@@ -1181,10 +1269,27 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         setIsGradingAudio(false);
       }
     }
-  }, [clearPracticeTimers]);
+  }, []);
+
+  const stopPracticeCapture = useCallback(() => {
+    if (isPracticeTailFinalizing || !isPracticeRecording) return;
+    clearPracticeTimers();
+    practiceActiveDurationRef.current = Math.max(0, Date.now() - practiceRecordStartMsRef.current);
+    setIsPracticeTailFinalizing(true);
+
+    // Đệm thu âm cuối +400ms để không cắt mất âm mũi cuối -n, -ng
+    if (typeof window !== 'undefined') {
+      practiceTailTimerRef.current = window.setTimeout(() => {
+        practiceTailTimerRef.current = null;
+        executeStopPracticeRecorderNow();
+      }, RECORD_TAIL_BUFFER_MS);
+    } else {
+      executeStopPracticeRecorderNow();
+    }
+  }, [clearPracticeTimers, executeStopPracticeRecorderNow, isPracticeRecording, isPracticeTailFinalizing]);
 
   const startNewPracticeAttempt = useCallback(async () => {
-    if (isGradingAudio || cooldownSeconds > 0) return;
+    if (isGradingAudio || isPracticeTailFinalizing || cooldownSeconds > 0) return;
 
     if (!practiceText.trim()) {
       setPracticeMicError('Vui lòng chọn hoặc nhập câu mẫu cần luyện đọc.');
@@ -1211,12 +1316,20 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     hasSavedAttemptRef.current = false;
     setPracticeMicError(null);
     setGradeReport(null);
+    setPhoneticAnalysis(null);
     setSelectedTokenIndex(null);
     setPronHistorySaved(false);
     setRecordingSeconds(0);
     setPracticeVolumeLevel(0);
     setPracticeWaveformBars(INITIAL_STUDIO_BARS);
     setPracticePitchContour(INITIAL_STUDIO_PITCH);
+
+    practiceMaxPeakRef.current = 0;
+    practiceSumRmsRef.current = 0;
+    practiceFramesRef.current = 0;
+    practiceVoicedRef.current = 0;
+    practiceHasAnalyserRef.current = false;
+    practiceActiveDurationRef.current = 0;
 
     // Tạo sẵn & resume AudioContext ngay trong click gesture để ép Safari iPadOS giữ luồng dữ liệu micro thật
     const AudioCtxCtor = getAudioContextCtor();
@@ -1246,6 +1359,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         analyser.fftSize = 256;
         analyser.smoothingTimeConstant = 0.7;
         source.connect(analyser);
+        practiceHasAnalyserRef.current = true;
 
         const dataArray = new Uint8Array(analyser.fftSize);
         const freqArray = new Uint8Array(analyser.frequencyBinCount);
@@ -1271,6 +1385,10 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
               sumSquares += norm * norm;
             }
             const rms = Math.sqrt(sumSquares / dataArray.length);
+            if (peakFrame > practiceMaxPeakRef.current) practiceMaxPeakRef.current = peakFrame;
+            practiceSumRmsRef.current += rms;
+            practiceFramesRef.current += 1;
+            if (rms > 0.015 || peakFrame > 0.03) practiceVoicedRef.current += 1;
             setPracticeVolumeLevel(Math.min(100, Math.max(0, Math.round(rms * 320))));
 
             const step = Math.max(1, Math.floor(dataArray.length / STUDIO_WAVEFORM_BARS));
@@ -1329,6 +1447,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         }
 
         setIsPracticeRecording(false);
+        setIsPracticeTailFinalizing(false);
         setPracticeVolumeLevel(0);
         setHasAttemptedPractice(true);
 
@@ -1340,21 +1459,42 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         const actualMime = recorder.mimeType || preferredMime || 'audio/mp4';
         const audioBlob = new Blob(chunks, { type: actualMime });
 
-        if (audioBlob.size < 100) {
-          setIsGradingAudio(false);
-          setPracticeMicError(
-            `Đoạn thu âm quá ngắn (${audioBlob.size} bytes) — micro chưa kịp ghi được tiếng. Bạn hãy bấm "Đọc lại câu này" và nói to, gần micro hơn nhé.`
-          );
-          return;
+        // Tạo URL nghe lại giọng của chính học viên ngay sau khi thu âm
+        if (audioBlob.size >= 120) {
+          try {
+            const playbackUrl = URL.createObjectURL(audioBlob);
+            userAudioUrlRef.current = playbackUrl;
+            setUserAudioUrl(playbackUrl);
+          } catch {
+            // Non-fatal if browser fails object URL
+          }
         }
 
-        // Tạo URL nghe lại giọng của chính học viên ngay sau khi thu âm
-        try {
-          const playbackUrl = URL.createObjectURL(audioBlob);
-          userAudioUrlRef.current = playbackUrl;
-          setUserAudioUrl(playbackUrl);
-        } catch {
-          // Non-fatal if browser fails object URL
+        const avgRms =
+          practiceFramesRef.current > 0
+            ? practiceSumRmsRef.current / practiceFramesRef.current
+            : 0;
+        const durationMs =
+          practiceActiveDurationRef.current > 0
+            ? practiceActiveDurationRef.current
+            : Date.now() - practiceRecordStartMsRef.current;
+
+        const qualityCheck = evaluateAudioCaptureQuality({
+          activeDurationMs: durationMs,
+          maxPeak: practiceMaxPeakRef.current,
+          avgRms,
+          voicedFrames: practiceVoicedRef.current,
+          hasAnalyser: practiceHasAnalyserRef.current,
+          blobSizeBytes: audioBlob.size,
+        });
+
+        if (!qualityCheck.ok) {
+          setIsGradingAudio(false);
+          setPracticeMicError(
+            qualityCheck.reason ||
+              'Âm thanh quá ngắn hoặc hơi nhỏ — hãy giữ nút và đọc trọn âm cuối rồi thử lại.'
+          );
+          return;
         }
 
         setIsGradingAudio(true);
@@ -1368,6 +1508,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
         try {
           const audioBase64 = await blobToBase64(audioBlob);
           const targetSentenceSnapshot = practiceTextRef.current.trim();
+          const targetMarkedPinyin = getToneMarkedPinyin(targetSentenceSnapshot);
           const response = await fetch('/api/grade-pronunciation', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1377,7 +1518,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
               audioBase64,
               mimeType: actualMime,
               targetSentence: targetSentenceSnapshot,
-              targetPinyin: getNumberedTonePinyin(targetSentenceSnapshot),
+              targetPinyin: targetMarkedPinyin || getNumberedTonePinyin(targetSentenceSnapshot),
             }),
           });
 
@@ -1395,15 +1536,41 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
             return;
           }
 
-          if (!payload.spokenText || !payload.spokenText.trim()) {
+          const heardRaw = (payload.heard_raw_pinyin || payload.spokenText || '').trim();
+          if (!heardRaw) {
             setPracticeMicError(
-              payload.feedback ||
+              payload.mode_feedback ||
                 'Đã thu được âm thanh nhưng AI chưa nghe thấy giọng đọc tiếng Trung rõ ràng. Bạn hãy bấm "Nghe lại giọng của bạn" để kiểm tra micro nhé.'
             );
             return;
           }
 
+          const parsedScore = Math.max(
+            0,
+            Math.min(100, Math.round(Number(payload.overall_score ?? payload.score) || 0))
+          );
+
+          const normalizedPhonetic: PhoneticAnalysisResult = {
+            heard_raw_pinyin: heardRaw,
+            heard_hanzi_note: payload.heard_hanzi_note?.trim() || '',
+            final_nasal_check: payload.final_nasal_check || 'không áp dụng',
+            overall_score: parsedScore,
+            mode_feedback: payload.mode_feedback?.trim() || '',
+            syllables: Array.isArray(payload.syllables) ? payload.syllables : [],
+            mouth_tongue_tip:
+              payload.mouth_tongue_tip?.trim() ||
+              payload.feedback?.trim() ||
+              'Giữ hơi ổn định và phát âm trọn vẹn âm cuối.',
+            confused_pair: payload.confused_pair ?? null,
+            analysis_mode: payload.analysis_mode ?? 'sentence',
+            spokenText: payload.spokenText?.trim() || heardRaw,
+            score: parsedScore,
+            charResults: Array.isArray(payload.charResults) ? payload.charResults : [],
+            feedback: payload.mouth_tongue_tip?.trim() || payload.feedback?.trim() || '',
+          };
+
           const report = buildReportFromGemini(targetSentenceSnapshot, payload);
+          setPhoneticAnalysis(normalizedPhonetic);
           setGradeReport(report);
           const firstIssueIdx = report.tokens.findIndex((t) => t.status !== 'correct');
           setSelectedTokenIndex(
@@ -1416,7 +1583,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
             (fetchErr instanceof DOMException && fetchErr.name === 'AbortError');
           if (isTimeoutAbort) {
             setPracticeMicError(
-              'Kết nối hơi chậm (quá 12 giây), bạn bấm "Đọc lại câu này" để thử lại nhé (hoặc dùng Micro bàn phím iPad ngay bên dưới).'
+              'Kết nối hơi chậm (quá 18 giây), bạn bấm "Đọc lại câu này" để thử lại nhé (hoặc dùng Micro bàn phím iPad ngay bên dưới).'
             );
           } else {
             setPracticeMicError(FRIENDLY_AI_BUSY_MESSAGE);
@@ -1449,6 +1616,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
       practiceFinalizeFnRef.current = finalizePracticeAudio;
       practiceRecorderRef.current = recorder;
+      practiceRecordStartMsRef.current = Date.now();
       setIsPracticeRecording(true);
       recorder.start(200);
 
@@ -1474,6 +1642,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
       practiceStreamRef.current = null;
       practiceRecorderRef.current = null;
       setIsPracticeRecording(false);
+      setIsPracticeTailFinalizing(false);
       setPracticeVolumeLevel(0);
       setIsGradingAudio(false);
       setHasAttemptedPractice(true);
@@ -1494,6 +1663,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
     clearPracticeTimers,
     cooldownSeconds,
     isGradingAudio,
+    isPracticeTailFinalizing,
     practiceText,
     revokeUserAudioUrl,
     savePronunciationHistory,
@@ -1502,7 +1672,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   ]);
 
   const handleTogglePracticeRecording = () => {
-    if (isGradingAudio) return;
+    if (isGradingAudio || isPracticeTailFinalizing) return;
     if (isPracticeRecording) {
       stopPracticeCapture();
       return;
@@ -1512,7 +1682,8 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
   };
 
   const handleRetryPracticeRecording = () => {
-    if (isGradingAudio || isPracticeRecording || cooldownSeconds > 0) return;
+    if (isGradingAudio || isPracticeRecording || isPracticeTailFinalizing || cooldownSeconds > 0)
+      return;
     void startNewPracticeAttempt();
   };
 
@@ -1660,10 +1831,10 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
 
           <button
             type="button"
-            disabled={isTranscribingFree}
+            disabled={isTranscribingFree || isFreeTailFinalizing}
             onClick={() => void handleToggleFreeSpeak()}
             className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-65 ${
-              isFreeRecording
+              isFreeRecording || isFreeTailFinalizing
                 ? 'border-[#B45309] bg-[#B45309] text-white'
                 : 'border-[#D4AF37] bg-[#0F294A] text-white hover:bg-[#0A1D36]'
             }`}
@@ -1672,6 +1843,11 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
               <>
                 <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
                 <span>AI đang nghe &amp; chép chữ Hán...</span>
+              </>
+            ) : isFreeTailFinalizing ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin text-white" />
+                <span>Đang thu trọn âm cuối...</span>
               </>
             ) : isFreeRecording ? (
               <>
@@ -2154,6 +2330,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
                     setSelectedSampleId(null);
                     setPracticeText(e.target.value);
                     setGradeReport(null);
+                    setPhoneticAnalysis(null);
                     setSelectedTokenIndex(null);
                   }}
                   placeholder="Nhập hoặc sửa câu chữ Hán muốn luyện đọc..."
@@ -2167,7 +2344,7 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
           <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--border-hairline)] pt-4">
             <button
               type="button"
-              disabled={isGradingAudio || (!isPracticeRecording && cooldownSeconds > 0)}
+              disabled={isGradingAudio || isPracticeTailFinalizing || (!isPracticeRecording && cooldownSeconds > 0)}
               onClick={handleTogglePracticeRecording}
               className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-bold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${
                 isPracticeRecording
@@ -2175,10 +2352,15 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
                   : 'border-[#D4AF37] bg-[#0F294A] text-white hover:bg-[#0A1D36]'
               }`}
             >
-              {isGradingAudio ? (
+              {isPracticeTailFinalizing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin text-white" />
+                  <span>Đang thu trọn âm cuối (+0.4s)...</span>
+                </>
+              ) : isGradingAudio ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
-                  <span>AI đang nghe &amp; chấm điểm...</span>
+                  <span>AI đang nghe &amp; chấm ngữ âm 2 bước...</span>
                 </>
               ) : isPracticeRecording ? (
                 <>
@@ -2453,8 +2635,48 @@ export function AiSpeakingStudio({ initialText }: AiSpeakingStudioProps) {
           </div>
         </div>
 
-        {/* Pronunciation Score & Per-Character Inspection */}
-        {gradeReport && (
+        {/* 2-Step AI Phonetic Analysis Card (Audio Recording) */}
+        {phoneticAnalysis && (
+          <div className="mt-6 space-y-3">
+            <PhoneticAnalysisCard
+              targetSentence={practiceText}
+              targetPinyin={getToneMarkedPinyin(practiceText)}
+              result={phoneticAnalysis}
+              speak={speak}
+              ttsLoading={ttsLoading}
+              ttsPlaying={ttsPlaying}
+              activeTag={activeTag}
+              onRetryRecord={handleRetryPracticeRecording}
+              disableRetry={
+                isGradingAudio ||
+                isPracticeRecording ||
+                isPracticeTailFinalizing ||
+                cooldownSeconds > 0
+              }
+            />
+            {user ? (
+              pronHistorySaved && (
+                <p className="px-1 text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4]">
+                  Đã lưu điểm phát âm vào{' '}
+                  <Link href="/tai-khoan" className="underline underline-offset-2">
+                    lịch sử học tập tài khoản
+                  </Link>
+                  .
+                </p>
+              )
+            ) : (
+              <p className="px-1 text-xs text-[#B45309] dark:text-[#D4AF37]">
+                <Link href="/dang-nhap" className="underline underline-offset-2">
+                  Đăng nhập
+                </Link>{' '}
+                để lưu điểm luyện phát âm vào hồ sơ cá nhân.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Pronunciation Score & Per-Character Inspection (Keyboard Dictation Fallback) */}
+        {gradeReport && !phoneticAnalysis && (
           <div className="mt-6 space-y-5 rounded-2xl border border-[#D4AF37]/70 bg-[var(--bg-canvas)] p-5 sm:p-6">
             {/* Score Summary Strip */}
             <div className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-5 sm:flex-row sm:items-center sm:justify-between">
