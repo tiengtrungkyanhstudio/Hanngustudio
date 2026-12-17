@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
+  ArrowRight,
   Award,
+  BookMarked,
   Camera,
   Check,
   Image as ImageIcon,
@@ -555,6 +557,31 @@ export function ProfileAccountPanel({ mode, onCloseModal }: ProfileAccountPanelP
           )}
         </div>
       </div>
+
+      {/* Prominent Entry to Personal Contextual Vocabulary Notebook */}
+      <Link
+        href="/tai-lieu-cua-toi"
+        onClick={onCloseModal}
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4AF37]/60 bg-[#0F294A] p-4 text-[#FAF8F5] transition-colors hover:bg-[#0A1D36]"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#D4AF37] text-[#0F294A]">
+            <BookMarked className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
+              Sổ tài liệu riêng · Biến tấu HSK 1+
+            </p>
+            <p className="font-display text-sm font-bold text-white truncate">
+              Tài Liệu Ôn Từ Vựng Của Tôi (/tai-lieu-cua-toi)
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-lg bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-[#0F294A] shrink-0">
+          <span>Mở sổ ôn tập</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </span>
+      </Link>
 
       {/* Private Read-only Gmail Box */}
       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">

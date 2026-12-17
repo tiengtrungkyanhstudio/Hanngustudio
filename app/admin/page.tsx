@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BarChart3,
+  BookMarked,
   BookOpen,
   ClipboardCheck,
   FileJson,
@@ -34,6 +35,7 @@ import { AdminHskQuestionsPanel } from '@/components/AdminHskQuestionsPanel';
 import { AdminStudyMaterialsPanel } from '@/components/AdminStudyMaterialsPanel';
 import { AdminPracticalDialoguesPanel } from '@/components/AdminPracticalDialoguesPanel';
 import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
+import { AdminContextualTemplatesPanel } from '@/components/AdminContextualTemplatesPanel';
 import { YouTubeEmbed } from '@/components/YouTubeEmbed';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
 import {
@@ -54,6 +56,7 @@ type AdminTab =
   | 'analytics'
   | 'content'
   | 'materials-dialogues'
+  | 'contextual-templates'
   | 'youtube'
   | 'flashcards'
   | 'hsk-questions'
@@ -833,6 +836,21 @@ export default function AdminPage() {
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'contextual-templates'}
+            onClick={() => setActiveTab('contextual-templates')}
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'contextual-templates'
+                ? 'bg-[var(--accent-seal)] text-white shadow-xs'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <BookMarked className="h-3.5 w-3.5" />
+            <span>Kho Bối Cảnh Mẫu (Biến Tấu HSK 1+)</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'youtube'}
             onClick={() => setActiveTab('youtube')}
             className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -930,6 +948,8 @@ export default function AdminPage() {
           <AdminStudyMaterialsPanel />
           <AdminPracticalDialoguesPanel />
         </div>
+      ) : activeTab === 'contextual-templates' ? (
+        <AdminContextualTemplatesPanel />
       ) : activeTab === 'youtube' ? (
         <AdminYoutubePanel />
       ) : activeTab === 'flashcards' ? (

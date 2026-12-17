@@ -299,6 +299,14 @@
     box-shadow: none !important;
     background: #FFFFFF !important;
   }
+
+  .personal-print-sheet {
+    display: block !important;
+    background: #FFFFFF !important;
+    color: #0F294A !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
 }
 
 /* VIP Exclusive Background, Dynamic Palette & Frosted Glass Surfaces */

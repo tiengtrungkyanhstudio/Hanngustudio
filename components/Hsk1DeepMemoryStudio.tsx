@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowRight,
+  BookMarked,
   BookOpenCheck,
   CheckCircle2,
   Crown,
@@ -362,6 +363,14 @@ export function Hsk1DeepMemoryStudio() {
           >
             <ArrowLeft className="h-3.5 w-3.5 text-[#D4AF37]" />
             <span>Về mục Luyện tập</span>
+          </Link>
+
+          <Link
+            href="/tai-lieu-cua-toi"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D4AF37] bg-[#0F294A] px-3.5 py-1.5 text-xs font-bold text-[#FAF8F5] transition-colors hover:bg-[#0A1D36]"
+          >
+            <BookMarked className="h-3.5 w-3.5 text-[#D4AF37]" />
+            <span>Sổ Từ Vựng Cá Nhân (Biến tấu HSK 1+)</span>
           </Link>
 
           <span className="text-xs font-medium text-[var(--text-muted)]">

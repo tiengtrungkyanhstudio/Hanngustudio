@@ -66,7 +66,10 @@ const PRIMARY_NAV_ITEMS: readonly PrimaryNavItem[] = [
     label: 'Cá nhân',
     href: '/tai-khoan',
     icon: User,
-    isActive: (p) => p.startsWith('/tai-khoan') || p.startsWith('/admin'),
+    isActive: (p) =>
+      p.startsWith('/tai-khoan') ||
+      p.startsWith('/tai-lieu-cua-toi') ||
+      p.startsWith('/admin'),
   },
 ];
 

@@ -79,6 +79,31 @@ export async function GET(request: Request) {
     });
   }
 
+  const { data: unlockedRow, error: unlockedErr } = await auth.dbClient
+    .from('user_unlocked_packages')
+    .select('id, unlocked_at, package_slug')
+    .eq('user_id', auth.user.id)
+    .in('package_slug', [productSlug, 'hsk1-bundle', 'vip-hsk1'])
+    .limit(1)
+    .maybeSingle();
+
+  if (unlockedErr && !isMissingTableError(unlockedErr)) {
+    return NextResponse.json(
+      { ok: false, owned: false, error: unlockedErr.message },
+      { status: 500 }
+    );
+  }
+
+  if (unlockedRow) {
+    return NextResponse.json({
+      ok: true,
+      owned: true,
+      orderCode: null,
+      paidAt: unlockedRow.unlocked_at ?? null,
+      unlockSource: 'unlocked_package',
+    });
+  }
+
   return NextResponse.json({
     ok: true,
     owned: false,

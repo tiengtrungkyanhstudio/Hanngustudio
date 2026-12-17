@@ -284,6 +284,22 @@ export async function verifyUserHasHsk1BundleAccess(
     return { owned: true, unlockSource: 'activation_code', error: null };
   }
 
+  const { data: unlockedRow, error: unlockedErr } = await dbClient
+    .from('user_unlocked_packages')
+    .select('id')
+    .eq('user_id', userId)
+    .in('package_slug', [productSlug, 'hsk1-bundle', 'vip-hsk1'])
+    .limit(1)
+    .maybeSingle();
+
+  if (unlockedErr && !isMissingTableError(unlockedErr)) {
+    return { owned: false, unlockSource: null, error: unlockedErr.message };
+  }
+
+  if (unlockedRow) {
+    return { owned: true, unlockSource: 'order', error: null };
+  }
+
   return { owned: false, unlockSource: null, error: null };
 }
 

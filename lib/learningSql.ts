@@ -1445,6 +1445,150 @@ CREATE POLICY "Users can delete own vocab SRS"
   USING (auth.uid() = user_id);
 `;
 
+export const PERSONAL_VOCAB_NOTEBOOK_SQL = `-- Hệ thống Tài Liệu Ôn Từ Vựng Cá Nhân (HSK 1 + Biến Tấu HSK 1+)
+
+-- 1. Kho từ vựng mẫu theo bối cảnh do Admin quản lý (contextual_vocab_templates)
+CREATE TABLE IF NOT EXISTS public.contextual_vocab_templates (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  context_slug text NOT NULL,
+  context_title text NOT NULL,
+  context_description text NOT NULL DEFAULT '',
+  hanzi text NOT NULL,
+  pinyin text NOT NULL,
+  han_viet text NOT NULL DEFAULT '',
+  meaning text NOT NULL,
+  hsk1_anchor text NOT NULL DEFAULT '',
+  context_sentence text NOT NULL DEFAULT '',
+  context_pinyin text NOT NULL DEFAULT '',
+  context_meaning text NOT NULL DEFAULT '',
+  memory_tip text NOT NULL DEFAULT '',
+  is_premium boolean NOT NULL DEFAULT true,
+  sort_order int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (context_slug, hanzi)
+);
+
+CREATE INDEX IF NOT EXISTS idx_contextual_vocab_templates_slug
+  ON public.contextual_vocab_templates (context_slug, sort_order);
+
+ALTER TABLE public.contextual_vocab_templates ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read contextual_vocab_templates" ON public.contextual_vocab_templates;
+CREATE POLICY "Public read contextual_vocab_templates"
+  ON public.contextual_vocab_templates FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Admin manage contextual_vocab_templates" ON public.contextual_vocab_templates;
+CREATE POLICY "Admin manage contextual_vocab_templates"
+  ON public.contextual_vocab_templates FOR ALL
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+-- 2. Danh sách bộ tài liệu từ vựng cá nhân của từng học viên (user_personal_vocab_decks)
+CREATE TABLE IF NOT EXISTS public.user_personal_vocab_decks (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  title text NOT NULL,
+  source_type text NOT NULL DEFAULT 'manual' CHECK (source_type IN ('hsk1_base', 'template', 'ai_custom', 'manual')),
+  context_slug text NOT NULL DEFAULT '',
+  description text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_personal_vocab_decks_user
+  ON public.user_personal_vocab_decks (user_id, updated_at DESC);
+
+ALTER TABLE public.user_personal_vocab_decks ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users view own personal decks" ON public.user_personal_vocab_decks;
+CREATE POLICY "Users view own personal decks"
+  ON public.user_personal_vocab_decks FOR SELECT
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users insert own personal decks" ON public.user_personal_vocab_decks;
+CREATE POLICY "Users insert own personal decks"
+  ON public.user_personal_vocab_decks FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users update own personal decks" ON public.user_personal_vocab_decks;
+CREATE POLICY "Users update own personal decks"
+  ON public.user_personal_vocab_decks FOR UPDATE
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users delete own personal decks" ON public.user_personal_vocab_decks;
+CREATE POLICY "Users delete own personal decks"
+  ON public.user_personal_vocab_decks FOR DELETE
+  USING (auth.uid() = user_id);
+
+-- 3. Từ vựng & lịch SRS bên trong từng bộ tài liệu cá nhân (user_personal_vocab_items)
+CREATE TABLE IF NOT EXISTS public.user_personal_vocab_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  deck_id uuid NOT NULL REFERENCES public.user_personal_vocab_decks(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  hanzi text NOT NULL,
+  pinyin text NOT NULL,
+  han_viet text NOT NULL DEFAULT '',
+  meaning text NOT NULL,
+  hsk1_anchor text NOT NULL DEFAULT '',
+  context_sentence text NOT NULL DEFAULT '',
+  context_pinyin text NOT NULL DEFAULT '',
+  context_meaning text NOT NULL DEFAULT '',
+  memory_tip text NOT NULL DEFAULT '',
+  personal_note text NOT NULL DEFAULT '',
+  is_pinned boolean NOT NULL DEFAULT false,
+  srs_stage int NOT NULL DEFAULT 0 CHECK (srs_stage >= 0 AND srs_stage <= 5),
+  next_review_at timestamptz NOT NULL DEFAULT now(),
+  last_reviewed_at timestamptz,
+  correct_count int NOT NULL DEFAULT 0 CHECK (correct_count >= 0),
+  wrong_count int NOT NULL DEFAULT 0 CHECK (wrong_count >= 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (deck_id, hanzi)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_personal_vocab_items_deck
+  ON public.user_personal_vocab_items (user_id, deck_id, is_pinned DESC, next_review_at ASC);
+
+ALTER TABLE public.user_personal_vocab_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users view own personal items" ON public.user_personal_vocab_items;
+CREATE POLICY "Users view own personal items"
+  ON public.user_personal_vocab_items FOR SELECT
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users insert own personal items" ON public.user_personal_vocab_items;
+CREATE POLICY "Users insert own personal items"
+  ON public.user_personal_vocab_items FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users update own personal items" ON public.user_personal_vocab_items;
+CREATE POLICY "Users update own personal items"
+  ON public.user_personal_vocab_items FOR UPDATE
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users delete own personal items" ON public.user_personal_vocab_items;
+CREATE POLICY "Users delete own personal items"
+  ON public.user_personal_vocab_items FOR DELETE
+  USING (auth.uid() = user_id);
+`;
+
+
 
 
 

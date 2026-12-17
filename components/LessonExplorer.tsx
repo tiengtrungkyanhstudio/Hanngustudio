@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import {
   ArrowRight,
   Award,
+  BookMarked,
   BookOpen,
   Camera,
   ClipboardCheck,
@@ -99,6 +100,15 @@ const CORE_TOOL_CARDS: readonly CoreToolCard[] = [
     description:
       'Trọn bộ HSK 1 (3.0) kèm lộ trình nghề nghiệp cá nhân hóa, sổ tay lỗi sai và file PDF/MP3.',
     icon: Award,
+  },
+  {
+    href: '/tai-lieu-cua-toi',
+    trackKey: '/tai-lieu-cua-toi',
+    title: 'Tài Liệu Ôn Từ Vựng Cá Nhân',
+    meta: 'HSK 1 + Biến tấu HSK 1+ · In PDF',
+    description:
+      'Sổ từ vựng riêng theo bối cảnh nghề nghiệp, tạo mới bằng Gemini AI, chấm SRS và xuất A4.',
+    icon: BookMarked,
   },
 ] as const;
 
@@ -326,7 +336,7 @@ export function LessonExplorer({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {CORE_TOOL_CARDS.map((card) => {
             const Icon = card.icon;
             return (
