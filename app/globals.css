@@ -88,12 +88,12 @@
 }
 
 .site-safe-footer {
-  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .site-safe-footer {
     padding-bottom: calc(2rem + env(safe-area-inset-bottom));
   }

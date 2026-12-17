@@ -83,12 +83,12 @@ function getFormatLabel(format: StudyMaterialFormat): string {
 
 function Hsk1BookCoverVisual() {
   return (
-    <div className="relative flex h-full min-h-[250px] flex-col justify-between overflow-hidden rounded-2xl border border-[#D4AF37]/75 bg-[#0F294A] p-6 text-[#FAF8F5] shadow-sm">
+    <div className="relative flex h-full min-h-[250px] flex-col justify-between overflow-hidden rounded-xl border border-[#D4AF37]/45 bg-[#0F294A] p-6 text-[#FAF8F5]">
       <div className="space-y-2">
         <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#D4AF37]">
           Hán Ngữ Studio · Ấn Bản Độc Quyền
         </p>
-        <div className="h-px w-16 bg-[#D4AF37]/70" />
+        <div className="h-px w-16 bg-[#D4AF37]/60" />
       </div>
 
       <div className="my-5 space-y-2">
@@ -103,7 +103,7 @@ function Hsk1BookCoverVisual() {
         </p>
       </div>
 
-      <div className="flex items-center justify-between border-t border-[#D4AF37]/30 pt-3 text-[11px] text-[#FAF8F5]/85">
+      <div className="flex items-center justify-between border-t border-[#D4AF37]/25 pt-3 text-[11px] text-[#FAF8F5]/85">
         <span>Cẩm nang Tương tác + Thực chiến Web</span>
         <span className="font-mono-tabular font-semibold text-[#D4AF37]">HSK 3.0</span>
       </div>
@@ -478,34 +478,42 @@ export function StudyMaterialsHub() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37]/65 bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)] whitespace-nowrap"
-        >
-          <ArrowLeft className="h-4 w-4 text-[#D4AF37]" />
-          <span>Quay lại trang chủ</span>
-        </Link>
+    <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5] whitespace-nowrap"
+          >
+            <ArrowLeft className="h-4 w-4 text-[#D4AF37]" />
+            <span>Trang chủ</span>
+          </Link>
+          <Link
+            href="/nhap-mon"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5] whitespace-nowrap"
+          >
+            <span>Học Từ số 0 (Miễn phí)</span>
+          </Link>
+        </div>
 
         <span className="font-mono-tabular text-xs font-medium text-[var(--text-muted)]">
-          1 bộ học liệu HSK 1 (3.0) · {materials.length} tài liệu miễn phí
+          1 bộ học liệu VIP HSK 1 (3.0) · {materials.length} tài liệu miễn phí
         </span>
       </div>
 
       {/* Header */}
-      <header className="mb-6 rounded-2xl border border-[#D4AF37]/55 bg-[var(--bg-surface)] p-5 shadow-2xs sm:p-7">
+      <header className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl space-y-1.5">
-            <p className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
-              Kho học liệu chuẩn HSK · Bộ HSK 1 (3.0) Độc Quyền, Giáo trình PDF &amp; Audio MP3
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+              Lộ Trình Tiếng Trung Thực Chiến Từ Số 0 → Vững HSK 1 (3.0)
             </p>
             <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F294A] dark:text-[#FAF8F5] sm:text-3xl">
-              Kho Tài Liệu Học Viên
+              Tài Liệu VIP &amp; Thư Viện Học Viên
             </h1>
             <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-              Trải nghiệm đọc thử và làm thử bộ học liệu số chuẩn HSK 1 (3.0), đồng thời tải
-              xuống kho giáo trình PDF, file nghe MP3 và đề thi chọn lọc từ HSK 1 đến HSK 6.
+              Hoàn thiện từ nền tảng con số 0 lên vững HSK 1 (3.0) với Cẩm nang E-book tương tác,
+              lộ trình nghề nghiệp cá nhân hóa, phòng luyện thi 75 câu và kho PDF/MP3 chọn lọc.
             </p>
           </div>
 
@@ -513,10 +521,10 @@ export function StudyMaterialsHub() {
             <button
               type="button"
               onClick={() => setSignInModalOpen(true)}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0A1D36] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0A1D36] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Lock className="h-3.5 w-3.5 text-[#D4AF37]" />
-              <span>Đăng nhập Gmail mở khóa tài liệu Thành viên</span>
+              <span>Đăng nhập Gmail mở khóa tài liệu</span>
             </button>
           )}
         </div>
@@ -527,9 +535,9 @@ export function StudyMaterialsHub() {
       {/* ===================================================================== */}
       <section
         aria-label="Bộ tài liệu số trọng tâm HSK 1 chuẩn HSK 3.0"
-        className="mb-8 rounded-2xl border border-[#D4AF37]/75 bg-[var(--bg-surface)] p-5 shadow-2xs sm:p-7"
+        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7"
       >
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:items-stretch">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-stretch">
           <Hsk1BookCoverVisual />
 
           <div className="flex flex-col justify-between gap-5">
@@ -725,7 +733,7 @@ export function StudyMaterialsHub() {
         <section
           id="khung-nhap-ma-kich-hoat"
           aria-label="Nhập mã kích hoạt hoặc mã học nhóm"
-          className="mb-8 rounded-2xl border border-[#D4AF37]/60 bg-[#FAF8F5] p-4 shadow-2xs dark:bg-[#171A21] sm:p-5"
+          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
         >
           {!hasUnlockedBundle && (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -854,16 +862,16 @@ export function StudyMaterialsHub() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-stretch">
           {/* Column 1: Free Account */}
-          <article className="flex flex-col justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xs sm:p-6">
+          <article className="flex flex-col justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6">
             <div className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
                 <div>
-                  <span className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     Học tự do hữu ích
-                  </span>
-                  <h3 className="font-display mt-2 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
+                  </p>
+                  <h3 className="font-display mt-1 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
                     Tài Khoản Miễn Phí (Học tự do)
                   </h3>
                   <p className="mt-1 text-xs text-[var(--text-muted)]">
@@ -913,7 +921,7 @@ export function StudyMaterialsHub() {
               <button
                 type="button"
                 onClick={() => setPreviewOpen(true)}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer sm:text-sm"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer sm:text-sm"
               >
                 <Eye className="h-4 w-4 text-[#D4AF37]" />
                 <span>Trải nghiệm Học thử miễn phí ngay</span>
@@ -922,15 +930,15 @@ export function StudyMaterialsHub() {
           </article>
 
           {/* Column 2: Pro HSK 1 (3.0) Bundle */}
-          <article className="relative flex flex-col justify-between rounded-2xl border-2 border-[#D4AF37] bg-[#FAF8F5] p-5 shadow-sm dark:bg-[#171A21] sm:p-6">
+          <article className="relative flex flex-col justify-between rounded-xl border border-[#D4AF37]/75 bg-[var(--bg-surface)] p-5 sm:p-6">
             <div className="space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#D4AF37]/35 pb-4">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#D4AF37] bg-[#0F294A] px-2.5 py-0.5 text-[11px] font-bold text-[#D4AF37]">
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
                     <Award className="h-3.5 w-3.5" />
                     <span>Lựa chọn tối ưu nhất</span>
-                  </span>
-                  <h3 className="font-display mt-2 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
+                  </p>
+                  <h3 className="font-display mt-1 text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
                     Trọn Bộ HSK 1 Chuẩn 3.0 (Mở khóa trọn đời)
                   </h3>
                   <p className="mt-1 text-xs text-[var(--text-muted)]">
@@ -1045,7 +1053,7 @@ export function StudyMaterialsHub() {
       {/* ===================================================================== */}
       <section
         aria-label="Kho tài liệu miễn phí và tài liệu thành viên"
-        className="mb-6 rounded-2xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-5 shadow-2xs"
+        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1372,6 +1380,6 @@ export function StudyMaterialsHub() {
           setDeviceLimitReached(!allowed);
         }}
       />
-    </main>
+    </div>
   );
 }

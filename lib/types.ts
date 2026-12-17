@@ -199,7 +199,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   logo_url: null,
   banner_url: '/images/chinese-study-desk.jpg',
   hero_images: [],
-  hero_slogan: 'Học tiếng Trung bài bản với bài giảng chuẩn mực và từ vựng Hán tự',
+  hero_slogan: 'Lộ Trình Tiếng Trung Thực Chiến Từ Số 0 → Vững HSK 1 (3.0)',
   announcement_enabled: false,
   announcement_text: '',
   theme_mode: 'light',

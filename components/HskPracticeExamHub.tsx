@@ -399,7 +399,7 @@ export function HskPracticeExamHub() {
             <ArrowLeft className="h-4 w-4" />
             <span>Quay lại trang chủ</span>
           </Link>
-          <h1 className="font-display mt-2 text-2xl font-bold text-[var(--text-ink)] sm:text-3xl">
+          <h1 className="font-display mt-2 text-2xl font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-3xl">
             Luyện tập &amp; Thi thử HSK
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
@@ -411,12 +411,46 @@ export function HskPracticeExamHub() {
         <PlaybackSpeedControl compact />
       </div>
 
+      {/* Thanh chuyển nhanh các công cụ Luyện tập */}
+      <nav
+        aria-label="Công cụ trong khu vực Luyện tập"
+        className="mb-6 flex flex-wrap items-center gap-2 border-b border-[var(--border-hairline)] pb-4"
+      >
+        <span className="inline-flex min-h-[38px] items-center rounded-lg bg-[#0F294A] px-3.5 py-1.5 text-xs font-semibold text-white">
+          Đề thi &amp; Câu hỏi HSK
+        </span>
+        <Link
+          href="/flashcard"
+          className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5]"
+        >
+          Flashcard 3D
+        </Link>
+        <Link
+          href="/luyen-phat-am"
+          className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5]"
+        >
+          Nghe / Đọc &amp; Giao tiếp AI
+        </Link>
+        <Link
+          href="/ar-luyen-viet"
+          className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5]"
+        >
+          Viết chữ Hán AR
+        </Link>
+        <Link
+          href="/tai-lieu/luyen-tap-hsk1"
+          className="inline-flex min-h-[38px] items-center rounded-lg border border-[#D4AF37]/60 bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[#B45309] transition-colors hover:bg-[var(--bg-subtle)] dark:text-[#D4AF37]"
+        >
+          Phòng HSK 1 (3.0) &amp; Ngữ cảnh VIP →
+        </Link>
+      </nav>
+
       {/* Mode Switcher */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label="Chọn chế độ luyện tập hoặc thi thử HSK"
-          className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[#D4AF37]/50 bg-[var(--bg-subtle)] p-1.5"
+          className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1.5"
         >
           <button
             type="button"
@@ -426,9 +460,9 @@ export function HskPracticeExamHub() {
               stopSpeech();
               setMode('practice');
             }}
-            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'practice'
-                ? 'border border-[#D4AF37]/80 bg-[#0F294A] text-white shadow-xs'
+                ? 'bg-[#0F294A] text-white'
                 : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-ink)]'
             }`}
           >
@@ -444,9 +478,9 @@ export function HskPracticeExamHub() {
               stopSpeech();
               setMode('exam');
             }}
-            className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'exam'
-                ? 'border border-[#D4AF37]/80 bg-[#0F294A] text-white shadow-xs'
+                ? 'bg-[#0F294A] text-white'
                 : 'text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-ink)]'
             }`}
           >
@@ -457,10 +491,10 @@ export function HskPracticeExamHub() {
 
         <div className="text-xs text-[var(--text-muted)]">
           <Link
-            href="/flashcard"
+            href="/nhap-mon"
             className="font-semibold text-[#0F294A] underline-offset-4 hover:underline dark:text-[#D4AF37]"
           >
-            Chuyển sang Flashcard từ vựng →
+            Chưa thuộc Pinyin? Học Từ số 0 →
           </Link>
         </div>
       </div>
@@ -469,7 +503,7 @@ export function HskPracticeExamHub() {
       {mode === 'practice' ? (
         <section className="space-y-6">
           {/* Filters Bar */}
-          <div className="rounded-2xl border border-[#D4AF37]/45 bg-[var(--bg-surface)] p-4 sm:p-5 space-y-4">
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div
                 role="group"

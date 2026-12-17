@@ -398,11 +398,10 @@ export function RealtimeChatWidget() {
         aria-label={isOpen ? 'Thu gọn khung chat thảo luận' : 'Mở khung chat thảo luận trực tiếp'}
         aria-expanded={isOpen}
         style={{
-          bottom: 'calc(20px + env(safe-area-inset-bottom))',
           top: 'auto',
           left: 'auto',
         }}
-        className="fixed right-5 z-[9999] inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4AF37] bg-[#0F294A] px-4 py-2.5 text-sm font-semibold text-white shadow-xl transition-transform hover:scale-[1.03] cursor-pointer"
+        className="fixed right-4 bottom-[calc(78px+env(safe-area-inset-bottom))] lg:right-5 lg:bottom-5 z-[9999] inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4AF37] bg-[#0F294A] px-4 py-2.5 text-sm font-semibold text-white shadow-xl transition-transform hover:scale-[1.03] cursor-pointer"
       >
         <MessageCircle className="h-4 w-4 shrink-0 text-white" />
         <span className="whitespace-nowrap">Thảo luận</span>
@@ -418,7 +417,7 @@ export function RealtimeChatWidget() {
         <aside
           aria-label="Khung chat thảo luận trực tiếp"
           style={{ top: 'auto', left: 'auto' }}
-          className="fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[9999] flex max-h-[72dvh] w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl sm:right-5 sm:w-[390px]"
+          className="fixed right-4 bottom-[calc(132px+env(safe-area-inset-bottom))] lg:right-5 lg:bottom-20 z-[9999] flex max-h-[68dvh] w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl sm:w-[390px]"
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[#0F294A] px-4 py-3 text-white">
@@ -445,7 +444,7 @@ export function RealtimeChatWidget() {
 
           {/* Pinned Messages Banner */}
           {pinnedMessages.length > 0 && (
-            <div className="border-b border-[var(--border-hairline)] bg-[#FEF2F2]/70 px-3.5 py-2 text-xs dark:bg-[#991B1B]/15">
+            <div className="border-b border-[var(--border-hairline)] bg-[#FFFBEB]/80 px-3.5 py-2 text-xs dark:bg-[#78350F]/20">
               {pinnedMessages.map((pm) => {
                 const safePinnedSender = formatPublicDisplayName(pm.sender_name);
                 return (
@@ -617,7 +616,7 @@ export function RealtimeChatWidget() {
                       <span
                         className={`font-mono-tabular ${
                           draftOverLimit
-                            ? 'font-bold text-[#B91C1C] dark:text-[#FCA5A5]'
+                            ? 'font-bold text-[#B45309] dark:text-[#FBBF24]'
                             : ''
                         }`}
                       >
@@ -646,7 +645,7 @@ export function RealtimeChatWidget() {
                       aria-invalid={draftHasViolation}
                       className={`min-h-[44px] flex-1 rounded-xl border bg-[var(--bg-surface)] px-3 text-base text-[var(--text-ink)] ${
                         draftHasViolation
-                          ? 'border-[#B91C1C] dark:border-[#EF4444]'
+                          ? 'border-[#B45309] dark:border-[#FBBF24]'
                           : 'border-[var(--border-hairline)]'
                       }`}
                     />
@@ -678,7 +677,7 @@ export function RealtimeChatWidget() {
                   {draftHasViolation && (
                     <p
                       role="alert"
-                      className="text-[11px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]"
+                      className="text-[11px] font-medium text-[#B45309] dark:text-[#FBBF24]"
                     >
                       {draftOverLimit
                         ? `Tin nhắn vượt quá ${MAX_CHAT_MESSAGE_LENGTH} ký tự.`
@@ -687,7 +686,7 @@ export function RealtimeChatWidget() {
                   )}
 
                   {errorText && (
-                    <p className="text-[11px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+                    <p className="text-[11px] font-medium text-[#B45309] dark:text-[#FBBF24]">
                       {errorText}
                     </p>
                   )}

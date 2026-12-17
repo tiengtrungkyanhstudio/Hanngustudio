@@ -54,7 +54,7 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await fetchServerSiteSettings();
   const brandName = settings.site_name || 'Hán Ngữ Studio';
-  const fullTitle = `${brandName} – Học Tiếng Trung Chuẩn HSK & Tài Liệu`;
+  const fullTitle = `${brandName} – Lộ Trình Tiếng Trung Thực Chiến Từ Số 0 → Vững HSK 1 (3.0)`;
 
   return {
     metadataBase: getMetadataBase(siteUrl),
@@ -63,7 +63,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${brandName}`,
     },
     description:
-      'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3 dành cho học viên.',
+      'Lộ trình tiếng Trung thực chiến từ con số 0 đến vững HSK 1 (3.0): học phát âm Pinyin chuẩn Bắc Kinh, 29 bài tập sửa liền, 40 câu giao tiếp, tra cứu 214 bộ thủ và kho tài liệu VIP.',
     openGraph: {
       type: 'website',
       locale: 'vi_VN',
@@ -71,13 +71,13 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: brandName,
       title: fullTitle,
       description:
-        'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
+        'Lộ trình tiếng Trung thực chiến từ con số 0 đến vững HSK 1 (3.0) dành cho người mới bắt đầu với giao diện tinh gọn, chuẩn mực.',
     },
     twitter: {
       card: 'summary_large_image',
       title: fullTitle,
       description:
-        'Học tiếng Trung bài bản theo chuẩn HSK 3.0 từ Cấp 1 đến Cấp 9 với bài giảng chuyên sâu, bảng từ vựng chữ Hán kèm Pinyin và kho tài liệu PDF/MP3.',
+        'Lộ trình tiếng Trung thực chiến từ con số 0 đến vững HSK 1 (3.0) dành cho người chưa biết gì & người mới học.',
     },
   };
 }
@@ -97,7 +97,7 @@ export default async function RootLayout({
     name: brandName,
     url: siteUrl,
     description:
-      'Nền tảng học tiếng Trung HSK với bài giảng chuẩn mực, từ vựng Hán tự kèm Pinyin và kho tài liệu PDF/MP3.',
+      'Lộ trình tiếng Trung thực chiến từ con số 0 đến vững HSK 1 (3.0) với bảng Pinyin tương tác, 214 bộ thủ và phòng luyện tập.',
   };
 
   return (
@@ -126,7 +126,7 @@ export default async function RootLayout({
                 <VisitorTracker />
                 <TopNav />
                 <AnnouncementBar />
-                <main className="flex-1 max-w-full overflow-x-hidden">{children}</main>
+                <main className="flex-1 max-w-full overflow-x-hidden pb-20 lg:pb-0">{children}</main>
                 <Footer />
                 <RealtimeChatWidget />
               </OnlinePresenceProvider>

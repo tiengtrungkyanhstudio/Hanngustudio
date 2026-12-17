@@ -51,70 +51,45 @@ interface CoreToolCard {
   title: string;
   meta: string;
   description: string;
-  ctaLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const CORE_TOOL_CARDS: readonly CoreToolCard[] = [
   {
-    href: '/ar-luyen-viet',
-    trackKey: '/ar-luyen-viet',
-    title: 'AR Luyện Viết Chữ Hán',
-    meta: 'Camera AR · Ô ly & Bảng giấy',
+    href: '/nhap-mon',
+    trackKey: '/nhap-mon',
+    title: 'Học Từ Số 0 (Miễn phí)',
+    meta: 'Pinyin · 29 Bài tập sửa liền · 40 Câu',
     description:
-      'Chiếu mẫu chữ Hán và thứ tự nét chuẩn trực tiếp xuống mặt giấy hoặc đồ nét ngay trên màn hình.',
-    ctaLabel: 'Mở AR Luyện Viết',
-    icon: Camera,
+      'Xóa mù 21 thanh mẫu, 36 vận mẫu, 4 thanh điệu và luyện phản xạ 40 câu giao tiếp thực tế.',
+    icon: Sparkles,
   },
   {
-    href: '/luyen-phat-am',
-    trackKey: '/luyen-phat-am',
-    title: 'AI Luyện Nói & Giao Tiếp Thực Tế',
-    meta: 'Sửa ngữ pháp · Chấm thanh điệu · 5 chủ đề',
+    href: '/tra-cuu',
+    trackKey: '/tra-cuu',
+    title: 'Tra Cứu & 214 Bộ Thủ',
+    meta: 'Tìm không dấu · Tách bộ thủ tức thì',
     description:
-      'Chuẩn hóa ngữ pháp HSK, chấm điểm phát âm từng chữ và luyện hội thoại thực tế (Sân bay, Nhà hàng, Mua sắm, Công sở, Du lịch).',
-    ctaLabel: 'Mở Phòng Luyện Nói',
-    icon: Mic,
-  },
-  {
-    href: '/flashcard',
-    trackKey: '/flashcard',
-    title: 'Flashcard Từ Vựng',
-    meta: 'Thẻ lật 3D · 4 tốc độ đọc',
-    description:
-      'Luyện ghi nhớ từ vựng HSK kèm Pinyin, âm Hán Việt, câu ví dụ và đánh dấu từ đã thuộc.',
-    ctaLabel: 'Học Flashcard',
-    icon: Layers,
+      'Gõ Pinyin không dấu, Chữ Hán hoặc nghĩa tiếng Việt để xem từ, ví dụ và phân tách bộ thủ.',
+    icon: Search,
   },
   {
     href: '/luyen-tap',
     trackKey: '/luyen-tap',
-    title: 'Luyện Tập & Thi Thử HSK',
-    meta: 'Đề HSK 1–4 · Thang 300 điểm',
+    title: 'Luyện Tập, Flashcard & AR',
+    meta: 'Đề HSK · Flashcard 3D · Viết AR · AI',
     description:
-      'Làm bài tập tương tác chấm điểm tức thì hoặc thi thử tính giờ có giải thích chi tiết từng câu.',
-    ctaLabel: 'Vào Phòng Thi',
+      'Làm đề thi thử, lật thẻ ghi nhớ, luyện viết chữ Hán qua camera AR và chấm phát âm AI.',
     icon: ClipboardCheck,
   },
   {
-    href: '/video-bai-giang',
-    trackKey: '/video-bai-giang',
-    title: 'Video Bài Giảng',
-    meta: 'Nhập môn – HSK 4 · Chọn lọc',
+    href: '/tai-lieu',
+    trackKey: '/tai-lieu',
+    title: 'Cẩm Nang & Tài Liệu VIP',
+    meta: '300 Từ · 25 Ngữ pháp · 75 Câu HSK 1',
     description:
-      'Xem trực tiếp bài giảng thanh điệu, quy tắc viết nét và tình huống giao tiếp HSK phân cấp.',
-    ctaLabel: 'Xem Video',
-    icon: Video,
-  },
-  {
-    href: '/cong-dong',
-    trackKey: '/cong-dong',
-    title: 'Cộng Đồng & Đánh Giá',
-    meta: 'Hỏi đáp · Chia sẻ tài liệu',
-    description:
-      'Trao đổi kinh nghiệm ôn thi HSK cùng học viên và xem đánh giá thực tế từ cộng đồng.',
-    ctaLabel: 'Tham gia Cộng đồng',
-    icon: MessageSquare,
+      'Trọn bộ HSK 1 (3.0) kèm lộ trình nghề nghiệp cá nhân hóa, sổ tay lỗi sai và file PDF/MP3.',
+    icon: Award,
   },
 ] as const;
 
@@ -237,20 +212,20 @@ export function LessonExplorer({
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      {/* Streamlined Hero Card with Gold-bordered cover & embedded Beijing Voice Controls */}
-      <section className="mb-8 grid grid-cols-1 items-stretch overflow-hidden rounded-2xl border border-[#D4AF37]/55 bg-[var(--bg-surface)] shadow-2xs lg:grid-cols-12">
-        <div className="flex flex-col justify-between gap-5 p-5 sm:p-7 lg:col-span-7">
-          <div>
-            <p className="text-xs font-semibold tracking-wide text-[#B45309] dark:text-[#D4AF37]">
-              Chương trình Hán ngữ tiêu chuẩn HSK 3.0 (Cấp 1 – Cấp 9)
+    <div className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
+      {/* Hero tối giản, nhiều khoảng thở */}
+      <section className="grid grid-cols-1 items-stretch overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:grid-cols-12">
+        <div className="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-7">
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+              Dành cho người chưa biết gì &amp; người mới học
             </p>
-            <h1 className="font-display mt-2 text-balance text-2xl font-bold tracking-tight text-[var(--text-ink)] sm:text-4xl">
-              {settings.hero_slogan}
+            <h1 className="font-display text-balance text-2xl font-bold tracking-tight text-[#0F294A] dark:text-[#FAF8F5] sm:text-4xl">
+              Lộ Trình Tiếng Trung Thực Chiến Từ Số 0 → Vững HSK 1 (3.0)
             </h1>
-            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[var(--text-muted)] sm:text-[15px]">
-              Khám phá giáo trình phân cấp theo 9 cấp độ chuẩn HSK 3.0, luyện đọc chữ Hán kèm
-              Pinyin và truy cập kho tài liệu PDF, MP3 dành riêng cho học viên.
+            <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-muted)] sm:text-[15px]">
+              Xóa mù phát âm Pinyin chuẩn Bắc Kinh, làm 29 bài tập sửa liền, thuộc 40 câu giao tiếp
+              thực tế và từng bước làm chủ trọn bộ 300 từ vựng HSK 1 (3.0).
             </p>
           </div>
 
@@ -260,49 +235,36 @@ export function LessonExplorer({
                 href="/nhap-mon"
                 data-track-type="button"
                 data-track-key="/nhap-mon"
-                data-track-label="Nhập môn từ con số 0"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-sm font-bold text-[#0F294A] shadow-xs transition-colors hover:bg-[#E5C158]"
+                data-track-label="Bắt đầu từ số 0 — Miễn phí"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#D4AF37] px-5 py-2.5 text-sm font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158]"
               >
                 <Sparkles className="h-4 w-4 text-[#0F294A]" />
-                <span>Nhập môn từ con số 0 (Xóa mù Pinyin)</span>
+                <span>Bắt đầu từ số 0 — Miễn phí</span>
               </Link>
-              <a
-                href="#danh-sach-bai-hoc"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37]/60 bg-[#0F294A] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0A1D36]"
-              >
-                <span>Xem bài học công khai</span>
-                <ArrowRight className="h-4 w-4 text-[#D4AF37]" />
-              </a>
               <Link
                 href="/tai-lieu"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37]/50 bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--text-ink)] transition-colors hover:bg-[var(--bg-subtle)]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[#0F294A] transition-colors hover:border-[#D4AF37] dark:text-[#FAF8F5]"
               >
-                <FileAudio className="h-4 w-4 text-[#B45309] dark:text-[#D4AF37]" />
-                <span>Kho tài liệu học viên</span>
-              </Link>
-              <Link
-                href="/luyen-phat-am#giao-tiep-thuc-te"
-                data-track-type="button"
-                data-track-key="/luyen-phat-am#giao-tiep-thuc-te"
-                data-track-label="Giao tiếp thực tế (5 chủ đề)"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37]/70 bg-[#FAF8F5] px-4 py-2.5 text-sm font-semibold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:bg-[#20242D] dark:text-[#FAF8F5]"
-              >
-                <Mic className="h-4 w-4 text-[#D4AF37]" />
-                <span>Giao tiếp thực tế (5 chủ đề)</span>
+                <FileAudio className="h-4 w-4 text-[#D4AF37]" />
+                <span>Xem Lộ Trình VIP HSK 1</span>
+                <ArrowRight className="h-4 w-4 text-[#D4AF37]" />
               </Link>
             </div>
 
-            <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Giọng đọc Bắc Kinh toàn trang
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
               <PlaybackSpeedControl compact />
+              <a
+                href="#danh-sach-bai-hoc"
+                className="text-xs font-semibold text-[#0F294A] hover:underline dark:text-[#D4AF37]"
+              >
+                Xem bài học công khai bên dưới ↓
+              </a>
             </div>
           </div>
         </div>
 
-        <div className="p-3 sm:p-4 lg:col-span-5 lg:flex lg:items-stretch">
-          <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border-2 border-[#D4AF37]/75 bg-[var(--bg-subtle)] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[260px] lg:h-full">
+        <div className="p-4 sm:p-5 lg:col-span-5 lg:flex lg:items-stretch">
+          <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[260px] lg:h-full">
             {showBannerImg ? (
               <img
                 src={activeBannerSrc}
@@ -318,25 +280,44 @@ export function LessonExplorer({
             ) : (
               <div className="flex h-full min-h-[210px] flex-col items-center justify-center p-6 text-center">
                 <span className="font-hanzi text-5xl font-semibold text-[var(--text-ink)]">汉语</span>
-                <span className="mt-2 text-xs text-[var(--text-muted)]">Lộ trình HSK 3.0 (Cấp 1 – 9)</span>
+                <span className="mt-2 text-xs text-[var(--text-muted)]">Từ số 0 → Vững HSK 1 (3.0)</span>
               </div>
             )}
           </div>
         </div>
       </section>
 
-      {/* Unified 6-Card Core Learning Tools Grid */}
-      <section aria-label="Công cụ học tập cốt lõi" className="mb-8 space-y-3">
-        <div>
-          <h2 className="font-display text-lg font-bold text-[var(--text-ink)] sm:text-xl">
-            Công cụ học tập &amp; luyện thi HSK
+      {/* 4 Lối vào học tập tinh gọn */}
+      <section aria-label="4 chặng học tập chính" className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
+            Lộ trình 4 bước từ con số 0
           </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Chọn nhanh công cụ luyện viết AR, luyện nói AI, Flashcard, thi thử HSK, Video và Cộng đồng
-          </p>
+          <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--text-muted)]">
+            <Link href="/ar-luyen-viet" className="inline-flex items-center gap-1 hover:text-[#0F294A] dark:hover:text-[#D4AF37]">
+              <Camera className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Viết AR</span>
+            </Link>
+            <Link href="/luyen-phat-am" className="inline-flex items-center gap-1 hover:text-[#0F294A] dark:hover:text-[#D4AF37]">
+              <Mic className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>AI Luyện nói</span>
+            </Link>
+            <Link href="/flashcard" className="inline-flex items-center gap-1 hover:text-[#0F294A] dark:hover:text-[#D4AF37]">
+              <Layers className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Flashcard</span>
+            </Link>
+            <Link href="/video-bai-giang" className="inline-flex items-center gap-1 hover:text-[#0F294A] dark:hover:text-[#D4AF37]">
+              <Video className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Video</span>
+            </Link>
+            <Link href="/cong-dong" className="inline-flex items-center gap-1 hover:text-[#0F294A] dark:hover:text-[#D4AF37]">
+              <MessageSquare className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Cộng đồng</span>
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {CORE_TOOL_CARDS.map((card) => {
             const Icon = card.icon;
             return (
@@ -346,30 +327,24 @@ export function LessonExplorer({
                 data-track-type="button"
                 data-track-key={card.trackKey}
                 data-track-label={card.title}
-                className="group flex flex-col justify-between gap-4 rounded-2xl border border-[#D4AF37]/65 bg-[var(--bg-surface)] p-5 shadow-2xs transition-colors hover:border-[#D4AF37] hover:bg-[var(--bg-subtle)]/40"
+                className="group flex flex-col justify-between gap-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 transition-colors hover:border-[#D4AF37]"
               >
-                <div className="flex items-start gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-[#0F294A] text-white shadow-xs">
-                    <Icon className="h-5 w-5 text-[#D4AF37]" />
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F294A] text-[#D4AF37]">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[#D4AF37]" />
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-[#B45309] dark:text-[#D4AF37]">
-                      {card.meta}
-                    </p>
-                    <h3 className="font-display mt-0.5 text-base font-bold text-[var(--text-ink)] sm:text-lg">
-                      {card.title}
-                    </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-[var(--text-muted)]">
-                      {card.description}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex justify-end">
-                  <span className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37]/80 bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-[#0A1D36] whitespace-nowrap">
-                    <span>{card.ctaLabel}</span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#D4AF37]" />
-                  </span>
+                  <p className="text-[11px] font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                    {card.meta}
+                  </p>
+                  <h3 className="font-display text-base font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                    {card.title}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                    {card.description}
+                  </p>
                 </div>
               </Link>
             );
@@ -377,38 +352,31 @@ export function LessonExplorer({
         </div>
       </section>
 
-      {/* Refined HSK 1 (3.0) Interactive E-book & Practice Room Spotlight Banner */}
+      {/* Spotlight Trọn Bộ HSK 1 (3.0) phẳng, sạch */}
       <section
         aria-label="Lộ Trình HSK 1 Chuẩn 3.0 Trọn Bộ"
-        className="mb-8 overflow-hidden rounded-2xl border-2 border-[#D4AF37]/80 bg-[#0F294A] p-5 text-[#FAF8F5] shadow-sm sm:p-6"
+        className="rounded-xl border border-[#D4AF37]/45 bg-[#0F294A] p-6 text-[#FAF8F5]"
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-3.5 sm:items-center">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37] bg-white/10 text-[#D4AF37]">
-              <Award className="h-6 w-6" />
-            </span>
-            <div className="space-y-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
-                Học liệu số mới · Chuẩn khung HSK 3.0
-              </p>
-              <h2 className="font-display text-lg font-bold leading-snug text-white sm:text-xl">
-                Lộ Trình HSK 1 (Chuẩn 3.0) Trọn Bộ — Cẩm Nang E-book Biết Nói &amp; Phòng Luyện Thi Thực Chiến
-              </h2>
-              <p className="text-xs leading-relaxed text-[#FAF8F5]/85 sm:text-sm">
-                300 từ vựng theo 8 chủ đề &amp; 25 cấu trúc ngữ pháp kèm giọng Bắc Kinh 0.75x/1.0x, chế độ tự kiểm tra trí nhớ và 4 chuyên đề thi thử chấm điểm tức thì.
-              </p>
-            </div>
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
+              Học liệu số trọn bộ · Chuẩn HSK 3.0
+            </p>
+            <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+              Cẩm Nang E-book 300 Từ Vựng, 36 Bộ Thủ, 25 Ngữ Pháp &amp; Phòng Luyện 75 Câu
+            </h2>
+            <p className="text-xs leading-relaxed text-[#FAF8F5]/80 sm:text-sm">
+              Học thử miễn phí 10 từ, 10 bộ thủ và 5 câu thực chiến — mở khóa trọn đời chỉ từ 149.000đ.
+            </p>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-            <Link
-              href="/tai-lieu"
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap sm:text-sm"
-            >
-              <span>Khám phá &amp; Học thử miễn phí</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
+          <Link
+            href="/tai-lieu"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[#E5C158] whitespace-nowrap sm:text-sm"
+          >
+            <span>Khám phá &amp; Học thử miễn phí</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </section>
 
