@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Mic,
   Search,
+  Sparkles,
   Video,
 } from 'lucide-react';
 import {
@@ -255,6 +256,16 @@ export function LessonExplorer({
 
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/nhap-mon"
+                data-track-type="button"
+                data-track-key="/nhap-mon"
+                data-track-label="Nhập môn từ con số 0"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-5 py-2.5 text-sm font-bold text-[#0F294A] shadow-xs transition-colors hover:bg-[#E5C158]"
+              >
+                <Sparkles className="h-4 w-4 text-[#0F294A]" />
+                <span>Nhập môn từ con số 0 (Xóa mù Pinyin)</span>
+              </Link>
               <a
                 href="#danh-sach-bai-hoc"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37]/60 bg-[#0F294A] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0A1D36]"

@@ -16,6 +16,7 @@ import {
   Printer,
   Search,
   Sparkles,
+  Type,
   Unlock,
   Volume2,
   X,
@@ -70,6 +71,8 @@ import { warmUpMandarinVoices } from '@/lib/vocabAudio';
 
 type ChapterFilter = 'all' | 'ch1' | 'radicals' | 'ch2' | 'ch3';
 
+const BEGINNER_PINYIN_MODE_STORAGE_KEY = 'hanngu_beginner_pinyin_mode_v1';
+
 const FORMULA_BLOCK_STYLES: Record<Exclude<FormulaBlockTone, 'operator'>, string> = {
   navy: 'border-[#0F294A] bg-[#0F294A] text-white dark:border-[#D4AF37]/70',
   gold: 'border-[#D4AF37] bg-[#FAF8F5] text-[#92400E] dark:bg-[#2A2212] dark:text-[#FCD34D]',
@@ -121,6 +124,7 @@ export function Hsk1InteractiveEbook() {
   const [searchQuery, setSearchQuery] = useState('');
   const [hidePinyin, setHidePinyin] = useState(false);
   const [hideMeaning, setHideMeaning] = useState(false);
+  const [beginnerMode, setBeginnerMode] = useState(false);
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
   const [illustrationsByKey, setIllustrationsByKey] = useState<
     Record<string, GrammarIllustrationRecord>
@@ -135,6 +139,14 @@ export function Hsk1InteractiveEbook() {
   useEffect(() => {
     warmUpMandarinVoices();
     if (typeof window !== 'undefined') {
+      try {
+        const storedBeginner = window.localStorage.getItem(BEGINNER_PINYIN_MODE_STORAGE_KEY);
+        if (storedBeginner === '1') {
+          setBeginnerMode(true);
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
       const chuongParam = new URLSearchParams(window.location.search).get('chuong');
       if (
         chuongParam === 'ch1' ||
@@ -324,6 +336,21 @@ export function Hsk1InteractiveEbook() {
     });
   }, []);
 
+  const handleToggleBeginnerMode = useCallback(() => {
+    const next = !beginnerMode;
+    setBeginnerMode(next);
+    if (next) {
+      setHidePinyin(false);
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(BEGINNER_PINYIN_MODE_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage error
+      }
+    }
+  }, [beginnerMode]);
+
   const handlePrintEbook = useCallback(() => {
     if (typeof window === 'undefined') return;
     stopTTS();
@@ -436,6 +463,14 @@ export function Hsk1InteractiveEbook() {
           >
             <ArrowLeft className="h-4 w-4 text-[#D4AF37]" />
             <span>Quay lại Kho Tài Liệu</span>
+          </Link>
+
+          <Link
+            href="/nhap-mon"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#0F294A] shadow-2xs transition-colors hover:bg-[#E5C158]"
+          >
+            <Sparkles className="h-4 w-4 text-[#0F294A]" />
+            <span>Nhập Môn Từ Con Số 0 (Bảng Pinyin 15 Phút)</span>
           </Link>
         </div>
 
@@ -566,7 +601,7 @@ export function Hsk1InteractiveEbook() {
 
             {/* Inline Free Preview: First 10 Words of Chapter 2 */}
             <div className="space-y-4 border-t border-[var(--border-hairline)] pt-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
                     Học thử miễn phí trực tiếp · Chương 2 (10 / {HSK1_VOCAB_ITEMS.length} từ)
@@ -575,9 +610,25 @@ export function Hsk1InteractiveEbook() {
                     10 Từ Vựng Đầu Tiên — Chủ đề 1: Chào hỏi, Đại từ &amp; Giao tiếp cơ bản
                   </h2>
                 </div>
-                <span className="font-mono-tabular text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
-                  Từ #001 – #010 mở miễn phí
-                </span>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={beginnerMode}
+                    onClick={handleToggleBeginnerMode}
+                    className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                      beginnerMode
+                        ? 'border-[#D4AF37] bg-[#0F294A] text-white'
+                        : 'border-[#D4AF37]/60 bg-[var(--bg-surface)] text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5]'
+                    }`}
+                  >
+                    <Type className="h-3.5 w-3.5 text-[#D4AF37]" />
+                    <span>Chế độ Người mới (Pinyin cỡ lớn)</span>
+                  </button>
+                  <span className="font-mono-tabular text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
+                    Từ #001 – #010 mở miễn phí
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -594,31 +645,56 @@ export function Hsk1InteractiveEbook() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 space-y-1.5">
-                          <div className="flex flex-wrap items-baseline gap-2">
-                            <span className="font-mono-tabular text-[11px] font-bold text-[#B45309] dark:text-[#D4AF37]">
-                              #{String(item.order).padStart(3, '0')}
-                            </span>
-                            <span className="font-hanzi text-2xl font-bold leading-none text-[#0F294A] dark:text-[#FAF8F5]">
-                              {item.hanzi}
-                            </span>
-                          </div>
-                          <p className="text-xs leading-relaxed text-[var(--text-ink)]">
-                            <strong className="font-hanzi text-[#0F294A] dark:text-[#FAF8F5]">
-                              {item.hanzi}
-                            </strong>{' '}
-                            |{' '}
-                            <strong className="text-[#B45309] dark:text-[#D4AF37]">
-                              {item.pinyin}
-                            </strong>{' '}
-                            |{' '}
-                            <span className="font-semibold text-[var(--text-muted)]">
-                              {item.hanViet}
-                            </span>{' '}
-                            |{' '}
-                            <strong className="text-[#0F766E] dark:text-[#5EEAD4]">
-                              {item.meaning}
-                            </strong>
-                          </p>
+                          {beginnerMode ? (
+                            <div className="space-y-0.5">
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="font-mono-tabular text-[11px] font-bold text-[#B45309] dark:text-[#D4AF37]">
+                                  #{String(item.order).padStart(3, '0')}
+                                </span>
+                                <span className="text-xl font-bold leading-tight text-[#B45309] dark:text-[#D4AF37]">
+                                  {item.pinyin}
+                                </span>
+                              </div>
+                              <p className="font-hanzi text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                {item.hanzi} ·{' '}
+                                <span className="font-sans text-xs font-semibold text-[var(--text-muted)]">
+                                  {item.hanViet}
+                                </span>{' '}
+                                ·{' '}
+                                <span className="font-sans text-xs font-bold text-[#0F766E] dark:text-[#5EEAD4]">
+                                  {item.meaning}
+                                </span>
+                              </p>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="font-mono-tabular text-[11px] font-bold text-[#B45309] dark:text-[#D4AF37]">
+                                  #{String(item.order).padStart(3, '0')}
+                                </span>
+                                <span className="font-hanzi text-2xl font-bold leading-none text-[#0F294A] dark:text-[#FAF8F5]">
+                                  {item.hanzi}
+                                </span>
+                              </div>
+                              <p className="text-xs leading-relaxed text-[var(--text-ink)]">
+                                <strong className="font-hanzi text-[#0F294A] dark:text-[#FAF8F5]">
+                                  {item.hanzi}
+                                </strong>{' '}
+                                |{' '}
+                                <strong className="text-[#B45309] dark:text-[#D4AF37]">
+                                  {item.pinyin}
+                                </strong>{' '}
+                                |{' '}
+                                <span className="font-semibold text-[var(--text-muted)]">
+                                  {item.hanViet}
+                                </span>{' '}
+                                |{' '}
+                                <strong className="text-[#0F766E] dark:text-[#5EEAD4]">
+                                  {item.meaning}
+                                </strong>
+                              </p>
+                            </>
+                          )}
                         </div>
 
                         <div className="flex shrink-0 flex-col gap-1">
@@ -646,12 +722,25 @@ export function Hsk1InteractiveEbook() {
 
                       <div className="flex items-start justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
                         <div className="min-w-0 space-y-0.5 text-xs">
-                          <p className="font-hanzi text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                            {item.exampleHanzi}
-                          </p>
-                          <p className="font-medium text-[#B45309] dark:text-[#D4AF37]">
-                            {item.examplePinyin}
-                          </p>
+                          {beginnerMode ? (
+                            <>
+                              <p className="text-base font-bold leading-snug text-[#B45309] dark:text-[#D4AF37]">
+                                {item.examplePinyin}
+                              </p>
+                              <p className="font-hanzi text-xs font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
+                                {item.exampleHanzi}
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <p className="font-hanzi text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                {item.exampleHanzi}
+                              </p>
+                              <p className="font-medium text-[#B45309] dark:text-[#D4AF37]">
+                                {item.examplePinyin}
+                              </p>
+                            </>
+                          )}
                           <p className="text-[var(--text-muted)]">{item.exampleMeaning}</p>
                         </div>
 
@@ -848,12 +937,25 @@ export function Hsk1InteractiveEbook() {
                                     <p className="text-[11px] font-bold text-[var(--text-muted)]">
                                       Ví dụ {idx + 1}
                                     </p>
-                                    <p className="font-hanzi text-base font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
-                                      {ex.hanzi}
-                                    </p>
-                                    <p className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
-                                      {ex.pinyin}
-                                    </p>
+                                    {beginnerMode ? (
+                                      <>
+                                        <p className="text-base font-bold leading-snug text-[#B45309] dark:text-[#D4AF37]">
+                                          {ex.pinyin}
+                                        </p>
+                                        <p className="font-hanzi text-xs font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
+                                          {ex.hanzi}
+                                        </p>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <p className="font-hanzi text-base font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
+                                          {ex.hanzi}
+                                        </p>
+                                        <p className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                                          {ex.pinyin}
+                                        </p>
+                                      </>
+                                    )}
                                     <p className="text-xs text-[var(--text-muted)]">{ex.meaning}</p>
                                   </div>
 
@@ -888,12 +990,25 @@ export function Hsk1InteractiveEbook() {
                                           key={`free-${rule.id}-ex-${idx}-ch-${cIdx}`}
                                           className="rounded-lg border border-[#D4AF37]/35 bg-[#FAF8F5] px-2 py-1 dark:bg-[#1E222B]"
                                         >
-                                          <p className="font-hanzi text-xs font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                                            {chunk.hanzi}
-                                          </p>
-                                          <p className="text-[10px] font-semibold text-[#B45309] dark:text-[#D4AF37]">
-                                            {chunk.pinyin}
-                                          </p>
+                                          {beginnerMode ? (
+                                            <>
+                                              <p className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
+                                                {chunk.pinyin}
+                                              </p>
+                                              <p className="font-hanzi text-[11px] font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
+                                                {chunk.hanzi}
+                                              </p>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <p className="font-hanzi text-xs font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                                {chunk.hanzi}
+                                              </p>
+                                              <p className="text-[10px] font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                                                {chunk.pinyin}
+                                              </p>
+                                            </>
+                                          )}
                                           <p className="text-[10px] text-[#0F766E] dark:text-[#5EEAD4]">
                                             {chunk.meaning}
                                           </p>
@@ -1102,6 +1217,14 @@ export function Hsk1InteractiveEbook() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/nhap-mon"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37] bg-[#FAF8F5] px-4 py-2 text-xs font-bold text-[#0F294A] transition-colors hover:bg-[var(--bg-subtle)] dark:bg-[#171A21] dark:text-[#FAF8F5] whitespace-nowrap"
+            >
+              <Sparkles className="h-4 w-4 text-[#D4AF37]" />
+              <span>Nhập môn Từ Con Số 0 (Pinyin &amp; 7 Ngày)</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => setWizardOpen(true)}
@@ -1192,6 +1315,21 @@ export function Hsk1InteractiveEbook() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={beginnerMode}
+              onClick={handleToggleBeginnerMode}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                beginnerMode
+                  ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0F294A]'
+                  : 'border-[#D4AF37]/65 bg-[var(--bg-surface)] text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5]'
+              }`}
+            >
+              <Type className="h-4 w-4" />
+              <span>Chế độ Người mới (Pinyin cỡ lớn)</span>
+            </button>
+
             <button
               type="button"
               aria-pressed={hidePinyin}
@@ -1397,35 +1535,62 @@ export function Hsk1InteractiveEbook() {
                     </div>
 
                     <div className="space-y-2 border-t border-[var(--border-hairline)] pt-2.5">
-                      <p className="font-hanzi text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                        {tone.sampleHanzi}
-                      </p>
+                      {beginnerMode && !maskPinyin ? (
+                        <>
+                          <p className="text-xl font-bold leading-snug text-[#B45309] dark:text-[#D4AF37]">
+                            {tone.samplePinyin}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-hanzi text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                              {tone.sampleHanzi}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
+                              className={`text-left transition-colors ${
+                                maskMeaning
+                                  ? 'rounded-md border border-dashed border-[#D4AF37] bg-[#FAF8F5] px-2 py-0.5 text-[#92400E] dark:bg-[#20242D] dark:text-[#FCD34D] cursor-pointer'
+                                  : 'text-[var(--text-muted)]'
+                              }`}
+                            >
+                              {maskMeaning ? 'Đã che nghĩa (chạm để xem)' : tone.sampleMeaning}
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-hanzi text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                            {tone.sampleHanzi}
+                          </p>
 
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
-                          className={`text-left font-semibold transition-colors ${
-                            maskPinyin
-                              ? 'rounded-md border border-dashed border-[#D4AF37] bg-[#FAF8F5] px-2 py-0.5 text-[#92400E] dark:bg-[#20242D] dark:text-[#FCD34D] cursor-pointer'
-                              : 'text-[#B45309] dark:text-[#D4AF37]'
-                          }`}
-                        >
-                          {maskPinyin ? 'Đã che Pinyin (chạm để xem)' : tone.samplePinyin}
-                        </button>
-                        <span aria-hidden="true">·</span>
-                        <button
-                          type="button"
-                          onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
-                          className={`text-left transition-colors ${
-                            maskMeaning
-                              ? 'rounded-md border border-dashed border-[#D4AF37] bg-[#FAF8F5] px-2 py-0.5 text-[#92400E] dark:bg-[#20242D] dark:text-[#FCD34D] cursor-pointer'
-                              : 'text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {maskMeaning ? 'Đã che nghĩa (chạm để xem)' : tone.sampleMeaning}
-                        </button>
-                      </div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
+                              className={`text-left font-semibold transition-colors ${
+                                maskPinyin
+                                  ? 'rounded-md border border-dashed border-[#D4AF37] bg-[#FAF8F5] px-2 py-0.5 text-[#92400E] dark:bg-[#20242D] dark:text-[#FCD34D] cursor-pointer'
+                                  : 'text-[#B45309] dark:text-[#D4AF37]'
+                              }`}
+                            >
+                              {maskPinyin ? 'Đã che Pinyin (chạm để xem)' : tone.samplePinyin}
+                            </button>
+                            <span aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
+                              className={`text-left transition-colors ${
+                                maskMeaning
+                                  ? 'rounded-md border border-dashed border-[#D4AF37] bg-[#FAF8F5] px-2 py-0.5 text-[#92400E] dark:bg-[#20242D] dark:text-[#FCD34D] cursor-pointer'
+                                  : 'text-[var(--text-muted)]'
+                              }`}
+                            >
+                              {maskMeaning ? 'Đã che nghĩa (chạm để xem)' : tone.sampleMeaning}
+                            </button>
+                          </div>
+                        </>
+                      )}
 
                       <div className="no-print flex flex-wrap items-center gap-2 pt-1">
                         <button
@@ -1537,9 +1702,20 @@ export function Hsk1InteractiveEbook() {
                             <div className="space-y-2">
                               <div className="flex flex-wrap items-start justify-between gap-2">
                                 <div>
-                                  <p className="font-hanzi text-2xl font-bold leading-tight text-[#0F294A] dark:text-[#FAF8F5]">
-                                    {ex.hanzi}
-                                  </p>
+                                  {beginnerMode && !maskPinyin ? (
+                                    <>
+                                      <p className="text-xl font-bold leading-tight text-[#B45309] dark:text-[#D4AF37]">
+                                        {ex.spokenPinyin}
+                                      </p>
+                                      <p className="font-hanzi mt-0.5 text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                        {ex.hanzi}
+                                      </p>
+                                    </>
+                                  ) : (
+                                    <p className="font-hanzi text-2xl font-bold leading-tight text-[#0F294A] dark:text-[#FAF8F5]">
+                                      {ex.hanzi}
+                                    </p>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
@@ -1706,6 +1882,7 @@ export function Hsk1InteractiveEbook() {
             ttsPlaying={ttsPlaying}
             ttsLoading={ttsLoading}
             activeTag={activeTag}
+            beginnerMode={beginnerMode}
           />
         </section>
       )}
@@ -1796,26 +1973,42 @@ export function Hsk1InteractiveEbook() {
                           {/* Word Head */}
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 space-y-1.5">
-                              <div className="flex flex-wrap items-baseline gap-2.5">
-                                <span className="font-mono-tabular rounded-md border border-[#D4AF37]/50 bg-[#0F294A] px-2 py-0.5 text-[11px] font-bold text-[#D4AF37]">
-                                  #{String(item.order).padStart(3, '0')}
-                                </span>
-                                <span className="font-hanzi text-3xl font-bold leading-none text-[#0F294A] dark:text-[#FAF8F5]">
-                                  {item.hanzi}
-                                </span>
+                              {beginnerMode && !maskPinyin ? (
+                                <div className="space-y-0.5">
+                                  <div className="flex flex-wrap items-baseline gap-2.5">
+                                    <span className="font-mono-tabular rounded-md border border-[#D4AF37]/50 bg-[#0F294A] px-2 py-0.5 text-[11px] font-bold text-[#D4AF37]">
+                                      #{String(item.order).padStart(3, '0')}
+                                    </span>
+                                    <span className="text-2xl font-bold leading-tight text-[#B45309] dark:text-[#D4AF37]">
+                                      {item.pinyin}
+                                    </span>
+                                  </div>
+                                  <p className="font-hanzi text-sm font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                    {item.hanzi}
+                                  </p>
+                                </div>
+                              ) : (
+                                <div className="flex flex-wrap items-baseline gap-2.5">
+                                  <span className="font-mono-tabular rounded-md border border-[#D4AF37]/50 bg-[#0F294A] px-2 py-0.5 text-[11px] font-bold text-[#D4AF37]">
+                                    #{String(item.order).padStart(3, '0')}
+                                  </span>
+                                  <span className="font-hanzi text-3xl font-bold leading-none text-[#0F294A] dark:text-[#FAF8F5]">
+                                    {item.hanzi}
+                                  </span>
 
-                                <button
-                                  type="button"
-                                  onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
-                                  className={`text-left text-sm font-bold transition-colors ${
-                                    maskPinyin
-                                      ? 'rounded-md border border-dashed border-[#D4AF37] bg-[var(--bg-surface)] px-2 py-0.5 text-xs text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
-                                      : 'text-[#B45309] dark:text-[#D4AF37]'
-                                  }`}
-                                >
-                                  {maskPinyin ? 'Đã che Pinyin (chạm xem)' : item.pinyin}
-                                </button>
-                              </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
+                                    className={`text-left text-sm font-bold transition-colors ${
+                                      maskPinyin
+                                        ? 'rounded-md border border-dashed border-[#D4AF37] bg-[var(--bg-surface)] px-2 py-0.5 text-xs text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                        : 'text-[#B45309] dark:text-[#D4AF37]'
+                                    }`}
+                                  >
+                                    {maskPinyin ? 'Đã che Pinyin (chạm xem)' : item.pinyin}
+                                  </button>
+                                </div>
+                              )}
 
                               {/* Structured 4-field format: Chữ Hán | Pinyin | Âm Hán Việt | Nghĩa tiếng Việt */}
                               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-relaxed">
@@ -1903,20 +2096,33 @@ export function Hsk1InteractiveEbook() {
                           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0 flex-1 space-y-1">
-                                <p className="font-hanzi text-sm font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
-                                  {item.exampleHanzi}
-                                </p>
-                                <button
-                                  type="button"
-                                  onClick={() => hidePinyin && toggleRevealItem(exPinyinKey)}
-                                  className={`block text-left text-xs transition-colors ${
-                                    maskExPinyin
-                                      ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
-                                      : 'font-medium text-[#B45309] dark:text-[#D4AF37]'
-                                  }`}
-                                >
-                                  {maskExPinyin ? 'Đã che Pinyin câu ví dụ' : item.examplePinyin}
-                                </button>
+                                {beginnerMode && !maskExPinyin ? (
+                                  <>
+                                    <p className="text-base font-bold leading-snug text-[#B45309] dark:text-[#D4AF37]">
+                                      {item.examplePinyin}
+                                    </p>
+                                    <p className="font-hanzi text-xs font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
+                                      {item.exampleHanzi}
+                                    </p>
+                                  </>
+                                ) : (
+                                  <>
+                                    <p className="font-hanzi text-sm font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
+                                      {item.exampleHanzi}
+                                    </p>
+                                    <button
+                                      type="button"
+                                      onClick={() => hidePinyin && toggleRevealItem(exPinyinKey)}
+                                      className={`block text-left text-xs transition-colors ${
+                                        maskExPinyin
+                                          ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                          : 'font-medium text-[#B45309] dark:text-[#D4AF37]'
+                                      }`}
+                                    >
+                                      {maskExPinyin ? 'Đã che Pinyin câu ví dụ' : item.examplePinyin}
+                                    </button>
+                                  </>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => hideMeaning && toggleRevealItem(exMeaningKey)}
@@ -2188,20 +2394,33 @@ export function Hsk1InteractiveEbook() {
                                     <p className="text-[11px] font-bold text-[var(--text-muted)]">
                                       Ví dụ {idx + 1}
                                     </p>
-                                    <p className="font-hanzi text-base font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
-                                      {ex.hanzi}
-                                    </p>
-                                    <button
-                                      type="button"
-                                      onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
-                                      className={`block text-left text-xs font-semibold ${
-                                        maskPinyin
-                                          ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
-                                          : 'text-[#B45309] dark:text-[#D4AF37]'
-                                      }`}
-                                    >
-                                      {maskPinyin ? 'Đã che Pinyin (chạm xem)' : ex.pinyin}
-                                    </button>
+                                    {beginnerMode && !maskPinyin ? (
+                                      <>
+                                        <p className="text-base font-bold leading-snug text-[#B45309] dark:text-[#D4AF37]">
+                                          {ex.pinyin}
+                                        </p>
+                                        <p className="font-hanzi text-xs font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
+                                          {ex.hanzi}
+                                        </p>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <p className="font-hanzi text-base font-bold leading-snug text-[#0F294A] dark:text-[#FAF8F5]">
+                                          {ex.hanzi}
+                                        </p>
+                                        <button
+                                          type="button"
+                                          onClick={() => hidePinyin && toggleRevealItem(pinyinKey)}
+                                          className={`block text-left text-xs font-semibold ${
+                                            maskPinyin
+                                              ? 'rounded border border-dashed border-[#D4AF37] px-1.5 py-0.5 text-[#92400E] dark:text-[#FCD34D] cursor-pointer'
+                                              : 'text-[#B45309] dark:text-[#D4AF37]'
+                                          }`}
+                                        >
+                                          {maskPinyin ? 'Đã che Pinyin (chạm xem)' : ex.pinyin}
+                                        </button>
+                                      </>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => hideMeaning && toggleRevealItem(meaningKey)}
@@ -2265,13 +2484,26 @@ export function Hsk1InteractiveEbook() {
                                           key={`${rule.id}-ex-${idx}-ch-${cIdx}`}
                                           className="rounded-lg border border-[#D4AF37]/35 bg-[#FAF8F5] px-2.5 py-1.5 dark:bg-[#1E222B]"
                                         >
-                                          <p className="font-hanzi text-sm font-bold leading-tight text-[#0F294A] dark:text-[#FAF8F5]">
-                                            {chunk.hanzi}
-                                          </p>
-                                          {!maskPinyin && (
-                                            <p className="mt-0.5 text-[11px] font-semibold leading-tight text-[#B45309] dark:text-[#D4AF37]">
-                                              {chunk.pinyin}
-                                            </p>
+                                          {beginnerMode && !maskPinyin ? (
+                                            <>
+                                              <p className="text-xs font-bold leading-tight text-[#B45309] dark:text-[#D4AF37]">
+                                                {chunk.pinyin}
+                                              </p>
+                                              <p className="font-hanzi mt-0.5 text-[11px] font-semibold leading-tight text-[#0F294A] dark:text-[#FAF8F5]">
+                                                {chunk.hanzi}
+                                              </p>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <p className="font-hanzi text-sm font-bold leading-tight text-[#0F294A] dark:text-[#FAF8F5]">
+                                                {chunk.hanzi}
+                                              </p>
+                                              {!maskPinyin && (
+                                                <p className="mt-0.5 text-[11px] font-semibold leading-tight text-[#B45309] dark:text-[#D4AF37]">
+                                                  {chunk.pinyin}
+                                                </p>
+                                              )}
+                                            </>
                                           )}
                                           {!maskMeaning && (
                                             <p className="mt-0.5 text-[11px] leading-tight text-[#0F766E] dark:text-[#5EEAD4]">

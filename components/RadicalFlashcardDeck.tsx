@@ -26,6 +26,7 @@ interface RadicalFlashcardDeckProps {
   ttsPlaying?: boolean;
   ttsLoading?: boolean;
   activeTag?: string | null;
+  beginnerMode?: boolean;
   onRequestUnlock?: () => void;
 }
 
@@ -76,6 +77,7 @@ export function RadicalFlashcardDeck({
   ttsPlaying: externalPlaying,
   ttsLoading: externalLoading,
   activeTag: externalActiveTag,
+  beginnerMode = false,
   onRequestUnlock,
 }: RadicalFlashcardDeckProps) {
   const internalTts = useBeijingTTS();
@@ -478,9 +480,20 @@ export function RadicalFlashcardDeck({
                                     : 'border-[#D4AF37]/45 bg-[var(--bg-surface)] text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5]'
                                 }`}
                               >
-                                <span className={`font-hanzi font-bold leading-tight ${sizeClass}`}>
-                                  {ex.hanzi}
-                                </span>
+                                <div className="flex flex-col items-center">
+                                  {beginnerMode && (
+                                    <span className="text-[11px] font-bold leading-tight text-[#D4AF37]">
+                                      {ex.pinyin}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`font-hanzi font-bold leading-tight ${
+                                      beginnerMode ? 'text-xs opacity-90' : sizeClass
+                                    }`}
+                                  >
+                                    {ex.hanzi}
+                                  </span>
+                                </div>
                                 {isPlayingThis && (
                                   <Volume2 className="mt-0.5 h-3 w-3 text-[#D4AF37]" />
                                 )}
@@ -498,14 +511,25 @@ export function RadicalFlashcardDeck({
                         className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-[#0F766E]/35 bg-[#F0FDFA] px-3 py-2 dark:bg-[#0F766E]/20"
                       >
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-baseline gap-2">
-                            <span className="font-hanzi text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                              {activeExample.hanzi}
-                            </span>
-                            <span className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
-                              {activeExample.pinyin}
-                            </span>
-                          </div>
+                          {beginnerMode ? (
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <span className="text-lg font-bold text-[#B45309] dark:text-[#D4AF37]">
+                                {activeExample.pinyin}
+                              </span>
+                              <span className="font-hanzi text-xs font-semibold text-[#0F294A] dark:text-[#FAF8F5]">
+                                {activeExample.hanzi}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <span className="font-hanzi text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                                {activeExample.hanzi}
+                              </span>
+                              <span className="text-xs font-bold text-[#B45309] dark:text-[#D4AF37]">
+                                {activeExample.pinyin}
+                              </span>
+                            </div>
+                          )}
                           <p className="truncate text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4]">
                             {activeExample.meaning}
                           </p>
