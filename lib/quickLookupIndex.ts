@@ -9,6 +9,7 @@ import { HSK1_RADICALS_36 } from '@/lib/hsk1RadicalsData';
 import { HSK1_GRAMMAR_25_RULES } from '@/lib/hsk1Grammar25Data';
 import { DEFAULT_FLASHCARDS } from '@/lib/learningData';
 import {
+  extractCleanVariantGlyphs,
   findRadicalByGlyph,
   RADICALS_214,
   type KangxiRadicalEntry,
@@ -188,7 +189,13 @@ const EXTRA_FALLBACK_RADICAL_MAP: Record<string, string> = {
   饭: '食',
   馆: '食',
   医: '匚',
-  院: '阝',
+  院: '阜',
+  阿: '阜',
+  阳: '阜',
+  阴: '阜',
+  都: '邑',
+  邻: '邑',
+  邮: '邑',
   朋: '月',
   友: '又',
   老: '老',
@@ -198,6 +205,37 @@ const EXTRA_FALLBACK_RADICAL_MAP: Record<string, string> = {
   高: '高',
   客: '宀',
   气: '气',
+  读: '言',
+  认: '言',
+  识: '言',
+  课: '言',
+  诉: '言',
+  贵: '貝',
+  苹: '艸',
+  错: '金',
+  银: '金',
+  进: '辵',
+  送: '辵',
+  边: '辵',
+  饮: '食',
+  饿: '食',
+  马: '馬',
+  鱼: '魚',
+  鸟: '鳥',
+  鸡: '鳥',
+  见: '見',
+  觉: '見',
+  视: '見',
+  飞: '飛',
+  风: '風',
+  雨: '雨',
+  雪: '雨',
+  零: '雨',
+  面: '面',
+  黑: '黑',
+  白: '白',
+  百: '白',
+  的: '白',
 };
 
 export function decomposeHanziRadicals(hanzi: string): QuickLookupRadicalPart[] {
@@ -211,9 +249,18 @@ export function decomposeHanziRadicals(hanzi: string): QuickLookupRadicalPart[] 
 
   return uniqueChars.map((ch) => {
     const dict = getHanziEntry(ch);
-    const radicalGlyph = dict
+    let radicalGlyph = dict
       ? Array.from(dict.radical.split('(')[0]?.trim() || ch)[0] || ch
       : EXTRA_FALLBACK_RADICAL_MAP[ch] ?? ch;
+    if (radicalGlyph === '阝') {
+      if (dict?.radical.includes('Phụ') || dict?.radical.includes('trái')) {
+        radicalGlyph = '阜';
+      } else if (dict?.radical.includes('Ấp') || dict?.radical.includes('phải')) {
+        radicalGlyph = '邑';
+      } else if (EXTRA_FALLBACK_RADICAL_MAP[ch]) {
+        radicalGlyph = EXTRA_FALLBACK_RADICAL_MAP[ch];
+      }
+    }
     const kangxiRadical = findRadicalByGlyph(radicalGlyph) ?? findRadicalByGlyph(ch);
     const mnemonicNote =
       (kangxiRadical ? HSK1_RADICAL_MNEMONIC_BY_GLYPH.get(kangxiRadical.radical) : undefined) ??
@@ -430,28 +477,140 @@ export function searchQuickLookup(rawQuery: string, limit = 36): QuickLookupEntr
   return scored.slice(0, limit).map((s) => s.entry);
 }
 
-export function searchRadicals214(rawQuery: string, strokeFilter: number | 'all' = 'all'): KangxiRadicalEntry[] {
-  const norm = normalizeVietnameseText(rawQuery);
+export function searchRadicals214(
+  rawQuery: string,
+  strokeFilter: number | 'all' = 'all'
+): KangxiRadicalEntry[] {
+  const trimmed = rawQuery.trim();
+  const norm = normalizeVietnameseText(trimmed);
   const compact = norm.replace(/\s+/g, '');
+  const numericQuery = compact.replace(/^#/, '');
+  const pinyinQuery = buildPinyinSearchKeys(trimmed);
+  const queryPinyinCompact = pinyinQuery.compact || compact;
+  const queryPinyinAltCompact = pinyinQuery.altCompact || compact;
+  const lowerRaw = trimmed.toLowerCase();
 
   return RADICALS_214.filter((item) => {
     if (strokeFilter !== 'all' && item.strokes !== strokeFilter) {
       return false;
     }
-    if (!norm) return true;
-    const pinyinPlain = buildPinyinSearchKeys(item.pinyin).compact;
+    if (!trimmed) return true;
+
+    const cleanVariants = extractCleanVariantGlyphs(item.variants);
+    const glyphMatch =
+      item.radical.includes(trimmed) ||
+      trimmed.includes(item.radical) ||
+      cleanVariants.some((v) => v.includes(trimmed) || trimmed.includes(v)) ||
+      (item.variants?.some((v) => v.toLowerCase().includes(lowerRaw)) ?? false);
+
+    if (glyphMatch) return true;
+
+    if (numericQuery && /^\d+$/.test(numericQuery) && String(item.number) === numericQuery) {
+      return true;
+    }
+
+    const itemPinyinKeys = buildPinyinSearchKeys(item.pinyin);
+    const pinyinMatch =
+      item.pinyin.toLowerCase().includes(lowerRaw) ||
+      (queryPinyinCompact.length > 0 &&
+        (itemPinyinKeys.compact.includes(queryPinyinCompact) ||
+          itemPinyinKeys.altCompact.includes(queryPinyinCompact) ||
+          itemPinyinKeys.compact.includes(queryPinyinAltCompact)));
+
+    if (pinyinMatch) return true;
+
     const hanVietNorm = normalizeVietnameseText(item.hanViet);
     const meaningNorm = normalizeVietnameseText(item.meaning);
-    const variantMatch = item.variants?.some((v) => v.includes(rawQuery.trim())) ?? false;
-    const sampleMatch = item.sampleChars.some((c) => c.includes(rawQuery.trim()));
-    return (
-      item.radical.includes(rawQuery.trim()) ||
-      String(item.number) === compact ||
-      pinyinPlain.includes(compact) ||
-      hanVietNorm.includes(norm) ||
-      meaningNorm.includes(norm) ||
-      variantMatch ||
-      sampleMatch
-    );
+    const sampleMatch = item.sampleChars.some((c) => c.includes(trimmed));
+
+    return hanVietNorm.includes(norm) || meaningNorm.includes(norm) || sampleMatch;
   });
+}
+
+const HSK1_VOCAB_BY_RADICAL_MAP: Map<number, QuickLookupEntry[]> = (() => {
+  const map = new Map<number, QuickLookupEntry[]>();
+  const hsk1Entries = QUICK_LOOKUP_ENTRIES.filter(
+    (e) => e.sourceLabel === 'HSK 1 (3.0)' || e.sourceLabel === 'HSK 1'
+  );
+
+  for (const entry of hsk1Entries) {
+    const matchedNumbers = new Set<number>();
+    const parts = decomposeHanziRadicals(entry.hanzi);
+    for (const part of parts) {
+      if (part.kangxiRadical) {
+        matchedNumbers.add(part.kangxiRadical.number);
+      }
+    }
+
+    // Kiểm tra thêm ký tự bộ thủ trực tiếp hoặc biến thể đơn nghĩa có mặt trong chữ HSK 1
+    const chars = Array.from(entry.hanzi);
+    for (const rad of RADICALS_214) {
+      if (matchedNumbers.has(rad.number)) continue;
+      if (chars.includes(rad.radical)) {
+        matchedNumbers.add(rad.number);
+        continue;
+      }
+      const cleanVars = extractCleanVariantGlyphs(rad.variants);
+      if (cleanVars.some((v) => v !== '阝' && chars.includes(v))) {
+        matchedNumbers.add(rad.number);
+      }
+    }
+
+    for (const radNum of matchedNumbers) {
+      const list = map.get(radNum) ?? [];
+      if (!list.some((item) => item.hanzi === entry.hanzi)) {
+        list.push(entry);
+        map.set(radNum, list);
+      }
+    }
+  }
+
+  return map;
+})();
+
+export function findHsk1VocabForRadical(
+  radicalNumber: number,
+  limit = 10
+): QuickLookupEntry[] {
+  const list = HSK1_VOCAB_BY_RADICAL_MAP.get(radicalNumber) ?? [];
+  return limit > 0 ? list.slice(0, limit) : list;
+}
+
+export function findMatchingRadicalsForQuickLookup(
+  rawQuery: string,
+  limit = 4
+): KangxiRadicalEntry[] {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return [];
+  const norm = normalizeVietnameseText(trimmed);
+  const compact = norm.replace(/\s+/g, '');
+  const lowerRaw = trimmed.toLowerCase();
+
+  const matches: { radical: KangxiRadicalEntry; score: number }[] = [];
+
+  for (const r of RADICALS_214) {
+    const cleanVars = extractCleanVariantGlyphs(r.variants);
+    const pKeys = buildPinyinSearchKeys(r.pinyin);
+    const hvNorm = normalizeVietnameseText(r.hanViet);
+    let score = 0;
+
+    if (r.radical === trimmed || cleanVars.includes(trimmed)) {
+      score = 120;
+    } else if (
+      pKeys.compact === compact ||
+      pKeys.altCompact === compact ||
+      r.pinyin.toLowerCase() === lowerRaw
+    ) {
+      score = 95;
+    } else if (hvNorm === norm) {
+      score = 90;
+    }
+
+    if (score > 0) {
+      matches.push({ radical: r, score });
+    }
+  }
+
+  matches.sort((a, b) => b.score - a.score || a.radical.number - b.radical.number);
+  return matches.slice(0, limit).map((m) => m.radical);
 }

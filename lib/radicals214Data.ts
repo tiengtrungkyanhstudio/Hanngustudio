@@ -13,7 +13,7 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 1, radical: '一', strokes: 1, pinyin: 'yī', hanViet: 'Nhất', meaning: 'số một, nét ngang', sampleChars: ['一', '三', '上', '下'] },
   { number: 2, radical: '丨', strokes: 1, pinyin: 'gǔn', hanViet: 'Cổn', meaning: 'nét sổ dọc, thông suốt', sampleChars: ['中', '丰', '串'] },
   { number: 3, radical: '丶', strokes: 1, pinyin: 'zhǔ', hanViet: 'Chủ', meaning: 'nét chấm, ngọn đèn', sampleChars: ['主', '丸', '丹'] },
-  { number: 4, radical: '丿', strokes: 1, pinyin: 'piě', hanViet: 'Phiệt', meaning: 'nét phẩy sang trái', sampleChars: ['久', '么', '之'] },
+  { number: 4, radical: '丿', variants: ['乀', '乁'], strokes: 1, pinyin: 'piě', hanViet: 'Phiệt', meaning: 'nét phẩy sang trái', sampleChars: ['久', '么', '之'] },
   { number: 5, radical: '乙', variants: ['乚', '乛'], strokes: 1, pinyin: 'yǐ', hanViet: 'Ất', meaning: 'vị trí thứ 2, nét cong gập', sampleChars: ['九', '也', '书', '买'] },
   { number: 6, radical: '亅', strokes: 1, pinyin: 'jué', hanViet: 'Quyết', meaning: 'nét sổ có móc', sampleChars: ['了', '事', '予'] },
   { number: 7, radical: '二', strokes: 2, pinyin: 'èr', hanViet: 'Nhị', meaning: 'số hai', sampleChars: ['二', '五', '些', '亚'] },
@@ -27,7 +27,7 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 15, radical: '冫', strokes: 2, pinyin: 'bīng', hanViet: 'Băng', meaning: 'nước đá, lạnh giá', sampleChars: ['冰', '冷', '凉', '准'] },
   { number: 16, radical: '几', strokes: 2, pinyin: 'jǐ', hanViet: 'Kỷ', meaning: 'cái bàn nhỏ, ghế tựa', sampleChars: ['几', '机', '风', '凭'] },
   { number: 17, radical: '凵', strokes: 2, pinyin: 'kǎn', hanViet: 'Khảm', meaning: 'hố trũng, há miệng', sampleChars: ['出', '画', '山'] },
-  { number: 18, radical: '刀', variants: ['刂'], strokes: 2, pinyin: 'dāo', hanViet: 'Đao', meaning: 'con dao, cắt gọt', sampleChars: ['刀', '分', '到', '别'] },
+  { number: 18, radical: '刀', variants: ['刂', '⺈'], strokes: 2, pinyin: 'dāo', hanViet: 'Đao', meaning: 'con dao, cắt gọt', sampleChars: ['刀', '分', '到', '别'] },
   { number: 19, radical: '力', strokes: 2, pinyin: 'lì', hanViet: 'Lực', meaning: 'sức mạnh, nỗ lực', sampleChars: ['力', '办', '加', '动'] },
   { number: 20, radical: '勹', strokes: 2, pinyin: 'bāo', hanViet: 'Bao', meaning: 'bao bọc, ôm ấp', sampleChars: ['包', '句', '勺', '勿'] },
   { number: 21, radical: '匕', strokes: 2, pinyin: 'bǐ', hanViet: 'Chủy', meaning: 'cái thìa, dao găm', sampleChars: ['比', '北', '化', '匙'] },
@@ -51,8 +51,8 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 39, radical: '子', strokes: 3, pinyin: 'zǐ', hanViet: 'Tử', meaning: 'con cái, đứa trẻ', sampleChars: ['子', '字', '学', '孩'] },
   { number: 40, radical: '宀', strokes: 3, pinyin: 'mián', hanViet: 'Miên', meaning: 'mái nhà', sampleChars: ['家', '安', '字', '室'] },
   { number: 41, radical: '寸', strokes: 3, pinyin: 'cùn', hanViet: 'Thốn', meaning: 'tấc (đơn vị đo)', sampleChars: ['对', '时', '封', '导'] },
-  { number: 42, radical: '小', variants: ['⺌'], strokes: 3, pinyin: 'xiǎo', hanViet: 'Tiểu', meaning: 'nhỏ bé', sampleChars: ['小', '少', '尔', '常'] },
-  { number: 43, radical: '尢', variants: ['尣'], strokes: 3, pinyin: 'wāng', hanViet: 'Uông', meaning: 'yếu ớt, què quặt', sampleChars: ['就', '尤', '尴'] },
+  { number: 42, radical: '小', variants: ['⺌', '⺍'], strokes: 3, pinyin: 'xiǎo', hanViet: 'Tiểu', meaning: 'nhỏ bé', sampleChars: ['小', '少', '尔', '常'] },
+  { number: 43, radical: '尢', variants: ['尣', '兀'], strokes: 3, pinyin: 'wāng', hanViet: 'Uông', meaning: 'yếu ớt, què quặt', sampleChars: ['就', '尤', '尴'] },
   { number: 44, radical: '尸', strokes: 3, pinyin: 'shī', hanViet: 'Thi', meaning: 'thân thể, mái che', sampleChars: ['居', '屋', '层', '尺'] },
   { number: 45, radical: '屮', strokes: 3, pinyin: 'chè', hanViet: 'Triệt', meaning: 'mầm non mới mọc', sampleChars: ['出', '屯'] },
   { number: 46, radical: '山', strokes: 3, pinyin: 'shān', hanViet: 'Sơn', meaning: 'núi non', sampleChars: ['山', '岁', '岛', '岸'] },
@@ -67,7 +67,7 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 55, radical: '廾', strokes: 3, pinyin: 'gǒng', hanViet: 'Củng', meaning: 'chắp hai tay', sampleChars: ['开', '异', '弄', '弃'] },
   { number: 56, radical: '弋', strokes: 3, pinyin: 'yì', hanViet: 'Dặc', meaning: 'bắn tên, cọc gỗ', sampleChars: ['式', '武', '代'] },
   { number: 57, radical: '弓', strokes: 3, pinyin: 'gōng', hanViet: 'Cung', meaning: 'cái cung tên', sampleChars: ['张', '弟', '引', '强'] },
-  { number: 58, radical: '彐', variants: ['彑'], strokes: 3, pinyin: 'jì', hanViet: 'Kệ', meaning: 'đầu con nhím', sampleChars: ['雪', '扫', '寻', '录'] },
+  { number: 58, radical: '彐', variants: ['彑', '⺕'], strokes: 3, pinyin: 'jì', hanViet: 'Kệ', meaning: 'đầu con nhím', sampleChars: ['雪', '扫', '寻', '录'] },
   { number: 59, radical: '彡', strokes: 3, pinyin: 'shān', hanViet: 'Sam', meaning: 'lông tóc, hoa văn', sampleChars: ['影', '形', '彩', '须'] },
   { number: 60, radical: '彳', strokes: 3, pinyin: 'chì', hanViet: 'Xích', meaning: 'bước chân đi', sampleChars: ['很', '行', '得', '往'] },
   { number: 61, radical: '心', variants: ['忄', '⺗'], strokes: 4, pinyin: 'xīn', hanViet: 'Tâm', meaning: 'trái tim, cảm xúc', sampleChars: ['心', '想', '忘', '忙'] },
@@ -105,7 +105,7 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 93, radical: '牛', variants: ['牜'], strokes: 4, pinyin: 'niú', hanViet: 'Ngưu', meaning: 'con trâu, con bò', sampleChars: ['牛', '物', '特', '慢'] },
   { number: 94, radical: '犬', variants: ['犭'], strokes: 4, pinyin: 'quǎn', hanViet: 'Khuyển', meaning: 'con chó, loài thú', sampleChars: ['狗', '猫', '猪', '猜'] },
   { number: 95, radical: '玄', strokes: 5, pinyin: 'xuán', hanViet: 'Huyền', meaning: 'màu đen huyền, huyền bí', sampleChars: ['玄', '率', '兹'] },
-  { number: 96, radical: '玉', variants: ['王'], strokes: 5, pinyin: 'yù', hanViet: 'Ngọc', meaning: 'viên ngọc, đá quý', sampleChars: ['玉', '王', '玩', '班'] },
+  { number: 96, radical: '玉', variants: ['王', '⺩'], strokes: 5, pinyin: 'yù', hanViet: 'Ngọc', meaning: 'viên ngọc, đá quý', sampleChars: ['玉', '王', '玩', '班'] },
   { number: 97, radical: '瓜', strokes: 5, pinyin: 'guā', hanViet: 'Qua', meaning: 'quả dưa', sampleChars: ['瓜', '弧', '瓣'] },
   { number: 98, radical: '瓦', strokes: 5, pinyin: 'wǎ', hanViet: 'Ngõa', meaning: 'viên ngói, đồ gốm', sampleChars: ['瓦', '瓶', '瓷'] },
   { number: 99, radical: '甘', strokes: 5, pinyin: 'gān', hanViet: 'Cam', meaning: 'ngọt ngào', sampleChars: ['甘', '甜', '甚'] },
@@ -129,17 +129,17 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 117, radical: '立', strokes: 5, pinyin: 'lì', hanViet: 'Lập', meaning: 'đứng thẳng, thiết lập', sampleChars: ['立', '站', '音', '童'] },
   { number: 118, radical: '竹', variants: ['⺮'], strokes: 6, pinyin: 'zhú', hanViet: 'Trúc', meaning: 'cây tre trúc', sampleChars: ['笑', '笔', '第', '筷'] },
   { number: 119, radical: '米', strokes: 6, pinyin: 'mǐ', hanViet: 'Mễ', meaning: 'hạt gạo', sampleChars: ['米', '粉', '糖', '精'] },
-  { number: 120, radical: '糸', variants: ['纟'], strokes: 6, pinyin: 'mì', hanViet: 'Mịch', meaning: 'sợi tơ, dây buộc', sampleChars: ['红', '绿', '给', '纸'] },
+  { number: 120, radical: '糸', variants: ['纟', '糹'], strokes: 6, pinyin: 'mì', hanViet: 'Mịch', meaning: 'sợi tơ, dây buộc', sampleChars: ['红', '绿', '给', '纸'] },
   { number: 121, radical: '缶', strokes: 6, pinyin: 'fǒu', hanViet: 'Phẫu', meaning: 'đồ sành gốm', sampleChars: ['缸', '缺', '罐'] },
-  { number: 122, radical: '网', variants: ['罒', '⺲'], strokes: 6, pinyin: 'wǎng', hanViet: 'Võng', meaning: 'cái lưới', sampleChars: ['网', '买', '置', '罗'] },
-  { number: 123, radical: '羊', variants: ['⺶'], strokes: 6, pinyin: 'yáng', hanViet: 'Dương', meaning: 'con dê, con cừu', sampleChars: ['羊', '美', '着', '样'] },
+  { number: 122, radical: '网', variants: ['罒', '⺲', '罓'], strokes: 6, pinyin: 'wǎng', hanViet: 'Võng', meaning: 'cái lưới', sampleChars: ['网', '买', '置', '罗'] },
+  { number: 123, radical: '羊', variants: ['⺶', '⺷'], strokes: 6, pinyin: 'yáng', hanViet: 'Dương', meaning: 'con dê, con cừu', sampleChars: ['羊', '美', '着', '样'] },
   { number: 124, radical: '羽', strokes: 6, pinyin: 'yǔ', hanViet: 'Vũ', meaning: 'lông vũ, đôi cánh', sampleChars: ['羽', '习', '翻', '翼'] },
   { number: 125, radical: '老', variants: ['耂'], strokes: 6, pinyin: 'lǎo', hanViet: 'Lão', meaning: 'già cả, lâu năm', sampleChars: ['老', '考', '者', '孝'] },
   { number: 126, radical: '而', strokes: 6, pinyin: 'ér', hanViet: 'Nhi', meaning: 'râu, và/mà', sampleChars: ['而', '耐', '需'] },
   { number: 127, radical: '耒', strokes: 6, pinyin: 'lěi', hanViet: 'Lỗi', meaning: 'cái cày ruộng', sampleChars: ['耕', '耗', '耘'] },
   { number: 128, radical: '耳', strokes: 6, pinyin: 'ěr', hanViet: 'Nhĩ', meaning: 'cái tai, lắng nghe', sampleChars: ['耳', '聊', '聪', '职'] },
   { number: 129, radical: '聿', variants: ['肀'], strokes: 6, pinyin: 'yù', hanViet: 'Duật', meaning: 'cây bút viết', sampleChars: ['笔', '律', '建'] },
-  { number: 130, radical: '肉', variants: ['月'], strokes: 6, pinyin: 'ròu', hanViet: 'Nhục', meaning: 'thịt, cơ thể', sampleChars: ['肉', '胖', '脚', '脸'] },
+  { number: 130, radical: '肉', variants: ['月', '⺼'], strokes: 6, pinyin: 'ròu', hanViet: 'Nhục', meaning: 'thịt, cơ thể', sampleChars: ['肉', '胖', '脚', '脸'] },
   { number: 131, radical: '臣', strokes: 6, pinyin: 'chén', hanViet: 'Thần', meaning: 'bề tôi, quan thần', sampleChars: ['臣', '卧', '临'] },
   { number: 132, radical: '自', strokes: 6, pinyin: 'zì', hanViet: 'Tự', meaning: 'cái mũi, tự thân', sampleChars: ['自', '息', '鼻', '臭'] },
   { number: 133, radical: '至', strokes: 6, pinyin: 'zhì', hanViet: 'Chí', meaning: 'đến nơi, tột cùng', sampleChars: ['到', '致', '室'] },
@@ -171,7 +171,7 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 159, radical: '車', variants: ['车'], strokes: 7, pinyin: 'chē', hanViet: 'Xa', meaning: 'xe cộ', sampleChars: ['车', '轻', '轮', '较'] },
   { number: 160, radical: '辛', strokes: 7, pinyin: 'xīn', hanViet: 'Tân', meaning: 'vị cay, vất vả', sampleChars: ['辛', '辣', '办', '辞'] },
   { number: 161, radical: '辰', strokes: 7, pinyin: 'chén', hanViet: 'Thần', meaning: 'nhật nguyệt tinh, sáng sớm', sampleChars: ['晨', '农', '震'] },
-  { number: 162, radical: '辵', variants: ['辶'], strokes: 7, pinyin: 'chuò', hanViet: 'Sước', meaning: 'chợt đi chợt dừng', sampleChars: ['这', '进', '远', '送'] },
+  { number: 162, radical: '辵', variants: ['辶', '⻌'], strokes: 7, pinyin: 'chuò', hanViet: 'Sước', meaning: 'chợt đi chợt dừng', sampleChars: ['这', '进', '远', '送'] },
   { number: 163, radical: '邑', variants: ['阝 (phải)'], strokes: 7, pinyin: 'yì', hanViet: 'Ấp', meaning: 'vùng đất, thành ấp', sampleChars: ['那', '都', '邮', '邻'] },
   { number: 164, radical: '酉', strokes: 7, pinyin: 'yǒu', hanViet: 'Dậu', meaning: 'bình rượu, giờ Dậu', sampleChars: ['酒', '酸', '醒', '医'] },
   { number: 165, radical: '釆', strokes: 7, pinyin: 'biàn', hanViet: 'Biện', meaning: 'phân biệt', sampleChars: ['菜', '采', '释'] },
@@ -193,7 +193,7 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 181, radical: '頁', variants: ['页'], strokes: 9, pinyin: 'yè', hanViet: 'Hiệt', meaning: 'cái đầu, trang giấy', sampleChars: ['页', '题', '颜', '顺'] },
   { number: 182, radical: '風', variants: ['风'], strokes: 9, pinyin: 'fēng', hanViet: 'Phong', meaning: 'ngọn gió', sampleChars: ['风', '飘', '刮'] },
   { number: 183, radical: '飛', variants: ['飞'], strokes: 9, pinyin: 'fēi', hanViet: 'Phi', meaning: 'bay lượn', sampleChars: ['飞', '机'] },
-  { number: 184, radical: '食', variants: ['饣'], strokes: 9, pinyin: 'shí', hanViet: 'Thực', meaning: 'ăn uống, lương thực', sampleChars: ['饭', '饮', '饿', '馆'] },
+  { number: 184, radical: '食', variants: ['飠', '饣'], strokes: 9, pinyin: 'shí', hanViet: 'Thực', meaning: 'ăn uống, lương thực', sampleChars: ['饭', '饮', '饿', '馆'] },
   { number: 185, radical: '首', strokes: 9, pinyin: 'shǒu', hanViet: 'Thủ', meaning: 'cái đầu, đứng đầu', sampleChars: ['首', '道'] },
   { number: 186, radical: '香', strokes: 9, pinyin: 'xiāng', hanViet: 'Hương', meaning: 'mùi thơm', sampleChars: ['香', '馨'] },
   { number: 187, radical: '馬', variants: ['马'], strokes: 10, pinyin: 'mǎ', hanViet: 'Mã', meaning: 'con ngựa', sampleChars: ['马', '吗', '妈', '骑'] },
@@ -212,7 +212,7 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 200, radical: '麻', strokes: 11, pinyin: 'má', hanViet: 'Ma', meaning: 'cây gai, tê', sampleChars: ['麻', '磨', '魔'] },
   { number: 201, radical: '黃', variants: ['黄'], strokes: 12, pinyin: 'huáng', hanViet: 'Hoàng', meaning: 'màu vàng', sampleChars: ['黄'] },
   { number: 202, radical: '黍', strokes: 12, pinyin: 'shǔ', hanViet: 'Thử', meaning: 'cây kê nếp', sampleChars: ['黎', '黏'] },
-  { number: 203, radical: '黑', strokes: 12, pinyin: 'hēi', hanViet: 'Hắc', meaning: 'màu đen', sampleChars: ['黑', '点', '默'] },
+  { number: 203, radical: '黑', variants: ['黒'], strokes: 12, pinyin: 'hēi', hanViet: 'Hắc', meaning: 'màu đen', sampleChars: ['黑', '点', '默'] },
   { number: 204, radical: '黹', strokes: 12, pinyin: 'zhǐ', hanViet: 'Chỉ', meaning: 'may vá, thêu thùa', sampleChars: ['黹'] },
   { number: 205, radical: '黽', variants: ['黾'], strokes: 13, pinyin: 'mǐn', hanViet: 'Mãnh', meaning: 'con ếch, cố gắng', sampleChars: ['蝇', '绳'] },
   { number: 206, radical: '鼎', strokes: 13, pinyin: 'dǐng', hanViet: 'Đỉnh', meaning: 'cái vạc đỉnh', sampleChars: ['鼎'] },
@@ -226,16 +226,25 @@ export const RADICALS_214: readonly KangxiRadicalEntry[] = [
   { number: 214, radical: '龠', strokes: 17, pinyin: 'yuè', hanViet: 'Dược', meaning: 'ống sáo cổ', sampleChars: ['龠'] },
 ] as const;
 
+export function extractCleanVariantGlyphs(variants?: readonly string[]): string[] {
+  if (!variants || variants.length === 0) return [];
+  const result: string[] = [];
+  for (const v of variants) {
+    const clean = v.replace(/\s*\([^)]*\)/g, '').trim();
+    if (clean && !result.includes(clean)) {
+      result.push(clean);
+    }
+  }
+  return result;
+}
+
 const RADICAL_BY_GLYPH_MAP: Map<string, KangxiRadicalEntry> = (() => {
   const map = new Map<string, KangxiRadicalEntry>();
   for (const r of RADICALS_214) {
     map.set(r.radical, r);
-    if (r.variants) {
-      for (const v of r.variants) {
-        const clean = v.replace(/\s*\([^)]*\)/g, '').trim();
-        if (clean && !map.has(clean)) {
-          map.set(clean, r);
-        }
+    for (const clean of extractCleanVariantGlyphs(r.variants)) {
+      if (!map.has(clean)) {
+        map.set(clean, r);
       }
     }
   }
@@ -249,4 +258,15 @@ export function findRadicalByGlyph(glyph: string): KangxiRadicalEntry | null {
   if (direct) return direct;
   const firstChar = Array.from(trimmed)[0];
   return firstChar ? RADICAL_BY_GLYPH_MAP.get(firstChar) ?? null : null;
+}
+
+export function findRadicalsByGlyphAll(glyph: string): KangxiRadicalEntry[] {
+  const trimmed = glyph.trim();
+  if (!trimmed) return [];
+  const firstChar = Array.from(trimmed)[0];
+  return RADICALS_214.filter((r) => {
+    if (r.radical === trimmed || r.radical === firstChar) return true;
+    const cleanVars = extractCleanVariantGlyphs(r.variants);
+    return cleanVars.some((v) => v === trimmed || v === firstChar);
+  });
 }
