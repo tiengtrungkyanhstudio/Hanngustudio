@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -116,6 +116,7 @@ export function PersonalDeckStudyPane({
   const [confirmDeleteItemId, setConfirmDeleteItemId] = useState<string | null>(null);
 
   // Flashcard + SRS mode state
+  const [flashcardOrderIds, setFlashcardOrderIds] = useState<string[]>([]);
   const [cardIndex, setCardIndex] = useState(0);
   const [cardFlipped, setCardFlipped] = useState(false);
   const [srsFeedback, setSrsFeedback] = useState<string | null>(null);
@@ -135,6 +136,18 @@ export function PersonalDeckStudyPane({
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
   const [wrongPair, setWrongPair] = useState<{ leftId: string; rightId: string } | null>(null);
   const [matchMistakes, setMatchMistakes] = useState(0);
+  const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearWrongTimer = () => {
+    if (wrongTimerRef.current) {
+      clearTimeout(wrongTimerRef.current);
+      wrongTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearWrongTimer();
+  }, []);
 
   const sortedItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -162,11 +175,13 @@ export function PersonalDeckStudyPane({
 
   // Reset sub-modes cleanly when switching deck
   useEffect(() => {
+    clearWrongTimer();
     setSearchQuery('');
     setShowAddForm(false);
     setEditingItemId(null);
     setConfirmDeleteDeck(false);
     setConfirmDeleteItemId(null);
+    setFlashcardOrderIds([]);
     setCardIndex(0);
     setCardFlipped(false);
     setSrsFeedback(null);
@@ -181,8 +196,30 @@ export function PersonalDeckStudyPane({
     setMatchMistakes(0);
   }, [deck.id]);
 
-  // Setup Flashcard queue prioritizing pinned/due items
+  // Snapshot flashcard order so rating a card never re-sorts the queue and skips the next card
+  const buildSortedFlashcardIds = () =>
+    [...items]
+      .sort((a, b) => {
+        const aDue = isPersonalItemDue(a) ? 0 : 1;
+        const bDue = isPersonalItemDue(b) ? 0 : 1;
+        if (aDue !== bDue) return aDue - bDue;
+        if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
+        return a.srs_stage - b.srs_stage;
+      })
+      .map((x) => x.id);
+
   const flashcardQueue = useMemo(() => {
+    const itemMap = new Map(items.map((x) => [x.id, x]));
+    if (flashcardOrderIds.length > 0) {
+      const ordered = flashcardOrderIds
+        .map((id) => itemMap.get(id))
+        .filter((x): x is PersonalVocabItem => Boolean(x));
+      const seen = new Set(ordered.map((x) => x.id));
+      for (const item of items) {
+        if (!seen.has(item.id)) ordered.push(item);
+      }
+      if (ordered.length > 0) return ordered;
+    }
     return [...items].sort((a, b) => {
       const aDue = isPersonalItemDue(a) ? 0 : 1;
       const bDue = isPersonalItemDue(b) ? 0 : 1;
@@ -190,11 +227,23 @@ export function PersonalDeckStudyPane({
       if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
       return a.srs_stage - b.srs_stage;
     });
-  }, [items]);
+  }, [flashcardOrderIds, items]);
 
-  const activeFlashcard = flashcardQueue[cardIndex] ?? flashcardQueue[0] ?? null;
+  const activeFlashcard =
+    flashcardQueue.length > 0
+      ? flashcardQueue[cardIndex % flashcardQueue.length] ?? flashcardQueue[0]
+      : null;
+
+  const startFlashcardSession = () => {
+    setFlashcardOrderIds(buildSortedFlashcardIds());
+    setCardIndex(0);
+    setCardFlipped(false);
+    setSrsFeedback(null);
+    setPaneTab('flashcard');
+  };
 
   const startReflexSession = () => {
+    clearWrongTimer();
     const built = buildDeckReflexQuestions(items, Math.min(10, Math.max(items.length, 1)));
     setReflexQuestions(built);
     setReflexIndex(0);
@@ -205,6 +254,7 @@ export function PersonalDeckStudyPane({
   };
 
   const startMatchRound = () => {
+    clearWrongTimer();
     const picked = shuffleList(items).slice(0, Math.min(5, items.length));
     setMatchRoundItems(picked);
     setLeftMatchCards(
@@ -292,6 +342,7 @@ export function PersonalDeckStudyPane({
 
   const handleSelectRightMatch = (rightId: string) => {
     if (!selectedLeftId || matchedIds.includes(rightId)) return;
+    clearWrongTimer();
     if (selectedLeftId === rightId) {
       const nextMatched = [...matchedIds, rightId];
       setMatchedIds(nextMatched);
@@ -302,9 +353,10 @@ export function PersonalDeckStudyPane({
       setMatchMistakes((m) => m + 1);
       setWrongPair({ leftId: selectedLeftId, rightId });
       void onRecordDrillResult(selectedLeftId, false);
-      setTimeout(() => {
+      wrongTimerRef.current = setTimeout(() => {
         setWrongPair(null);
         setSelectedLeftId(null);
+        wrongTimerRef.current = null;
       }, 650);
     }
   };
@@ -514,11 +566,7 @@ export function PersonalDeckStudyPane({
           <button
             type="button"
             disabled={items.length === 0}
-            onClick={() => {
-              setCardFlipped(false);
-              setSrsFeedback(null);
-              setPaneTab('flashcard');
-            }}
+            onClick={startFlashcardSession}
             className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold cursor-pointer disabled:opacity-45 ${
               paneTab === 'flashcard'
                 ? 'bg-[#0F294A] text-[#FAF8F5]'
@@ -1203,6 +1251,8 @@ export function PersonalDeckStudyPane({
                       type="button"
                       disabled={isDone}
                       onClick={() => {
+                        clearWrongTimer();
+                        setWrongPair(null);
                         setSelectedLeftId(card.id);
                         speak(card.hanzi, { rate: 1.0 });
                       }}

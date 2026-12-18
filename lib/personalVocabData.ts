@@ -1321,15 +1321,29 @@ export async function addPersonalItemToDeck(
   };
 
   let cloudSaved = false;
+  let savedItem = item;
   if (userId) {
     const supabase = getBrowserSupabaseClient();
     if (supabase) {
       try {
-        const { error } = await supabase
+        // Omit id on upsert so an existing (deck_id, hanzi) row keeps its primary key in Postgres
+        const { id: _ignoredId, ...upsertPayload } = item;
+        const { data: dbRow, error } = await supabase
           .from('user_personal_vocab_items')
-          .upsert(item, { onConflict: 'deck_id,hanzi' });
+          .upsert(upsertPayload, { onConflict: 'deck_id,hanzi' })
+          .select('*')
+          .single();
         if (!error) {
           cloudSaved = true;
+          if (dbRow && typeof dbRow === 'object') {
+            const r = dbRow as Record<string, unknown>;
+            savedItem = {
+              ...item,
+              id: String(r.id ?? item.id),
+              created_at: String(r.created_at ?? item.created_at),
+              updated_at: String(r.updated_at ?? item.updated_at),
+            };
+          }
           await supabase
             .from('user_personal_vocab_decks')
             .update({ updated_at: nowIso })
@@ -1342,7 +1356,7 @@ export async function addPersonalItemToDeck(
     }
   }
 
-  return { item, cloudSaved };
+  return { item: savedItem, cloudSaved };
 }
 
 export async function updatePersonalVocabItemInDb(
@@ -1448,10 +1462,13 @@ export function applyPersonalSrsRating(
     nextStage = 1;
     nextReviewMs = nowMs + 1 * 24 * 60 * 60 * 1000;
   } else if (rating === 'good') {
-    nextStage = 2;
-    nextReviewMs = nowMs + 3 * 24 * 60 * 60 * 1000;
+    // Never downgrade a mastered word when answering correctly in a drill
+    nextStage = Math.max(item.srs_stage, 2);
+    const days = PERSONAL_STAGE_DAYS[nextStage] ?? 3;
+    nextReviewMs = nowMs + Math.max(1, days) * 24 * 60 * 60 * 1000;
   } else {
-    nextStage = Math.min(item.srs_stage + 1, 5);
+    // "Rất thuộc (7–30 ngày)": jump straight to stage 3 (7d), then 4 (14d), then 5 (30d)
+    nextStage = item.srs_stage < 3 ? 3 : Math.min(item.srs_stage + 1, 5);
     const days = PERSONAL_STAGE_DAYS[nextStage] ?? 7;
     nextReviewMs = nowMs + Math.max(1, days) * 24 * 60 * 60 * 1000;
   }
@@ -1498,14 +1515,24 @@ export function buildDeckReflexQuestions(
   const questions: PersonalReflexQuestion[] = [];
 
   shuffled.forEach((item, idx) => {
-    const modeCycle: PersonalDrillKind[] = item.context_sentence.includes(item.hanzi)
-      ? ['listen_meaning', 'hanzi_pinyin_trap', 'context_fill']
-      : ['listen_meaning', 'hanzi_pinyin_trap'];
+    const cleanPinyin = item.pinyin.trim();
+    const toneTraps = cleanPinyin
+      ? generatePinyinToneDistractors(cleanPinyin).filter((t) => t && t !== cleanPinyin)
+      : [];
+    const modeCycle: PersonalDrillKind[] = ['listen_meaning'];
+    if (cleanPinyin && toneTraps.length > 0) modeCycle.push('hanzi_pinyin_trap');
+    if (item.context_sentence.includes(item.hanzi)) modeCycle.push('context_fill');
     const kind = modeCycle[idx % modeCycle.length];
 
     if (kind === 'listen_meaning') {
-      const otherMeanings = shuffleList(
-        deckItems.filter((x) => x.id !== item.id).map((x) => x.meaning)
+      const otherMeanings = Array.from(
+        new Set(
+          shuffleList(
+            deckItems
+              .filter((x) => x.id !== item.id && x.meaning.trim() && x.meaning !== item.meaning)
+              .map((x) => x.meaning)
+          )
+        )
       ).slice(0, 3);
       const fallbackPool = [
         'chào buổi sáng',
@@ -1530,8 +1557,17 @@ export function buildDeckReflexQuestions(
         explanation: `${item.hanzi} (${item.pinyin}${item.han_viet ? ` · ${item.han_viet}` : ''}): ${item.meaning}.`,
       });
     } else if (kind === 'hanzi_pinyin_trap') {
-      const traps = generatePinyinToneDistractors(item.pinyin);
-      const options = shuffleList([item.pinyin, ...traps]);
+      const distractorSet = new Set<string>(toneTraps);
+      const otherDeckPinyins = shuffleList(
+        deckItems
+          .filter((x) => x.id !== item.id && x.pinyin.trim() && x.pinyin !== cleanPinyin)
+          .map((x) => x.pinyin.trim())
+      );
+      for (const py of otherDeckPinyins) {
+        if (distractorSet.size >= 3) break;
+        distractorSet.add(py);
+      }
+      const options = shuffleList([cleanPinyin, ...Array.from(distractorSet).slice(0, 3)]);
       questions.push({
         id: `prx-${item.id}-hp`,
         itemId: item.id,
@@ -1540,13 +1576,19 @@ export function buildDeckReflexQuestions(
         hanziTarget: item.hanzi,
         audioText: item.hanzi,
         options,
-        correctAnswer: item.pinyin,
-        explanation: `Đọc chuẩn Bắc Kinh: ${item.pinyin} (${item.meaning}). ${item.memory_tip}`,
+        correctAnswer: cleanPinyin,
+        explanation: `Đọc chuẩn Bắc Kinh: ${cleanPinyin} (${item.meaning}). ${item.memory_tip}`,
       });
     } else {
       const blankSentence = item.context_sentence.replace(item.hanzi, '____');
-      const otherHanzi = shuffleList(
-        deckItems.filter((x) => x.id !== item.id).map((x) => x.hanzi)
+      const otherHanzi = Array.from(
+        new Set(
+          shuffleList(
+            deckItems
+              .filter((x) => x.id !== item.id && x.hanzi.trim() && x.hanzi !== item.hanzi)
+              .map((x) => x.hanzi)
+          )
+        )
       ).slice(0, 3);
       const fallbackHanzi = ['请问', '谢谢', '今天', '现在'];
       for (const fh of fallbackHanzi) {
