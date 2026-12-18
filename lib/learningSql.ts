@@ -1588,6 +1588,183 @@ CREATE POLICY "Users delete own personal items"
   USING (auth.uid() = user_id);
 `;
 
+export const NDDV_AND_GUIDES_SQL = `-- Hệ thống Luyện Tập NDĐV (HSK 1-3 chuẩn 3.0) & Kho Video Hướng Dẫn
+
+-- 1. Ngân hàng bài tập NDĐV HSK 1-3 (hsk_nddv_exercises)
+CREATE TABLE IF NOT EXISTS public.hsk_nddv_exercises (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  hsk_level int NOT NULL CHECK (hsk_level IN (1, 2, 3)),
+  context_tag text NOT NULL DEFAULT 'doi-song',
+  pillar text NOT NULL CHECK (pillar IN ('nghe', 'doc', 'dich', 'viet')),
+  exercise_type text NOT NULL CHECK (exercise_type IN ('speaking_audio', 'type_pinyin', 'type_hanzi', 'zh_to_vi', 'vi_to_zh', 'reverse_recall', 'reverse_pair')),
+  hanzi text NOT NULL,
+  pinyin text NOT NULL DEFAULT '',
+  han_viet text NOT NULL DEFAULT '',
+  meaning_vi text NOT NULL,
+  prompt_vi text NOT NULL DEFAULT '',
+  keywords_vi text[] NOT NULL DEFAULT '{}',
+  tile_tokens text[] NOT NULL DEFAULT '{}',
+  reverse_pair_hanzi text NOT NULL DEFAULT '',
+  reverse_pair_pinyin text NOT NULL DEFAULT '',
+  reverse_pair_meaning text NOT NULL DEFAULT '',
+  distractor_options text[] NOT NULL DEFAULT '{}',
+  grammar_note text NOT NULL DEFAULT '',
+  is_free_sample boolean NOT NULL DEFAULT false,
+  sort_order int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_hsk_nddv_exercises_lookup
+  ON public.hsk_nddv_exercises (hsk_level, pillar, context_tag, sort_order);
+
+ALTER TABLE public.hsk_nddv_exercises ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read hsk_nddv_exercises" ON public.hsk_nddv_exercises;
+CREATE POLICY "Public read hsk_nddv_exercises"
+  ON public.hsk_nddv_exercises FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Admin manage hsk_nddv_exercises" ON public.hsk_nddv_exercises;
+CREATE POLICY "Admin manage hsk_nddv_exercises"
+  ON public.hsk_nddv_exercises FOR ALL
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+-- 2. Bảng điểm chuẩn NDĐV & hạn mức chấm AI 20 lượt/ngày (user_nddv_mastery)
+CREATE TABLE IF NOT EXISTS public.user_nddv_mastery (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  nghe_correct int NOT NULL DEFAULT 0,
+  nghe_total int NOT NULL DEFAULT 0,
+  doc_correct int NOT NULL DEFAULT 0,
+  doc_total int NOT NULL DEFAULT 0,
+  dich_correct int NOT NULL DEFAULT 0,
+  dich_total int NOT NULL DEFAULT 0,
+  viet_correct int NOT NULL DEFAULT 0,
+  viet_total int NOT NULL DEFAULT 0,
+  ai_quota_date text NOT NULL DEFAULT '',
+  ai_quota_used int NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.user_nddv_mastery ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users view own nddv mastery" ON public.user_nddv_mastery;
+CREATE POLICY "Users view own nddv mastery"
+  ON public.user_nddv_mastery FOR SELECT
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users insert own nddv mastery" ON public.user_nddv_mastery;
+CREATE POLICY "Users insert own nddv mastery"
+  ON public.user_nddv_mastery FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users update own nddv mastery" ON public.user_nddv_mastery;
+CREATE POLICY "Users update own nddv mastery"
+  ON public.user_nddv_mastery FOR UPDATE
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- 3. Lịch sử làm bài NDĐV (user_nddv_attempts)
+CREATE TABLE IF NOT EXISTS public.user_nddv_attempts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  exercise_id text NOT NULL,
+  hsk_level int NOT NULL CHECK (hsk_level IN (1, 2, 3)),
+  pillar text NOT NULL CHECK (pillar IN ('nghe', 'doc', 'dich', 'viet')),
+  exercise_type text NOT NULL,
+  is_correct boolean NOT NULL,
+  user_answer text NOT NULL DEFAULT '',
+  score int NOT NULL DEFAULT 0,
+  ai_feedback text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_nddv_attempts_user
+  ON public.user_nddv_attempts (user_id, created_at DESC);
+
+ALTER TABLE public.user_nddv_attempts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users view own nddv attempts" ON public.user_nddv_attempts;
+CREATE POLICY "Users view own nddv attempts"
+  ON public.user_nddv_attempts FOR SELECT
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users insert own nddv attempts" ON public.user_nddv_attempts;
+CREATE POLICY "Users insert own nddv attempts"
+  ON public.user_nddv_attempts FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users delete own nddv attempts" ON public.user_nddv_attempts;
+CREATE POLICY "Users delete own nddv attempts"
+  ON public.user_nddv_attempts FOR DELETE
+  USING (auth.uid() = user_id);
+
+-- 4. Kho video & tài liệu hướng dẫn sử dụng web (guide_videos)
+CREATE TABLE IF NOT EXISTS public.guide_videos (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug text NOT NULL UNIQUE,
+  title text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  video_url text NOT NULL DEFAULT '',
+  duration_label text NOT NULL DEFAULT '',
+  summary_steps text[] NOT NULL DEFAULT '{}',
+  target_route text NOT NULL DEFAULT '',
+  order_index int NOT NULL DEFAULT 0,
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_guide_videos_order
+  ON public.guide_videos (is_active, order_index ASC);
+
+ALTER TABLE public.guide_videos ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read active guide_videos" ON public.guide_videos;
+CREATE POLICY "Public read active guide_videos"
+  ON public.guide_videos FOR SELECT
+  USING (
+    is_active = true
+    OR lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+DROP POLICY IF EXISTS "Admin manage guide_videos" ON public.guide_videos;
+CREATE POLICY "Admin manage guide_videos"
+  ON public.guide_videos FOR ALL
+  USING (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  )
+  WITH CHECK (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'truongduckyanh@gmail.com'
+    OR EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+`;
+
+
 
 
 

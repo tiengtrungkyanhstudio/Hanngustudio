@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   BookOpenCheck,
   Crown,
+  HelpCircle,
   Search,
   ShieldCheck,
   Sparkles,
@@ -47,6 +48,7 @@ const PRIMARY_NAV_ITEMS: readonly PrimaryNavItem[] = [
     icon: BookOpenCheck,
     isActive: (p) =>
       p.startsWith('/luyen-tap') ||
+      p.startsWith('/luyen-tap-nddv') ||
       p.startsWith('/ghi-nho-hsk1') ||
       p.startsWith('/flashcard') ||
       p.startsWith('/luyen-phat-am') ||
@@ -141,8 +143,22 @@ export function TopNav() {
             })}
           </nav>
 
-          {/* Phải: Giao diện VIP + Admin (nếu có) + Tài khoản */}
+          {/* Phải: Hướng dẫn + Giao diện VIP + Admin (nếu có) + Tài khoản */}
           <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/huong-dan"
+              aria-label="Video & Tài liệu hướng dẫn sử dụng web"
+              title="Hướng dẫn sử dụng"
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                pathname.startsWith('/huong-dan')
+                  ? 'border-[#D4AF37] bg-[#0F294A] text-[#FAF8F5]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[#0F294A] hover:border-[#D4AF37]/70 dark:text-[#FAF8F5]'
+              }`}
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-[#D4AF37] shrink-0" />
+              <span className="hidden md:inline">Hướng dẫn</span>
+            </Link>
+
             <button
               type="button"
               onClick={openPicker}

@@ -26,6 +26,8 @@ import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { AdminActivationCodesPanel } from '@/components/AdminActivationCodesPanel';
 import { AdminDigitalCommercePanel } from '@/components/AdminDigitalCommercePanel';
 import { AdminGrammarIllustrationsPanel } from '@/components/AdminGrammarIllustrationsPanel';
+import { AdminGuideVideosPanel } from '@/components/AdminGuideVideosPanel';
+import { AdminNddvExercisesPanel } from '@/components/AdminNddvExercisesPanel';
 import { AdminVipAccessPanel } from '@/components/AdminVipAccessPanel';
 import { AdminVipBackgroundsPanel } from '@/components/AdminVipBackgroundsPanel';
 import { DeviceLimitModal } from '@/components/DeviceLimitModal';
@@ -54,6 +56,7 @@ import {
   type DigitalProductRecord,
 } from '@/lib/digitalProducts';
 import { getBrowserSupabaseClient } from '@/lib/supabase';
+import { LIFETIME_PLANS, LIFETIME_PRICING_HEADLINE } from '@/lib/nddvPricing';
 import {
   STUDY_MATERIAL_CATEGORIES,
   normalizeStudyMaterialRecord,
@@ -727,6 +730,108 @@ export function StudyMaterialsHub() {
       </section>
 
       {/* ===================================================================== */}
+      {/* TRANSPARENT LIFETIME PRICING: HSK 1 (149k) / HSK 2 (199k) / HSK 3 (249k) / COMBO (329k) */}
+      {/* ===================================================================== */}
+      <section
+        id="bang-gia-tron-doi"
+        aria-label="Bảng giá trọn đời HSK 1 2 3 chuẩn 3.0"
+        className="rounded-xl border border-[#D4AF37]/55 bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#D4AF37]">
+              Minh bạch chi phí · Không thu phí tháng
+            </p>
+            <h2 className="font-display text-lg font-bold text-[#0F294A] dark:text-[#FAF8F5] sm:text-xl">
+              {LIFETIME_PRICING_HEADLINE}
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Mở khóa theo từng cấp HSK 1–3 (3.0) hoặc chọn Combo trọn gói kèm video hướng dẫn &amp; giới
+              hạn hợp lý <strong>20 lượt chấm AI chuyên sâu/ngày</strong> để hệ thống vận hành ổn định lâu dài.
+            </p>
+          </div>
+          <Link
+            href="/luyen-tap-nddv"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4AF37] bg-[#FAF8F5] px-3.5 text-xs font-bold text-[#0F294A] hover:bg-[#D4AF37]/15 dark:bg-[#1E232E] dark:text-[#D4AF37]"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
+            <span>Học thử NDĐV miễn phí</span>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {LIFETIME_PLANS.map((plan) => (
+            <div
+              key={plan.id}
+              className={`flex flex-col justify-between rounded-xl border p-4 ${
+                plan.recommended
+                  ? 'border-[#D4AF37] bg-[#0F294A] text-[#FAF8F5]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[#0F294A] dark:text-[#FAF8F5]'
+              }`}
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`text-[11px] font-bold uppercase tracking-wider ${
+                      plan.recommended ? 'text-[#D4AF37]' : 'text-[#B45309] dark:text-[#D4AF37]'
+                    }`}
+                  >
+                    {plan.levelLabel}
+                  </span>
+                  {plan.recommended && (
+                    <span className="rounded bg-[#D4AF37] px-2 py-0.5 text-[10px] font-bold text-[#0F294A]">
+                      Khuyên dùng
+                    </span>
+                  )}
+                </div>
+
+                <h3 className="font-display text-sm font-bold leading-snug">{plan.title}</h3>
+                <p
+                  className={`font-mono-tabular text-2xl font-bold ${
+                    plan.recommended ? 'text-[#D4AF37]' : 'text-[#0F294A] dark:text-[#D4AF37]'
+                  }`}
+                >
+                  {plan.priceLabel}
+                </p>
+                <p
+                  className={`text-[11px] leading-relaxed ${
+                    plan.recommended ? 'text-[#FAF8F5]/80' : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {plan.shortDesc}
+                </p>
+
+                <ul className="space-y-1.5 pt-1 text-[11px] leading-snug">
+                  {plan.highlights.map((h) => (
+                    <li key={h} className="flex items-start gap-1.5">
+                      <CheckCircle2
+                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                          plan.recommended ? 'text-[#5EEAD4]' : 'text-[#0D9488]'
+                        }`}
+                      />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRequestPurchase}
+                className={`mt-4 inline-flex min-h-[40px] w-full items-center justify-center rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
+                  plan.recommended
+                    ? 'bg-[#D4AF37] text-[#0F294A] hover:bg-[#E5C158]'
+                    : 'bg-[#0F294A] text-[#FAF8F5] hover:bg-[#0A1D36]'
+                }`}
+              >
+                {plan.recommended ? 'Chọn Combo 329.000đ' : `Mở khóa ${plan.levelLabel}`}
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
       {/* STUDENT ACTIVATION / GROUP STUDY CODE REDEMPTION BAR                  */}
       {/* ===================================================================== */}
       {(!hasUnlockedBundle || redeemNotice) && (
@@ -1313,6 +1418,12 @@ export function StudyMaterialsHub() {
 
       {/* Admin Activation & Group Study Codes Management Panel directly on /tai-lieu (Admin only) */}
       <AdminActivationCodesPanel />
+
+      {/* Admin Guide Videos Manager (/huong-dan) directly on /tai-lieu (Admin only) */}
+      <AdminGuideVideosPanel />
+
+      {/* Admin HSK 1-3 NDĐV Exercises & Reverse Pairs Manager directly on /tai-lieu (Admin only) */}
+      <AdminNddvExercisesPanel />
 
       {/* Admin Digital Commerce & Orders Panel directly on /tai-lieu (Admin only) */}
       <AdminDigitalCommercePanel

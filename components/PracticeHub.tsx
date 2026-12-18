@@ -119,12 +119,20 @@ export function PracticeHub({
               Ghi nhớ quy tắc.
             </p>
           </div>
-          <Link
-            href="/thi-thu"
-            className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0 self-start sm:self-auto"
-          >
-            Chuyển sang Thi thử →
-          </Link>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <Link
+              href="/luyen-tap-nddv"
+              className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[#D4AF37] bg-[#0F294A] px-4 py-2 text-xs font-bold text-[#FAF8F5] hover:bg-[#0A1D36] whitespace-nowrap shrink-0"
+            >
+              Luyện chuẩn NDĐV (HSK 1–3) →
+            </Link>
+            <Link
+              href="/thi-thu"
+              className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] whitespace-nowrap shrink-0"
+            >
+              Chuyển sang Thi thử →
+            </Link>
+          </div>
         </div>
       </header>
 

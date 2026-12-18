@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { isOfficialAdminEmail, useAuth } from '@/components/AuthProvider';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { QuickGuideButton } from '@/components/QuickGuideButton';
 import { QuickSignInModal } from '@/components/QuickSignInModal';
 import { VietQrCheckoutModal } from '@/components/VietQrCheckoutModal';
 import {
@@ -304,9 +305,11 @@ export function PersonalVocabStudio() {
             </Link>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setBeginnerSupport((s) => !s)}
+          <div className="flex flex-wrap items-center gap-2">
+            <QuickGuideButton guideSlug="so-tu-vung-ca-nhan" label="Hướng dẫn ?" />
+            <button
+              type="button"
+              onClick={() => setBeginnerSupport((s) => !s)}
             className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
               beginnerSupport
                 ? 'border-[#0D9488]/50 bg-[#F0FDFA] text-[#0F766E] dark:bg-[#0D9488]/20 dark:text-[#5EEAD4]'
@@ -325,6 +328,7 @@ export function PersonalVocabStudio() {
               </>
             )}
           </button>
+          </div>
         </div>
 
         {/* Main Personalized Notebook Header */}

@@ -28,6 +28,7 @@ export interface BeijingPhoneticRecorderProps {
   meaning?: string;
   compact?: boolean;
   autoFocus?: boolean;
+  onEvaluated?: (result: PhoneticAnalysisResult) => void;
 }
 
 const PREFERRED_AUDIO_MIME_TYPES = [
@@ -159,6 +160,7 @@ export function BeijingPhoneticRecorder({
   meaning,
   compact = false,
   autoFocus = false,
+  onEvaluated,
 }: BeijingPhoneticRecorderProps) {
   const {
     isLoading: ttsLoading,
@@ -634,7 +636,7 @@ export function BeijingPhoneticRecorder({
             return;
           }
 
-          setGradeResult({
+          const normalizedResult: PhoneticAnalysisResult = {
             heard_raw_pinyin: payload.heard_raw_pinyin.trim(),
             heard_hanzi_note: payload.heard_hanzi_note?.trim() || '',
             final_nasal_check: payload.final_nasal_check || 'không áp dụng',
@@ -650,7 +652,9 @@ export function BeijingPhoneticRecorder({
             score: Math.max(0, Math.min(100, Math.round(Number(payload.overall_score) || 0))),
             charResults: Array.isArray(payload.charResults) ? payload.charResults : [],
             feedback: payload.mouth_tongue_tip?.trim() || '',
-          });
+          };
+          setGradeResult(normalizedResult);
+          onEvaluated?.(normalizedResult);
         } catch (err) {
           const isTimeout =
             controller.signal.aborted ||

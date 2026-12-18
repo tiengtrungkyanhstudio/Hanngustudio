@@ -333,6 +333,14 @@ export function LessonExplorer({
               <MessageSquare className="h-3.5 w-3.5 text-[#D4AF37]" />
               <span>Cộng đồng</span>
             </Link>
+            <Link href="/luyen-tap-nddv" className="inline-flex items-center gap-1 font-bold text-[#0F294A] hover:underline dark:text-[#D4AF37]">
+              <ClipboardCheck className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Luyện NDĐV (HSK 1–3)</span>
+            </Link>
+            <Link href="/huong-dan" className="inline-flex items-center gap-1 hover:text-[#0F294A] dark:hover:text-[#D4AF37]">
+              <BookOpen className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>Hướng dẫn</span>
+            </Link>
           </div>
         </div>
 

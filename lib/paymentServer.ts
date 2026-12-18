@@ -251,11 +251,15 @@ export async function verifyUserHasHsk1BundleAccess(
     return { owned: true, unlockSource: 'admin', error: null };
   }
 
+  const eligibleSlugs = Array.from(
+    new Set([productSlug, 'combo-hsk123-nddv-tron-doi'])
+  );
+
   const { data: orderRow, error: orderErr } = await dbClient
     .from('orders')
     .select('id')
     .eq('user_id', userId)
-    .eq('product_slug', productSlug)
+    .in('product_slug', eligibleSlugs)
     .eq('status', 'paid')
     .limit(1)
     .maybeSingle();
@@ -272,7 +276,7 @@ export async function verifyUserHasHsk1BundleAccess(
     .from('code_redemptions')
     .select('id')
     .eq('user_id', userId)
-    .eq('product_slug', productSlug)
+    .in('product_slug', eligibleSlugs)
     .limit(1)
     .maybeSingle();
 
@@ -288,7 +292,7 @@ export async function verifyUserHasHsk1BundleAccess(
     .from('user_unlocked_packages')
     .select('id')
     .eq('user_id', userId)
-    .in('package_slug', [productSlug, 'hsk1-bundle', 'vip-hsk1'])
+    .in('package_slug', [...eligibleSlugs, 'hsk1-bundle', 'vip-hsk1'])
     .limit(1)
     .maybeSingle();
 
@@ -301,6 +305,70 @@ export async function verifyUserHasHsk1BundleAccess(
   }
 
   return { owned: false, unlockSource: null, error: null };
+}
+
+export async function verifyUserUnlockedNddvLevels(
+  dbClient: SupabaseClient,
+  userId: string,
+  isAdmin: boolean
+): Promise<{
+  levels: Record<1 | 2 | 3, boolean>;
+  hasAnyVip: boolean;
+  ownedSlugs: string[];
+}> {
+  if (isAdmin) {
+    return {
+      levels: { 1: true, 2: true, 3: true },
+      hasAnyVip: true,
+      ownedSlugs: ['combo-hsk123-nddv-tron-doi'],
+    };
+  }
+
+  const ownedSet = new Set<string>();
+  const [ordersRes, redemptionsRes, unlockedRes] = await Promise.all([
+    dbClient
+      .from('orders')
+      .select('product_slug')
+      .eq('user_id', userId)
+      .eq('status', 'paid'),
+    dbClient
+      .from('code_redemptions')
+      .select('product_slug')
+      .eq('user_id', userId),
+    dbClient
+      .from('user_unlocked_packages')
+      .select('package_slug')
+      .eq('user_id', userId),
+  ]);
+
+  if (!ordersRes.error && Array.isArray(ordersRes.data)) {
+    for (const r of ordersRes.data as { product_slug?: string }[]) {
+      if (r.product_slug) ownedSet.add(r.product_slug.trim().toLowerCase());
+    }
+  }
+  if (!redemptionsRes.error && Array.isArray(redemptionsRes.data)) {
+    for (const r of redemptionsRes.data as { product_slug?: string }[]) {
+      if (r.product_slug) ownedSet.add(r.product_slug.trim().toLowerCase());
+    }
+  }
+  if (!unlockedRes.error && Array.isArray(unlockedRes.data)) {
+    for (const r of unlockedRes.data as { package_slug?: string }[]) {
+      if (r.package_slug) ownedSet.add(r.package_slug.trim().toLowerCase());
+    }
+  }
+
+  const hasCombo = ownedSet.has('combo-hsk123-nddv-tron-doi');
+  const levels: Record<1 | 2 | 3, boolean> = {
+    1: hasCombo || ownedSet.has('tron-bo-hsk1-chuan-30') || ownedSet.has('hsk1-bundle') || ownedSet.has('vip-hsk1'),
+    2: hasCombo || ownedSet.has('tron-bo-hsk2-chuan-30'),
+    3: hasCombo || ownedSet.has('tron-bo-hsk3-chuan-30'),
+  };
+
+  return {
+    levels,
+    hasAnyVip: levels[1] || levels[2] || levels[3],
+    ownedSlugs: Array.from(ownedSet),
+  };
 }
 
 export async function issueVipCodeForOrder(
