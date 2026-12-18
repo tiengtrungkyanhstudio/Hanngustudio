@@ -565,15 +565,16 @@ function mergeSrsMaps(localMap: VocabSrsMap, cloudMap: VocabSrsMap): VocabSrsMap
     }
     const cloudTime = new Date(cloudRec.updatedAt).getTime() || 0;
     const localTime = new Date(localRec.updatedAt).getTime() || 0;
-    if (cloudTime >= localTime) {
+    if (cloudTime > localTime) {
+      merged[hanzi] = cloudRec;
+    } else if (cloudTime === localTime) {
       merged[hanzi] = {
         ...cloudRec,
         consecutiveExerciseCorrect: Math.max(
           cloudRec.consecutiveExerciseCorrect,
           localRec.consecutiveExerciseCorrect
         ),
-        needsForgetDrill:
-          cloudTime > localTime ? cloudRec.needsForgetDrill : localRec.needsForgetDrill,
+        needsForgetDrill: localRec.needsForgetDrill || cloudRec.needsForgetDrill,
       };
     }
   }

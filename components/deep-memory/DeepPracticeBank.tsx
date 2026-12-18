@@ -79,6 +79,7 @@ export function DeepPracticeBank({
   const [examIdx, setExamIdx] = useState(0);
   const [examAnswers, setExamAnswers] = useState<Record<string, string>>({});
   const [examCompleted, setExamCompleted] = useState(false);
+  const [showAllForget, setShowAllForget] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -95,7 +96,9 @@ export function DeepPracticeBank({
       activeExamQuestion &&
       autoPlayOnNext &&
       activeExamQuestion.audioText &&
-      activeChosen === null
+      activeChosen === null &&
+      // Do not spoil "Nhìn chữ -> Chọn Pinyin" tone discrimination questions with auto-audio
+      activeExamQuestion.kindLabel !== 'Nhìn chữ → Chọn Pinyin'
     ) {
       const t = window.setTimeout(() => {
         void speak(activeExamQuestion.audioText!, {
@@ -350,47 +353,63 @@ export function DeepPracticeBank({
             &ldquo;Quên&rdquo; hoặc làm sai ≥ 2 lần sẽ tự xuất hiện tại đây để bạn gỡ dứt điểm.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {forgetWords.slice(0, 12).map((w) => {
-              const rec = srsMap[w.hanzi];
-              const streak = rec?.consecutiveExerciseCorrect ?? 0;
-              return (
-                <div
-                  key={`forget-${w.hanzi}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#D97706]/45 bg-[#FAF8F5] px-3.5 py-3 dark:bg-[#171A21]"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-hanzi text-xl font-bold text-[#0F294A] dark:text-[#FAF8F5]">
-                        {w.hanzi}
-                      </span>
-                      <span className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
-                        {w.pinyin}
-                      </span>
-                    </div>
-                    <p className="truncate text-xs text-[var(--text-muted)]">{w.meaning}</p>
-                    <p className="mt-1 font-mono-tabular text-[11px] text-[#B45309] dark:text-[#FCD34D]">
-                      Sai {rec?.wrongCount ?? 0} lần · Chuỗi đúng {Math.min(2, streak)}/2 để gỡ
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void speak(w.hanzi, { tag: `fg-${w.hanzi}`, rate: 0.75 })
-                    }
-                    aria-label={`Nghe ${w.hanzi}`}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D4AF37]/60 bg-[var(--bg-surface)] text-[#0F294A] dark:text-[#D4AF37] cursor-pointer"
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {(showAllForget ? forgetWords : forgetWords.slice(0, 12)).map((w) => {
+                const rec = srsMap[w.hanzi];
+                const streak = rec?.consecutiveExerciseCorrect ?? 0;
+                return (
+                  <div
+                    key={`forget-${w.hanzi}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[#D97706]/45 bg-[#FAF8F5] px-3.5 py-3 dark:bg-[#171A21]"
                   >
-                    <SpeakerWaveIcon
-                      active={ttsPlaying && activeTag === `fg-${w.hanzi}`}
-                      loading={ttsLoading && activeTag === `fg-${w.hanzi}`}
-                      className="h-4 w-4 text-[#D4AF37]"
-                    />
-                  </button>
-                </div>
-              );
-            })}
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-hanzi text-xl font-bold text-[#0F294A] dark:text-[#FAF8F5]">
+                          {w.hanzi}
+                        </span>
+                        <span className="text-xs font-semibold text-[#B45309] dark:text-[#D4AF37]">
+                          {w.pinyin}
+                        </span>
+                      </div>
+                      <p className="truncate text-xs text-[var(--text-muted)]">{w.meaning}</p>
+                      <p className="mt-1 font-mono-tabular text-[11px] text-[#B45309] dark:text-[#FCD34D]">
+                        Sai {rec?.wrongCount ?? 0} lần · Chuỗi đúng {Math.min(2, streak)}/2 để gỡ
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void speak(w.hanzi, { tag: `fg-${w.hanzi}`, rate: 0.75 })
+                      }
+                      aria-label={`Nghe ${w.hanzi}`}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D4AF37]/60 bg-[var(--bg-surface)] text-[#0F294A] dark:text-[#D4AF37] cursor-pointer"
+                    >
+                      <SpeakerWaveIcon
+                        active={ttsPlaying && activeTag === `fg-${w.hanzi}`}
+                        loading={ttsLoading && activeTag === `fg-${w.hanzi}`}
+                        className="h-4 w-4 text-[#D4AF37]"
+                      />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {forgetWords.length > 12 && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllForget((prev) => !prev)}
+                  className="min-h-[38px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-1.5 text-xs font-semibold text-[#0F294A] hover:border-[#D4AF37] dark:text-[#FAF8F5] cursor-pointer"
+                >
+                  {showAllForget
+                    ? 'Thu gọn danh sách'
+                    : `Xem thêm ${forgetWords.length - 12} từ còn lại trong Sổ`}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </section>
