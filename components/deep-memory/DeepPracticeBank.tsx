@@ -15,6 +15,7 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
+import { ListeningTranscriptFeedback } from '@/components/ListeningTranscriptFeedback';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
 import {
@@ -639,6 +640,21 @@ export function DeepPracticeBank({
                 <p className="text-xs leading-relaxed text-[var(--text-ink)]">
                   {activeExamQuestion.explanation}
                 </p>
+                {activeExamQuestion.source === 'hsk_bank' &&
+                  activeExamQuestion.questionType === 'listening' &&
+                  activeExamQuestion.audioText && (
+                    <ListeningTranscriptFeedback
+                      questionId={`deep-bank-${activeExamQuestion.id}`}
+                      audioText={activeExamQuestion.audioText}
+                      audioPinyin={activeExamQuestion.audioPinyin}
+                      audioMeaning={activeExamQuestion.audioMeaning}
+                      explanation={activeExamQuestion.explanation}
+                      speak={speak}
+                      ttsLoading={ttsLoading}
+                      ttsPlaying={ttsPlaying}
+                      ttsTag={activeTag}
+                    />
+                  )}
                 <div className="flex justify-end">
                   <button
                     type="button"

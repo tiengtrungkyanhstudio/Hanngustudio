@@ -18,6 +18,7 @@ import {
   Square,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { ListeningTranscriptFeedback } from '@/components/ListeningTranscriptFeedback';
 import { PlaybackSpeedControl } from '@/components/PlaybackSpeedControl';
 import { SpeakerWaveIcon } from '@/components/SpeakerWaveIcon';
 import { useBeijingTTS } from '@/hooks/useBeijingTTS';
@@ -388,7 +389,7 @@ export function HskPracticeExamHub() {
   }, [examDeck, examAnswers, reviewFilter]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 pt-6 pb-32 sm:px-6 sm:pt-8 sm:pb-36 lg:px-8 lg:pb-24">
       {/* Top Navigation & Heading */}
       <div className="mb-6 flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -809,8 +810,8 @@ export function HskPracticeExamHub() {
                   role="status"
                   className={`rounded-xl border p-4 text-sm ${
                     currentPracticeChoice === currentPracticeItem.question.correct_answer
-                      ? 'border-[#0F766E]/45 bg-[#F0FDFA] text-[#0F766E] dark:border-[#2DD4BF]/40 dark:bg-[#0F766E]/20 dark:text-[#5EEAD4]'
-                      : 'border-[#B45309]/45 bg-[#FFFBEB] text-[#92400E] dark:border-[#F59E0B]/40 dark:bg-[#B45309]/20 dark:text-[#FCD34D]'
+                      ? 'border-[#0D9488]/45 bg-[#F0FDFA] text-[#0D9488] dark:border-[#2DD4BF]/40 dark:bg-[#0D9488]/20 dark:text-[#5EEAD4]'
+                      : 'border-[#D97706]/45 bg-[#FFFBEB] text-[#B45309] dark:border-[#F59E0B]/40 dark:bg-[#D97706]/20 dark:text-[#FCD34D]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -819,36 +820,52 @@ export function HskPracticeExamHub() {
                         ? 'Chính xác!'
                         : `Chưa đúng — Đáp án đúng: ${currentPracticeItem.question.correct_answer}`}
                     </p>
-                    {currentPracticeItem.question.audio_text && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handlePlayAudio(
-                            `explain-${currentPracticeItem.question.id}`,
-                            currentPracticeItem.question.audio_text
-                          )
-                        }
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-current/30 bg-white/70 px-3 py-1 text-xs font-semibold dark:bg-black/20 cursor-pointer"
-                      >
-                        <SpeakerWaveIcon
-                          active={ttsPlaying && ttsTag === `explain-${currentPracticeItem.question.id}`}
-                          loading={ttsLoading && ttsTag === `explain-${currentPracticeItem.question.id}`}
-                          className="h-3.5 w-3.5"
-                        />
-                        <span>Nghe lại mẫu câu</span>
-                      </button>
-                    )}
+                    {currentPracticeItem.question.audio_text &&
+                      currentPracticeItem.question.question_type !== 'listening' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handlePlayAudio(
+                              `explain-${currentPracticeItem.question.id}`,
+                              currentPracticeItem.question.audio_text
+                            )
+                          }
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-current/30 bg-white/70 px-3 py-1 text-xs font-semibold dark:bg-black/20 cursor-pointer"
+                        >
+                          <SpeakerWaveIcon
+                            active={ttsPlaying && ttsTag === `explain-${currentPracticeItem.question.id}`}
+                            loading={ttsLoading && ttsTag === `explain-${currentPracticeItem.question.id}`}
+                            className="h-3.5 w-3.5"
+                          />
+                          <span>Nghe lại mẫu câu</span>
+                        </button>
+                      )}
                   </div>
                   {currentPracticeItem.question.explanation && (
                     <p className="mt-2 leading-relaxed text-[var(--text-ink)]">
                       {currentPracticeItem.question.explanation}
                     </p>
                   )}
+
+                  {currentPracticeItem.question.question_type === 'listening' &&
+                    currentPracticeItem.question.audio_text && (
+                      <ListeningTranscriptFeedback
+                        questionId={currentPracticeItem.question.id}
+                        audioText={currentPracticeItem.question.audio_text}
+                        audioPinyin={currentPracticeItem.question.audio_pinyin}
+                        audioMeaning={currentPracticeItem.question.audio_meaning}
+                        explanation={currentPracticeItem.question.explanation}
+                        speak={speak}
+                        ttsLoading={ttsLoading}
+                        ttsPlaying={ttsPlaying}
+                        ttsTag={ttsTag}
+                      />
+                    )}
                 </div>
               )}
 
               {/* Prev / Next Navigation */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4 pb-2 sm:pr-0">
                 <button
                   type="button"
                   disabled={practiceIndex === 0}
@@ -1337,27 +1354,40 @@ export function HskPracticeExamHub() {
                         </p>
                       )}
 
-                      {item.question.audio_text && (
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handlePlayAudio(
-                                `review-${item.question.id}`,
-                                item.question.audio_text
-                              )
-                            }
-                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/60 bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37] cursor-pointer"
-                          >
-                            <SpeakerWaveIcon
-                              active={ttsPlaying && ttsTag === `review-${item.question.id}`}
-                              loading={ttsLoading && ttsTag === `review-${item.question.id}`}
-                              className="h-3.5 w-3.5"
-                            />
-                            <span>Nghe lại audio ({playbackSpeed}x)</span>
-                          </button>
-                        </div>
-                      )}
+                      {item.question.audio_text &&
+                        (item.question.question_type === 'listening' ? (
+                          <ListeningTranscriptFeedback
+                            questionId={`exam-rev-${item.question.id}`}
+                            audioText={item.question.audio_text}
+                            audioPinyin={item.question.audio_pinyin}
+                            audioMeaning={item.question.audio_meaning}
+                            explanation={item.question.explanation}
+                            speak={speak}
+                            ttsLoading={ttsLoading}
+                            ttsPlaying={ttsPlaying}
+                            ttsTag={ttsTag}
+                          />
+                        ) : (
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handlePlayAudio(
+                                  `review-${item.question.id}`,
+                                  item.question.audio_text
+                                )
+                              }
+                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/60 bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[#0F294A] dark:text-[#D4AF37] cursor-pointer"
+                            >
+                              <SpeakerWaveIcon
+                                active={ttsPlaying && ttsTag === `review-${item.question.id}`}
+                                loading={ttsLoading && ttsTag === `review-${item.question.id}`}
+                                className="h-3.5 w-3.5"
+                              />
+                              <span>Nghe lại audio ({playbackSpeed}x)</span>
+                            </button>
+                          </div>
+                        ))}
                     </article>
                   );
                 })}

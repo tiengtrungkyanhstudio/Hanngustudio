@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   Check,
   Copy,
@@ -77,6 +78,13 @@ function formatMsgTime(iso: string): string {
 }
 
 export function RealtimeChatWidget() {
+  const pathname = usePathname();
+  const isQuizScreen = Boolean(
+    pathname &&
+      (pathname.startsWith('/luyen-tap') ||
+        pathname.startsWith('/ghi-nho-hsk1') ||
+        pathname.startsWith('/thi-thu'))
+  );
   const { user, profile } = useAuth();
   const isAdmin = Boolean(
     user && isOfficialAdminEmail(user.email) && profile?.role === 'admin'
@@ -401,7 +409,11 @@ export function RealtimeChatWidget() {
           top: 'auto',
           left: 'auto',
         }}
-        className="fixed right-4 bottom-[calc(78px+env(safe-area-inset-bottom))] lg:right-5 lg:bottom-5 z-[9999] inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4AF37] bg-[#0F294A] px-4 py-2.5 text-sm font-semibold text-white shadow-xl transition-transform hover:scale-[1.03] cursor-pointer"
+        className={`fixed right-4 z-[9999] inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-1.5 sm:gap-2 rounded-full border border-[#D4AF37] bg-[#0F294A] px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xl transition-all hover:scale-[1.03] cursor-pointer ${
+          isQuizScreen
+            ? 'bottom-[calc(108px+env(safe-area-inset-bottom))] lg:right-5 lg:bottom-6'
+            : 'bottom-[calc(78px+env(safe-area-inset-bottom))] lg:right-5 lg:bottom-5'
+        }`}
       >
         <MessageCircle className="h-4 w-4 shrink-0 text-white" />
         <span className="whitespace-nowrap">Thảo luận</span>
@@ -417,7 +429,11 @@ export function RealtimeChatWidget() {
         <aside
           aria-label="Khung chat thảo luận trực tiếp"
           style={{ top: 'auto', left: 'auto' }}
-          className="fixed right-4 bottom-[calc(132px+env(safe-area-inset-bottom))] lg:right-5 lg:bottom-20 z-[9999] flex max-h-[68dvh] w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl sm:w-[390px]"
+          className={`fixed right-4 z-[9999] flex max-h-[66dvh] w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl sm:w-[390px] ${
+            isQuizScreen
+              ? 'bottom-[calc(158px+env(safe-area-inset-bottom))] lg:right-5 lg:bottom-20'
+              : 'bottom-[calc(132px+env(safe-area-inset-bottom))] lg:right-5 lg:bottom-20'
+          }`}
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[#0F294A] px-4 py-3 text-white">

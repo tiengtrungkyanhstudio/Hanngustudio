@@ -2100,3 +2100,76 @@ export async function recordNddvAttemptAndMastery(
 
   return nextMastery;
 }
+
+export interface SharedDailyAiQuota {
+  date: string;
+  used: number;
+  remaining: number;
+  limit: number;
+}
+
+export function readSharedDailyAiQuota(userId: string | null | undefined): SharedDailyAiQuota {
+  const today = getTodayQuotaDateKey();
+  const mastery = readLocalNddvMastery(userId);
+  const used = mastery.ai_quota_date === today ? Math.max(0, mastery.ai_quota_used) : 0;
+  return {
+    date: today,
+    used,
+    remaining: Math.max(0, NDDV_DAILY_AI_LIMIT - used),
+    limit: NDDV_DAILY_AI_LIMIT,
+  };
+}
+
+export async function recordSharedDailyAiQuotaUse(
+  userId: string | null | undefined,
+  serverUsed?: number
+): Promise<SharedDailyAiQuota> {
+  const today = getTodayQuotaDateKey();
+  const mastery = readLocalNddvMastery(userId);
+  const localBase = mastery.ai_quota_date === today ? Math.max(0, mastery.ai_quota_used) : 0;
+  const nextUsed =
+    typeof serverUsed === 'number' && Number.isFinite(serverUsed) && serverUsed >= 0
+      ? Math.max(localBase, Math.round(serverUsed))
+      : localBase + 1;
+
+  const nextMastery: UserNddvMastery = {
+    ...mastery,
+    ai_quota_date: today,
+    ai_quota_used: nextUsed,
+    updated_at: new Date().toISOString(),
+  };
+  writeLocalNddvMastery(userId, nextMastery);
+
+  // Sync to Supabase if user is signed in and server didn't already persist it
+  if (userId && typeof serverUsed !== 'number') {
+    const supabase = getBrowserSupabaseClient();
+    if (supabase) {
+      try {
+        await supabase.from('user_nddv_mastery').upsert({
+          user_id: userId,
+          nghe_correct: nextMastery.nghe_correct,
+          nghe_total: nextMastery.nghe_total,
+          doc_correct: nextMastery.doc_correct,
+          doc_total: nextMastery.doc_total,
+          dich_correct: nextMastery.dich_correct,
+          dich_total: nextMastery.dich_total,
+          viet_correct: nextMastery.viet_correct,
+          viet_total: nextMastery.viet_total,
+          ai_quota_date: nextMastery.ai_quota_date,
+          ai_quota_used: nextMastery.ai_quota_used,
+          updated_at: nextMastery.updated_at,
+        });
+      } catch {
+        // Non-fatal; localStorage stays in sync
+      }
+    }
+  }
+
+  return {
+    date: today,
+    used: nextUsed,
+    remaining: Math.max(0, NDDV_DAILY_AI_LIMIT - nextUsed),
+    limit: NDDV_DAILY_AI_LIMIT,
+  };
+}
+

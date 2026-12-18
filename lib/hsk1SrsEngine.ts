@@ -72,7 +72,10 @@ export interface MixedReflexQuestion {
   prompt: string;
   promptSub?: string;
   hanziDisplay?: string;
+  questionType?: 'listening' | 'vocab' | 'grammar';
   audioText?: string;
+  audioPinyin?: string;
+  audioMeaning?: string;
   options: Array<{
     value: string;
     label: string;
@@ -1018,7 +1021,10 @@ export function buildMixedHsk1ReflexExam(
       source: 'hsk_bank',
       kindLabel,
       prompt: q.question_text,
+      questionType: q.question_type,
       audioText: q.audio_text ?? undefined,
+      audioPinyin: q.audio_pinyin ?? undefined,
+      audioMeaning: q.audio_meaning ?? undefined,
       options: shuffleList(q.options).map((opt) => ({ value: opt, label: opt })),
       correctValue: q.correct_answer,
       explanation: q.explanation || `Đáp án đúng là: ${q.correct_answer}.`,

@@ -40,11 +40,18 @@ export const HSK_QUESTIONS_SETUP_SQL = `CREATE TABLE IF NOT EXISTS public.hsk_qu
   question_type text NOT NULL DEFAULT 'vocab',
   question_text text NOT NULL,
   audio_text text,
+  audio_pinyin text,
+  audio_meaning text,
   options jsonb NOT NULL,
   correct_answer text NOT NULL,
   explanation text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.hsk_questions
+  ADD COLUMN IF NOT EXISTS audio_pinyin text;
+ALTER TABLE public.hsk_questions
+  ADD COLUMN IF NOT EXISTS audio_meaning text;
 
 ALTER TABLE public.hsk_questions ENABLE ROW LEVEL SECURITY;
 

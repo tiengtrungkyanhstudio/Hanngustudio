@@ -426,6 +426,8 @@ export interface HskQuestionRecord {
   question_type: HskQuestionType;
   question_text: string;
   audio_text: string | null;
+  audio_pinyin?: string | null;
+  audio_meaning?: string | null;
   options: string[];
   correct_answer: string;
   explanation: string;
@@ -589,6 +591,14 @@ export function normalizeHskQuestionRecord(
     audio_text:
       typeof raw.audio_text === 'string' && raw.audio_text.trim()
         ? raw.audio_text.trim()
+        : null,
+    audio_pinyin:
+      typeof raw.audio_pinyin === 'string' && raw.audio_pinyin.trim()
+        ? raw.audio_pinyin.trim()
+        : null,
+    audio_meaning:
+      typeof raw.audio_meaning === 'string' && raw.audio_meaning.trim()
+        ? raw.audio_meaning.trim()
         : null,
     options: normalizedOptions,
     correct_answer: resolvedCorrect,

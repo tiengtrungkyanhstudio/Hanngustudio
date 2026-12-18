@@ -16,8 +16,23 @@ import {
   getNumberedTonePinyin,
   getToneMarkedPinyin,
 } from '@/lib/pronunciationGrader';
+import { authenticateBearerUser } from '@/lib/paymentServer';
+import { NDDV_DAILY_AI_LIMIT } from '@/lib/nddvPricing';
 
 export const runtime = 'nodejs';
+
+function getTodayQuotaDateKey(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
 
 const MAX_BASE64_BYTES = 12 * 1024 * 1024; // ~9 MB raw audio max
 const MODEL_PRIORITY_LIST = [
@@ -275,6 +290,56 @@ export async function POST(req: NextRequest) {
       data: cleanBase64,
     },
   };
+
+  // Optional shared daily AI quota check (only when Bearer token is provided and table exists)
+  let quotaCtx: {
+    dbClient: NonNullable<Awaited<ReturnType<typeof authenticateBearerUser>>['dbClient']>;
+    userId: string;
+    isAdmin: boolean;
+    today: string;
+    currentUsed: number;
+  } | null = null;
+
+  if (req.headers.get('authorization')?.toLowerCase().startsWith('bearer ')) {
+    try {
+      const auth = await authenticateBearerUser(req);
+      if (auth.user && auth.dbClient) {
+        const today = getTodayQuotaDateKey();
+        let currentUsed = 0;
+        const { data: mRow, error: mErr } = await auth.dbClient
+          .from('user_nddv_mastery')
+          .select('ai_quota_date, ai_quota_used')
+          .eq('user_id', auth.user.id)
+          .maybeSingle();
+
+        if (!mErr) {
+          if (mRow && String(mRow.ai_quota_date ?? '') === today) {
+            currentUsed = Math.max(0, Number(mRow.ai_quota_used ?? 0) || 0);
+          }
+          if (!auth.isAdmin && currentUsed >= NDDV_DAILY_AI_LIMIT) {
+            return NextResponse.json(
+              {
+                error: `Bạn đã dùng hết ${NDDV_DAILY_AI_LIMIT} lượt chấm AI hôm nay. Bạn vẫn có thể nghe mẫu 1× / 0.75× và làm bài trắc nghiệm không giới hạn nhé!`,
+                quotaUsed: currentUsed,
+                quotaRemaining: 0,
+                quotaLimit: NDDV_DAILY_AI_LIMIT,
+              },
+              { status: 429 }
+            );
+          }
+          quotaCtx = {
+            dbClient: auth.dbClient,
+            userId: auth.user.id,
+            isAdmin: auth.isAdmin,
+            today,
+            currentUsed,
+          };
+        }
+      }
+    } catch {
+      // Never block pronunciation grading if quota lookup is unavailable
+    }
+  }
 
   try {
     // Mode 1: Free-speak transcription from real audio blob only
@@ -703,7 +768,34 @@ export async function POST(req: NextRequest) {
       feedback: mouthTongueTip,
     };
 
-    return NextResponse.json(payload);
+    let quotaMeta: { quotaUsed?: number; quotaRemaining?: number; quotaLimit?: number } = {};
+    if (quotaCtx) {
+      const nextUsed = quotaCtx.isAdmin ? quotaCtx.currentUsed : quotaCtx.currentUsed + 1;
+      if (!quotaCtx.isAdmin) {
+        try {
+          await quotaCtx.dbClient.from('user_nddv_mastery').upsert({
+            user_id: quotaCtx.userId,
+            ai_quota_date: quotaCtx.today,
+            ai_quota_used: nextUsed,
+            updated_at: new Date().toISOString(),
+          });
+        } catch {
+          // Non-fatal
+        }
+      }
+      quotaMeta = {
+        quotaUsed: nextUsed,
+        quotaRemaining: quotaCtx.isAdmin
+          ? NDDV_DAILY_AI_LIMIT
+          : Math.max(0, NDDV_DAILY_AI_LIMIT - nextUsed),
+        quotaLimit: NDDV_DAILY_AI_LIMIT,
+      };
+    }
+
+    return NextResponse.json({
+      ...payload,
+      ...quotaMeta,
+    });
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : 'Unknown Gemini API error';
     console.error('Gemini pronunciation grading error:', errMsg);
